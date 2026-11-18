@@ -68,14 +68,14 @@ export default function ShowcasePage() {
               </h1>
             </div>
             <p className="text-xs text-muted-foreground max-w-2xl">
-              Strictly configured Slate &amp; Emerald design tokens, Radix UI primitives, and atomic components ready for multi-model forestry DBMS replication.
+              Strictly configured Enterprise Slate &amp; Zinc design tokens, Radix UI primitives, and atomic components ready for multi-model forestry DBMS replication.
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
-                <Button variant="emerald" size="sm">
+                <Button size="sm">
                   <Plus className="w-4 h-4 mr-1.5" /> Register Specimen (Dialog)
                 </Button>
               </DialogTrigger>
@@ -108,7 +108,7 @@ export default function ShowcasePage() {
                 </div>
                 <DialogFooter>
                   <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                  <Button variant="emerald" size="sm" onClick={() => setDialogOpen(false)}>Commit Transaction</Button>
+                  <Button size="sm" onClick={() => setDialogOpen(false)}>Commit Transaction</Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
@@ -133,7 +133,7 @@ export default function ShowcasePage() {
                   </div>
                   <div className="p-3 bg-muted rounded-lg">
                     <span className="text-muted-foreground block text-[10px]">NEW_VALUES</span>
-                    <span className="text-emerald-800 font-bold">{`{"status": "under_treatment", "score": 1}`}</span>
+                    <span className="text-slate-900 font-bold">{`{"status": "under_treatment", "score": 1}`}</span>
                   </div>
                 </div>
               </SheetContent>
@@ -149,19 +149,17 @@ export default function ShowcasePage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="emerald">Emerald Primary</Button>
-              <Button variant="emeraldOutline">Emerald Outline</Button>
-              <Button variant="default">Default Dark</Button>
+              <Button variant="default">Primary Slate</Button>
+              <Button variant="outline">Enterprise Outline</Button>
               <Button variant="secondary">Secondary</Button>
-              <Button variant="outline">Outline</Button>
               <Button variant="destructive">Destructive</Button>
               <Button variant="ghost">Ghost</Button>
-              <Button variant="emerald" size="sm">Small Size</Button>
-              <Button variant="emerald" size="lg">Large Size</Button>
+              <Button size="sm">Small Size</Button>
+              <Button size="lg">Large Size</Button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
-              <Badge variant="emerald">PostGIS 4326 GiST</Badge>
+              <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-200">PostGIS 4326 GiST</Badge>
               <Badge variant="default">pgvector 512-d</Badge>
               <Badge variant="secondary">3NF Relational</Badge>
               <Badge variant="outline">RLS Active</Badge>
@@ -283,7 +281,7 @@ export default function ShowcasePage() {
                       ) : tree.health_status === "MONITOR" ? (
                         <Badge variant="warning">{tree.health_status}</Badge>
                       ) : (
-                        <Badge variant="emerald">{tree.health_status}</Badge>
+                        <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-200">{tree.health_status}</Badge>
                       )}
                     </TableCell>
                   </TableRow>
@@ -299,14 +297,14 @@ export default function ShowcasePage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Compass className="w-5 h-5 text-emerald-700" />
+                  <Compass className="w-5 h-5 text-slate-700" />
                   <span>4. PostGIS Administrative Ward Geofence Layer</span>
                 </CardTitle>
                 <CardDescription>
                   Spatial polygon boundary selector with SRID 4326 real-time canopy analytics
                 </CardDescription>
               </div>
-              <Badge variant="outline" className="font-mono bg-emerald-50 text-emerald-800 border-emerald-200 w-fit">
+              <Badge variant="outline" className="font-mono bg-slate-100 text-slate-800 border-slate-200 w-fit">
                 PostGIS GiST
               </Badge>
             </div>
@@ -322,28 +320,28 @@ export default function ShowcasePage() {
                   onSelectWard={(ward) => setSelectedWard(ward)}
                 />
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Automatically extracts boundary polygon coordinates, validates point-in-polygon containment via PostGIS <code className="font-mono text-emerald-800">ST_Contains()</code>, and displays vector thumbnail.
+                  Automatically extracts boundary polygon coordinates, validates point-in-polygon containment via PostGIS <code className="font-mono text-slate-800">ST_Contains()</code>, and displays vector thumbnail.
                 </p>
               </div>
 
               {selectedWard && (
-                <div className="p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/40 space-y-3">
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-emerald-950">
+                    <span className="font-bold text-sm text-slate-900">
                       {selectedWard.name} Telemetry
                     </span>
-                    <Badge variant="emerald">Active Geofence</Badge>
+                    <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-200">Active Geofence</Badge>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-emerald-200/60 font-mono">
-                    <div className="p-2 bg-white rounded-lg border border-emerald-100">
+                  <div className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-slate-200 font-mono">
+                    <div className="p-2 bg-white rounded-lg border border-slate-200">
                       <div className="text-[10px] text-muted-foreground uppercase">Area</div>
                       <div className="text-sm font-bold text-foreground">{selectedWard.area_sq_km} km²</div>
                     </div>
-                    <div className="p-2 bg-white rounded-lg border border-emerald-100">
+                    <div className="p-2 bg-white rounded-lg border border-slate-200">
                       <div className="text-[10px] text-muted-foreground uppercase">Canopy</div>
-                      <div className="text-sm font-bold text-emerald-800">{selectedWard.canopy_cover_percent}%</div>
+                      <div className="text-sm font-bold text-slate-900">{selectedWard.canopy_cover_percent}%</div>
                     </div>
-                    <div className="p-2 bg-white rounded-lg border border-emerald-100">
+                    <div className="p-2 bg-white rounded-lg border border-slate-200">
                       <div className="text-[10px] text-muted-foreground uppercase">Trees</div>
                       <div className="text-sm font-bold text-foreground">{selectedWard.tree_count.toLocaleString()}</div>
                     </div>

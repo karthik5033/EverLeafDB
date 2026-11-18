@@ -77,8 +77,8 @@ export default function WardDiseaseSearchPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Badge variant="emerald" className="font-mono text-xs px-2.5 py-1">
-              <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+            <Badge variant="outline" className="font-mono text-xs px-2.5 py-1 bg-slate-100 text-slate-800 border-slate-200">
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-slate-600" />
               100% Curative Precedents Only
             </Badge>
           </div>
@@ -90,13 +90,13 @@ export default function WardDiseaseSearchPage() {
             {/* Ward Selector */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-emerald-800" />
+                <Building2 className="w-3.5 h-3.5 text-slate-700" />
                 Administrative Ward:
               </label>
               <select
                 value={selectedWardId}
                 onChange={(e) => setSelectedWardId(e.target.value)}
-                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-emerald-700/20"
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
               >
                 {WARDS.map((w) => (
                   <option key={w.ward_id} value={w.ward_id}>
@@ -109,13 +109,13 @@ export default function WardDiseaseSearchPage() {
             {/* Species Selector */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <Trees className="w-3.5 h-3.5 text-emerald-800" />
+                <Trees className="w-3.5 h-3.5 text-slate-700" />
                 Target Botanical Species:
               </label>
               <select
                 value={selectedSpeciesId}
                 onChange={(e) => setSelectedSpeciesId(Number(e.target.value))}
-                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-emerald-700/20"
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
               >
                 {SPECIES_SEED.map((s) => (
                   <option key={s.species_id} value={s.species_id}>
@@ -143,14 +143,14 @@ export default function WardDiseaseSearchPage() {
         {/* Efficacy Highlights Banner */}
         {data?.top_effective_treatment && (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Card className="p-4 border-emerald-300 bg-emerald-50/30">
-              <span className="text-xs font-semibold text-emerald-800 uppercase tracking-wider block">
+            <Card className="p-4 border-slate-300 bg-slate-50">
+              <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider block">
                 Top Prescribed Protocol
               </span>
-              <div className="text-sm font-extrabold text-emerald-950 mt-1 line-clamp-2">
+              <div className="text-sm font-extrabold text-slate-950 mt-1 line-clamp-2">
                 {data.top_effective_treatment.name}
               </div>
-              <div className="text-[10px] font-mono text-emerald-700 mt-1 uppercase font-bold">
+              <div className="text-[10px] font-mono text-slate-600 mt-1 uppercase font-bold">
                 Protocol: {data.top_effective_treatment.type}
               </div>
             </Card>
@@ -160,7 +160,7 @@ export default function WardDiseaseSearchPage() {
                 Average Cure Window
               </span>
               <div className="text-2xl font-extrabold text-foreground mt-1 flex items-center gap-1.5">
-                <Clock className="w-5 h-5 text-emerald-800" />
+                <Clock className="w-5 h-5 text-slate-700" />
                 {data.top_effective_treatment.cure_days} Days
               </div>
               <div className="text-[10px] font-mono text-muted-foreground mt-1">
@@ -172,11 +172,11 @@ export default function WardDiseaseSearchPage() {
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                 Average Unit Cost
               </span>
-              <div className="text-2xl font-extrabold text-emerald-800 mt-1 flex items-center gap-1.5">
-                <DollarSign className="w-5 h-5 text-emerald-800" />
+              <div className="text-2xl font-extrabold text-slate-900 mt-1 flex items-center gap-1.5">
+                <DollarSign className="w-5 h-5 text-slate-700" />
                 ${data.top_effective_treatment.avg_cost.toFixed(2)}
               </div>
-              <div className="text-[10px] font-mono text-emerald-800 mt-1 font-bold">
+              <div className="text-[10px] font-mono text-slate-700 mt-1 font-bold">
                 100% Curative Success Rate
               </div>
             </Card>
@@ -188,7 +188,7 @@ export default function WardDiseaseSearchPage() {
               <div className="text-2xl font-extrabold text-foreground mt-1">
                 {data.execution_stats.latency_ms} ms
               </div>
-              <div className="text-[10px] font-mono text-emerald-800 mt-1">
+              <div className="text-[10px] font-mono text-slate-600 mt-1">
                 Tri-Index Acceleration
               </div>
             </Card>
@@ -198,7 +198,7 @@ export default function WardDiseaseSearchPage() {
         {/* SQL Execution Terminal */}
         <Card className="p-4 bg-slate-950 text-slate-100 font-mono text-xs space-y-2 border-slate-800">
           <div className="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-2">
-            <span className="flex items-center gap-1.5 text-emerald-400">
+            <span className="flex items-center gap-1.5 text-slate-300">
               <Database className="w-3.5 h-3.5" />
               Hybrid Query 2 SQL Plan: Relational Filter + HNSW Cosine Rank
             </span>
@@ -206,7 +206,7 @@ export default function WardDiseaseSearchPage() {
               {data?.execution_stats.btree_indexes}
             </span>
           </div>
-          <pre className="text-[11px] text-emerald-300 leading-relaxed overflow-x-auto whitespace-pre-wrap max-h-[170px] overflow-y-auto custom-scrollbar">
+          <pre className="text-[11px] text-slate-200 leading-relaxed overflow-x-auto whitespace-pre-wrap max-h-[170px] overflow-y-auto custom-scrollbar">
             {data?.sql_executed || "-- Executing ward disease query..."}
           </pre>
         </Card>
@@ -215,7 +215,7 @@ export default function WardDiseaseSearchPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-lg text-foreground flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-800" />
+              <Sparkles className="w-4 h-4 text-slate-700" />
               Curated Successful Treatment Precedents in {activeWard.name}
             </h3>
             <span className="text-xs font-mono text-muted-foreground">
@@ -227,7 +227,7 @@ export default function WardDiseaseSearchPage() {
             {(data?.results || []).map((c, idx) => (
               <Card
                 key={c.tree_id + idx}
-                className="overflow-hidden border border-border shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between"
+                className="overflow-hidden border border-border shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between"
               >
                 <div>
                   {/* Card Header */}
@@ -235,7 +235,7 @@ export default function WardDiseaseSearchPage() {
                     <span className="text-xs font-bold text-foreground">
                       {c.tag_number} ({c.species_common})
                     </span>
-                    <Badge variant="emerald" className="font-mono text-[10px] font-bold">
+                    <Badge variant="outline" className="font-mono text-[10px] font-bold bg-slate-100 text-slate-800 border-slate-200">
                       {c.similarity_percent.toFixed(1)}% Match
                     </Badge>
                   </div>
@@ -269,22 +269,22 @@ export default function WardDiseaseSearchPage() {
                     {/* Inspector Observations */}
                     <div className="p-2.5 rounded-md bg-muted/30 border border-border/40 text-xs text-muted-foreground leading-relaxed">
                       <div className="text-[9px] font-bold text-foreground uppercase tracking-wider mb-0.5 flex items-center gap-1">
-                        <Info className="w-3 h-3 text-emerald-800" />
+                        <Info className="w-3 h-3 text-slate-700" />
                         Field Inspector Case Summary
                       </div>
                       {c.inspector_notes}
                     </div>
 
                     {/* Prescribed Treatment Efficacy */}
-                    <div className="p-2.5 rounded-md border border-emerald-200 bg-emerald-50/50 space-y-1.5">
-                      <div className="text-[10px] font-bold text-emerald-950 uppercase tracking-wider flex items-center justify-between">
+                    <div className="p-2.5 rounded-md border border-slate-200 bg-slate-50 space-y-1.5">
+                      <div className="text-[10px] font-bold text-slate-900 uppercase tracking-wider flex items-center justify-between">
                         <span>Curative Protocol</span>
-                        <span className="text-emerald-800 font-mono">{c.treatment_type}</span>
+                        <span className="text-slate-700 font-mono">{c.treatment_type}</span>
                       </div>
-                      <div className="text-xs font-bold text-emerald-900">
+                      <div className="text-xs font-bold text-slate-900">
                         {c.treatment_name}
                       </div>
-                      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-emerald-200/60 text-[11px] font-mono text-emerald-800">
+                      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200 text-[11px] font-mono text-slate-700">
                         <span>Window: <strong>{c.cure_duration_days}d</strong></span>
                         <span>Cost: <strong>${c.actual_cost.toFixed(2)}</strong></span>
                       </div>
@@ -293,8 +293,8 @@ export default function WardDiseaseSearchPage() {
                 </div>
 
                 <CardFooter className="p-4 pt-0">
-                  <div className="w-full py-1.5 px-2 rounded bg-emerald-50 text-emerald-900 border border-emerald-200/80 flex items-center justify-center gap-1.5 text-xs font-semibold">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                  <div className="w-full py-1.5 px-2 rounded bg-slate-100 text-slate-900 border border-slate-200 flex items-center justify-center gap-1.5 text-xs font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-slate-700" />
                     <span>Verified Cured • No Relapse Recorded</span>
                   </div>
                 </CardFooter>

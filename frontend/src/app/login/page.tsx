@@ -133,7 +133,7 @@ export default function LoginPage() {
         );
       case "supervisor":
         return (
-          <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full">
+          <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-800 text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full">
             SUPERVISOR
           </Badge>
         );
@@ -159,7 +159,7 @@ export default function LoginPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
+              <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <div>
@@ -176,8 +176,8 @@ export default function LoginPage() {
           {/* Status Pill */}
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-700">
-              <Lock className="h-3.5 w-3.5 text-emerald-700" />
-              <span className="font-mono text-emerald-800 font-semibold">ALTER TABLE ... ENABLE RLS</span>
+              <Lock className="h-3.5 w-3.5 text-slate-700" />
+              <span className="font-mono text-slate-800 font-semibold">ALTER TABLE ... ENABLE RLS</span>
               <span className="text-slate-400">|</span>
               <span>Tenant Ward Isolation</span>
             </div>
@@ -190,7 +190,7 @@ export default function LoginPage() {
             <div className="p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800 font-bold text-lg shadow-2xs">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-800 font-bold text-lg shadow-2xs">
                     {activeSession.user.name.charAt(0)}
                   </div>
                   <div>
@@ -208,7 +208,7 @@ export default function LoginPage() {
 
                 <div className="font-mono text-xs bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 text-left sm:text-right shrink-0">
                   <span className="text-slate-400 block text-[10px] font-semibold uppercase tracking-wider">AUTHORIZED JURISDICTION:</span>
-                  <span className="font-bold text-emerald-800 text-xs">
+                  <span className="font-bold text-slate-900 text-xs">
                     {activeSession.user.assigned_ward_name}
                   </span>
                 </div>
@@ -219,9 +219,9 @@ export default function LoginPage() {
                 <div className="text-slate-400 text-[10px] font-bold tracking-wider uppercase mb-1">
                   POSTGRESQL SESSION CONTEXT INJECTION (SET LOCAL):
                 </div>
-                <div className="text-emerald-400">{activeSession.sql_session_context.set_user_id}</div>
-                <div className="text-emerald-400">{activeSession.sql_session_context.set_user_role}</div>
-                <div className="text-emerald-400">{activeSession.sql_session_context.set_user_ward}</div>
+                <div className="text-slate-300">{activeSession.sql_session_context.set_user_id}</div>
+                <div className="text-slate-300">{activeSession.sql_session_context.set_user_role}</div>
+                <div className="text-slate-300">{activeSession.sql_session_context.set_user_ward}</div>
               </div>
             </div>
           </Card>
@@ -231,7 +231,7 @@ export default function LoginPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <User className="h-4 w-4 text-emerald-600" />
+              <User className="h-4 w-4 text-slate-700" />
               Switch Active User Persona (Test 4 RBAC Tiers)
             </h3>
             <span className="text-xs text-slate-500">Select user to test permissions</span>
@@ -247,7 +247,7 @@ export default function LoginPage() {
                   onClick={() => handleSwitchUser(user.user_id)}
                   className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between min-h-[145px] ${
                     isSelected
-                      ? "bg-emerald-50/60 border-emerald-500 shadow-sm ring-1 ring-emerald-500/30"
+                      ? "bg-slate-100 border-slate-400 shadow-sm ring-1 ring-slate-400/30"
                       : "bg-white hover:bg-slate-50/80 border-slate-200 shadow-xs hover:border-slate-300"
                   }`}
                 >
@@ -255,7 +255,7 @@ export default function LoginPage() {
                     <div className="flex items-center justify-between">
                       {getRoleBadge(user.role)}
                       {isSelected && (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <CheckCircle2 className="h-4 w-4 text-slate-800" />
                       )}
                     </div>
                     <div>
@@ -283,7 +283,7 @@ export default function LoginPage() {
           <CardHeader className="bg-slate-50/70 border-b border-slate-200 p-5 md:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Terminal className="h-4 w-4 text-emerald-600" />
+                <Terminal className="h-4 w-4 text-slate-700" />
                 <CardTitle className="text-base font-semibold text-slate-900">
                   Interactive PostgreSQL Row-Level Security (RLS) Sandbox
                 </CardTitle>
@@ -380,14 +380,14 @@ export default function LoginPage() {
               <div
                 className={`p-5 rounded-xl border transition-all ${
                   rlsDecision.is_authorized
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-950"
+                    ? "bg-slate-100 border-slate-300 text-slate-950"
                     : "bg-red-50 border-red-200 text-red-950"
                 }`}
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     {rlsDecision.is_authorized ? (
-                      <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="h-6 w-6 text-slate-800 shrink-0" />
                     ) : (
                       <XCircle className="h-6 w-6 text-red-600 shrink-0" />
                     )}
@@ -406,7 +406,7 @@ export default function LoginPage() {
                   <Badge
                     className={`text-xs font-mono uppercase px-2.5 py-1 ${
                       rlsDecision.is_authorized
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-slate-900 text-white"
                         : "bg-red-600 text-white"
                     }`}
                   >
@@ -433,10 +433,10 @@ export default function LoginPage() {
             {rlsDecision && (
               <div className="space-y-2">
                 <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <Terminal className="h-3.5 w-3.5 text-emerald-600" />
+                  <Terminal className="h-3.5 w-3.5 text-slate-700" />
                   PostgreSQL SQL Session Injection Statement:
                 </span>
-                <pre className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs font-mono text-emerald-400 overflow-x-auto shadow-inner">
+                <pre className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto shadow-inner">
                   {rlsDecision.sql_session_stmt}
                   {"\n"}-- Attempting {testAction} ON {testResource} WHERE ward_id = '{testWard}';
                 </pre>

@@ -292,7 +292,7 @@ export default function ContagionClustersMap({
             ? "bg-red-600 ring-red-400"
             : t.quarantine_priority === "HIGH_QUARANTINE"
             ? "bg-amber-500 ring-amber-300"
-            : "bg-emerald-600 ring-emerald-400";
+            : "bg-slate-700 ring-slate-400";
 
         const treeIcon = L.divIcon({
           html: `
@@ -414,7 +414,7 @@ export default function ContagionClustersMap({
         <div className="flex items-center gap-2">
           <span>Epicenter: {activeZone?.epicenter_tag}</span>
           <span className="text-slate-500">•</span>
-          <span className="text-emerald-400">Zoom: {typeof currentZoom === "number" ? currentZoom.toFixed(1) : currentZoom}x</span>
+          <span className="text-slate-300">Zoom: {typeof currentZoom === "number" ? currentZoom.toFixed(1) : currentZoom}x</span>
         </div>
       </div>
     </div>

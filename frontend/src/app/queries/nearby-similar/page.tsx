@@ -30,7 +30,7 @@ const NearbySimilarMap = dynamic(() => import("@/components/NearbySimilarMap"), 
   ssr: false,
   loading: () => (
     <div className="w-full h-[420px] rounded-xl flex flex-col items-center justify-center bg-slate-950 text-slate-300 border border-slate-800">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500 mb-3" />
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-400 mb-3" />
       <p className="font-mono text-xs text-white">Initializing PostGIS Spatial Buffer Map...</p>
       <p className="text-[11px] text-slate-400 mt-0.5">Projecting SRID 4326 GIS Coordinates &amp; Vector Precedents</p>
     </div>
@@ -100,8 +100,8 @@ export default function NearbySimilarQueryPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Badge variant="emerald" className="font-mono text-xs px-2.5 py-1">
-              <Zap className="w-3 h-3 mr-1" />
+            <Badge variant="outline" className="font-mono text-xs px-2.5 py-1 bg-slate-100 text-slate-800 border-slate-200">
+              <Zap className="w-3 h-3 mr-1 text-slate-600" />
               Dual-Index Acceleration (GiST + HNSW)
             </Badge>
           </div>
@@ -116,7 +116,7 @@ export default function NearbySimilarQueryPage() {
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Query 1 Parameters
                 </span>
-                <span className="text-[11px] font-mono text-emerald-800 font-bold">
+                <span className="text-[11px] font-mono text-slate-700 font-bold">
                   {selectedTree.species_common}
                 </span>
               </div>
@@ -127,7 +127,7 @@ export default function NearbySimilarQueryPage() {
                 <select
                   value={selectedTreeId}
                   onChange={(e) => setSelectedTreeId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-emerald-700/20"
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
                 >
                   {TREES.slice(0, 8).map((t) => (
                     <option key={t.tree_id || (t as any).id} value={t.tree_id || (t as any).id}>
@@ -141,10 +141,10 @@ export default function NearbySimilarQueryPage() {
               <div className="space-y-2 pt-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Sliders className="w-3.5 h-3.5 text-emerald-800" />
+                    <Sliders className="w-3.5 h-3.5 text-slate-700" />
                     Spatial Buffer Radius (ST_DWithin):
                   </label>
-                  <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                     {radiusMeters} meters
                   </span>
                 </div>
@@ -155,7 +155,7 @@ export default function NearbySimilarQueryPage() {
                   step="50"
                   value={radiusMeters}
                   onChange={(e) => setRadiusMeters(Number(e.target.value))}
-                  className="w-full accent-emerald-800 cursor-pointer h-2 bg-muted rounded-lg"
+                  className="w-full accent-slate-900 cursor-pointer h-2 bg-muted rounded-lg"
                 />
                 <div className="flex justify-between text-[10px] font-mono text-muted-foreground">
                   <span>100m (Immediate Stand)</span>
@@ -168,7 +168,7 @@ export default function NearbySimilarQueryPage() {
               <div className="p-3 bg-muted/40 rounded-lg border border-border/60 text-xs font-mono space-y-1">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Vector Metric:</span>
-                  <span className="text-emerald-800 font-bold">&lt;=&gt; Cosine Distance</span>
+                  <span className="text-slate-800 font-bold">&lt;=&gt; Cosine Distance</span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>Target Coordinates:</span>
@@ -181,9 +181,9 @@ export default function NearbySimilarQueryPage() {
               {/* Execution Telemetry Stats */}
               {queryData && (
                 <div className="grid grid-cols-2 gap-2 pt-2">
-                  <div className="p-2.5 rounded-lg bg-emerald-50/50 border border-emerald-200/80">
-                    <span className="text-[10px] text-emerald-800 font-mono block">Query Latency</span>
-                    <span className="text-lg font-extrabold text-emerald-950">
+                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-[10px] text-slate-600 font-mono block">Query Latency</span>
+                    <span className="text-lg font-extrabold text-slate-900">
                       {queryData.execution_stats.latency_ms} ms
                     </span>
                   </div>
@@ -200,13 +200,13 @@ export default function NearbySimilarQueryPage() {
             {/* SQL Terminal Preview */}
             <Card className="p-4 bg-slate-950 text-slate-100 font-mono text-xs space-y-2 border-slate-800">
               <div className="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-2">
-                <span className="flex items-center gap-1.5 text-emerald-400">
+                <span className="flex items-center gap-1.5 text-slate-300">
                   <Database className="w-3.5 h-3.5" />
                   PostGIS + pgvector Query Plan
                 </span>
                 <span className="text-[10px] text-slate-500">Hybrid Optimization</span>
               </div>
-              <pre className="text-[11px] text-emerald-300 leading-relaxed overflow-x-auto whitespace-pre-wrap max-h-[160px] overflow-y-auto custom-scrollbar">
+              <pre className="text-[11px] text-slate-200 leading-relaxed overflow-x-auto whitespace-pre-wrap max-h-[160px] overflow-y-auto custom-scrollbar">
                 {queryData?.sql_executed || "-- Executing hybrid query..."}
               </pre>
             </Card>
@@ -225,7 +225,7 @@ export default function NearbySimilarQueryPage() {
 
             {/* Selected Specimen Preview Card */}
             {selectedResult && (
-              <Card className="p-4 border-emerald-300 bg-emerald-50/20 shadow-xs">
+              <Card className="p-4 border-slate-300 bg-slate-50 shadow-xs">
                 <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-16 h-16 rounded-md overflow-hidden bg-black/5 border border-border shrink-0">
@@ -241,8 +241,8 @@ export default function NearbySimilarQueryPage() {
                           {selectedResult.tag_number} — {selectedResult.species_common}
                         </h4>
                         <Badge
-                          variant={selectedResult.similarity_percent >= 82 ? "critical" : "emerald"}
-                          className="font-mono text-[10px]"
+                          variant={selectedResult.similarity_percent >= 82 ? "critical" : "outline"}
+                          className="font-mono text-[10px] bg-slate-100 text-slate-800 border-slate-200"
                         >
                           {selectedResult.similarity_percent.toFixed(1)}% Match
                         </Badge>
@@ -272,7 +272,7 @@ export default function NearbySimilarQueryPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-base text-foreground flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-800" />
+              <Sparkles className="w-4 h-4 text-slate-700" />
               Retrieved Neighbors Ranked by Visual Similarity
             </h3>
             <span className="text-xs text-muted-foreground font-mono">
@@ -287,8 +287,8 @@ export default function NearbySimilarQueryPage() {
                 onClick={() => setSelectedResult(item)}
                 className={`p-4 cursor-pointer transition-all border ${
                   selectedResult?.tree_id === item.tree_id
-                    ? "border-emerald-700 ring-2 ring-emerald-700/20 shadow-xs bg-emerald-50/10"
-                    : "border-border hover:border-emerald-300"
+                    ? "border-slate-800 ring-2 ring-slate-800/20 shadow-xs bg-slate-100/60"
+                    : "border-border hover:border-slate-300"
                 }`}
               >
                 <div className="flex items-start gap-3">
@@ -305,7 +305,7 @@ export default function NearbySimilarQueryPage() {
                       <span className="font-bold text-xs text-foreground truncate">
                         {item.tag_number}
                       </span>
-                      <span className="text-xs font-mono font-extrabold text-emerald-800">
+                      <span className="text-xs font-mono font-extrabold text-slate-900">
                         {item.similarity_percent.toFixed(1)}%
                       </span>
                     </div>

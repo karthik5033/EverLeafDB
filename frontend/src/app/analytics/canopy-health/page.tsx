@@ -100,7 +100,7 @@ export default function CanopyHealthAnalyticsPage() {
             onClick={() => setActiveTab("overdue")}
             className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
               activeTab === "overdue"
-                ? "border-emerald-800 text-emerald-800"
+                ? "border-slate-900 text-slate-900"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -111,7 +111,7 @@ export default function CanopyHealthAnalyticsPage() {
             onClick={() => setActiveTab("mortality")}
             className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
               activeTab === "mortality"
-                ? "border-emerald-800 text-emerald-800"
+                ? "border-slate-900 text-slate-900"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -130,10 +130,10 @@ export default function CanopyHealthAnalyticsPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Sliders className="w-3.5 h-3.5 text-emerald-800" />
+                      <Sliders className="w-3.5 h-3.5 text-slate-700" />
                       Overdue Threshold:
                     </label>
-                    <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                       &gt; {overdueDays} Days
                     </span>
                   </div>
@@ -144,7 +144,7 @@ export default function CanopyHealthAnalyticsPage() {
                     step="15"
                     value={overdueDays}
                     onChange={(e) => setOverdueDays(Number(e.target.value))}
-                    className="w-full accent-emerald-800 cursor-pointer h-2 bg-muted rounded-lg"
+                    className="w-full accent-slate-900 cursor-pointer h-2 bg-muted rounded-lg"
                   />
                   <div className="flex justify-between text-[10px] font-mono text-muted-foreground">
                     <span>90d (Quarterly)</span>
@@ -156,13 +156,13 @@ export default function CanopyHealthAnalyticsPage() {
                 {/* Ward Filter Dropdown */}
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-emerald-800" />
+                    <Building2 className="w-3.5 h-3.5 text-slate-700" />
                     Filter by Administrative Ward:
                   </label>
                   <select
                     value={selectedWard}
                     onChange={(e) => setSelectedWard(e.target.value)}
-                    className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-emerald-700/20"
+                    className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
                   >
                     <option value="all">All Administrative Wards (Municipal Fleet)</option>
                     {WARDS.map((w) => (
@@ -198,7 +198,7 @@ export default function CanopyHealthAnalyticsPage() {
             {/* SQL Terminal Preview */}
             <Card className="p-4 bg-slate-950 text-slate-100 font-mono text-xs space-y-2 border-slate-800">
               <div className="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-2">
-                <span className="flex items-center gap-1.5 text-emerald-400">
+                <span className="flex items-center gap-1.5 text-slate-300">
                   <Database className="w-3.5 h-3.5" />
                   Query 5 SQL: Window Partition by Ward Ordered by Days Overdue
                 </span>
@@ -206,7 +206,7 @@ export default function CanopyHealthAnalyticsPage() {
                   Latency: {overdueData?.execution_stats.latency_ms} ms
                 </span>
               </div>
-              <pre className="text-[11px] text-emerald-300 leading-relaxed overflow-x-auto whitespace-pre-wrap">
+              <pre className="text-[11px] text-slate-200 leading-relaxed overflow-x-auto whitespace-pre-wrap">
                 {overdueData?.sql_executed || "-- Executing overdue inspections query..."}
               </pre>
             </Card>
@@ -248,7 +248,7 @@ export default function CanopyHealthAnalyticsPage() {
                         <TableCell>
                           <Link
                             href={`/trees/${tree.tree_id}`}
-                            className="font-bold text-xs text-foreground hover:text-emerald-800 transition-colors"
+                            className="font-bold text-xs text-foreground hover:text-slate-900 transition-colors"
                           >
                             {tree.tag_number}
                           </Link>
@@ -298,7 +298,7 @@ export default function CanopyHealthAnalyticsPage() {
 
                         <TableCell className="text-right">
                           <Link href={`/inspections/new?tree_id=${tree.tree_id}`}>
-                            <Button size="sm" className="h-7 text-xs bg-emerald-800 hover:bg-emerald-700 text-white font-bold">
+                            <Button size="sm" className="h-7 text-xs bg-slate-900 hover:bg-slate-800 text-white font-bold">
                               Inspect Now
                             </Button>
                           </Link>
@@ -345,10 +345,10 @@ export default function CanopyHealthAnalyticsPage() {
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                   Query Latency
                 </span>
-                <div className="text-xl font-extrabold text-emerald-800 mt-1">
+                <div className="text-xl font-extrabold text-slate-900 mt-1">
                   {mortalityData?.execution_stats.latency_ms || 0} ms
                 </div>
-                <div className="text-[10px] font-mono text-emerald-800 mt-1">
+                <div className="text-[10px] font-mono text-slate-600 mt-1">
                   SQL Window Functions Active
                 </div>
               </Card>

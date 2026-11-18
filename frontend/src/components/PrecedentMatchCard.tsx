@@ -33,15 +33,15 @@ export function PrecedentMatchCard({
   const isHighMatch = precedent.similarity_percent >= 82.0;
 
   return (
-    <Card className="overflow-hidden border border-border/80 shadow-xs hover:border-emerald-300 transition-all">
+    <Card className="overflow-hidden border border-border/80 shadow-xs hover:border-slate-300 transition-all">
       {/* Header Banner */}
       <div className="bg-muted/40 px-4 py-2.5 border-b border-border flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Badge
-            variant={isHighMatch ? "emerald" : "secondary"}
+            variant="secondary"
             className="font-mono text-xs font-bold"
           >
-            <Sparkles className="w-3.5 h-3.5 mr-1 inline" />
+            <Sparkles className="w-3.5 h-3.5 mr-1 inline text-slate-500" />
             {precedent.similarity_percent.toFixed(1)}% Visual Match
           </Badge>
           <span className="text-xs text-muted-foreground font-mono">
@@ -64,11 +64,11 @@ export function PrecedentMatchCard({
           </Badge>
 
           <Badge
-            variant={precedent.outcome_status === "SUCCESSFUL" ? "emerald" : "destructive"}
+            variant={precedent.outcome_status === "SUCCESSFUL" ? "secondary" : "destructive"}
             className="text-xs font-bold px-2 py-0.5"
           >
             {precedent.outcome_status === "SUCCESSFUL" ? (
-              <CheckCircle2 className="w-3.5 h-3.5 mr-1 inline" />
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1 inline text-slate-700" />
             ) : (
               <XCircle className="w-3.5 h-3.5 mr-1 inline" />
             )}
@@ -96,10 +96,10 @@ export function PrecedentMatchCard({
 
           {/* Historical Precedent Image */}
           <div className="space-y-1.5 text-center">
-            <span className="text-xs font-semibold text-emerald-800 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider block">
               Historical Cured Case
             </span>
-            <div className="relative aspect-4/3 rounded-md overflow-hidden border border-emerald-300 bg-emerald-50/20 flex items-center justify-center">
+            <div className="relative aspect-4/3 rounded-md overflow-hidden border border-slate-300 bg-slate-50 flex items-center justify-center">
               <img
                 src={precedent.photo_url}
                 alt={precedent.disease_name}
@@ -116,7 +116,7 @@ export function PrecedentMatchCard({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <h4 className="text-base font-extrabold text-foreground flex items-center gap-1.5">
-              <Stethoscope className="w-4 h-4 text-emerald-800" />
+              <Stethoscope className="w-4 h-4 text-slate-700" />
               {precedent.disease_name}
             </h4>
             <span className="text-xs font-mono text-muted-foreground">{precedent.species_name}</span>
@@ -124,7 +124,7 @@ export function PrecedentMatchCard({
 
           <div className="p-3 rounded-md bg-muted/30 border border-border/40 text-sm text-slate-700 leading-relaxed">
             <div className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
-              <Info className="w-3.5 h-3.5 text-emerald-800" />
+              <Info className="w-3.5 h-3.5 text-slate-600" />
               Inspector Clinical Observations & Evidence
             </div>
             {precedent.inspector_notes}
@@ -132,25 +132,25 @@ export function PrecedentMatchCard({
         </div>
 
         {/* Treatment Recommendation Card */}
-        <div className="p-3.5 rounded-lg border border-emerald-200 bg-emerald-50/40 space-y-2">
-          <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-emerald-950">
+        <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+          <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-900">
             <span>Prescribed Treatment Protocol</span>
-            <span className="font-mono text-xs text-emerald-800 font-bold uppercase bg-emerald-100/60 px-2 py-0.5 rounded">
+            <span className="font-mono text-xs text-slate-800 font-bold uppercase bg-slate-200/80 px-2 py-0.5 rounded">
               {precedent.treatment_type}
             </span>
           </div>
 
-          <div className="text-sm font-bold text-emerald-950">
+          <div className="text-sm font-bold text-slate-950">
             {precedent.treatment_name}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-emerald-200/60 text-xs sm:text-sm text-emerald-900 font-medium">
+          <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-200 text-xs sm:text-sm text-slate-700 font-medium">
             <div className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>Cure Window: <strong>{precedent.cure_duration_days} days</strong></span>
             </div>
             <div className="flex items-center gap-1.5 justify-end">
-              <DollarSign className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <DollarSign className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>Est. Cost: <strong>${precedent.typical_cost.toFixed(2)}</strong></span>
             </div>
           </div>
@@ -161,7 +161,7 @@ export function PrecedentMatchCard({
         <CardFooter className="p-4 pt-0">
           <Button
             onClick={() => onApplyTreatment(precedent)}
-            className="w-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold h-9 text-xs sm:text-sm"
+            className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold h-9 text-xs sm:text-sm"
           >
             Apply Treatment Plan from Precedent
             <ArrowRight className="w-3.5 h-3.5 ml-1.5" />

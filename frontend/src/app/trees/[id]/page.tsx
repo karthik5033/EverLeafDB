@@ -51,14 +51,14 @@ export default function TreeDetailPage() {
 
           <div className="flex items-center gap-2">
             <Link href={`/inspections/new?tree_id=${tree.tree_id}`}>
-              <Button size="sm" className="bg-emerald-800 hover:bg-emerald-700 text-white font-bold h-9 shadow-xs">
+              <Button size="sm" className="bg-slate-900 hover:bg-slate-800 text-white font-bold h-9 shadow-xs">
                 <Stethoscope className="w-4 h-4 mr-1.5" />
                 Log Inspection
               </Button>
             </Link>
             <Link href={`/map?tree_id=${tree.tree_id}`}>
-              <Button variant="outline" size="sm" className="h-9 font-semibold">
-                <Compass className="w-4 h-4 mr-1.5 text-emerald-700" />
+              <Button variant="outline" size="sm" className="h-9 font-semibold text-slate-700">
+                <Compass className="w-4 h-4 mr-1.5 text-slate-700" />
                 View on GIS Map
               </Button>
             </Link>
@@ -79,7 +79,7 @@ export default function TreeDetailPage() {
               ) : tree.health_status === "MONITOR" ? (
                 <Badge variant="warning">MONITORING</Badge>
               ) : (
-                <Badge variant="emerald">HEALTHY</Badge>
+                <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-300">HEALTHY</Badge>
               )}
               <span className="text-xs text-muted-foreground">Condition Score: {tree.condition_score}/5</span>
             </div>
@@ -116,7 +116,7 @@ export default function TreeDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Trees className="w-4 h-4 text-emerald-700" />
+                <Trees className="w-4 h-4 text-slate-700" />
                 <span>Botanical Taxon Profile</span>
               </CardTitle>
               <CardDescription>Species characteristics and pathological vulnerabilities</CardDescription>
@@ -128,7 +128,7 @@ export default function TreeDetailPage() {
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Growth Rate:</span>
-                <Badge variant="outline" className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50">
+                <Badge variant="outline" className="font-mono text-xs font-bold text-slate-800 bg-slate-100 border-slate-300">
                   {species.growth_rate}
                 </Badge>
               </div>
@@ -151,7 +151,7 @@ export default function TreeDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Compass className="w-4 h-4 text-emerald-700" />
+                <Compass className="w-4 h-4 text-slate-700" />
                 <span>Geospatial &amp; PostGIS Geofence</span>
               </CardTitle>
               <CardDescription>Spatial coordinates and ward polygon containment verification</CardDescription>
@@ -169,14 +169,14 @@ export default function TreeDetailPage() {
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50 font-mono text-xs">
                 <span className="text-muted-foreground">Latitude / Longitude:</span>
-                <span className="font-bold text-emerald-800">
+                <span className="font-bold text-slate-900">
                   {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50 text-xs">
                 <span className="text-muted-foreground">Containment Check:</span>
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center gap-1 text-slate-800 font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-800" />
                   ST_Contains = TRUE
                 </span>
               </div>
@@ -196,7 +196,7 @@ export default function TreeDetailPage() {
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-emerald-700" />
+                  <Activity className="w-4 h-4 text-slate-700" />
                   <span>Inspection History &amp; Diagnostics</span>
                 </CardTitle>
                 <CardDescription>Field health records and condition scoring timeline</CardDescription>
@@ -210,7 +210,7 @@ export default function TreeDetailPage() {
             <div className="p-4 rounded-xl border border-border bg-muted/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Badge variant={tree.health_status === "CRITICAL" ? "critical" : "emerald"}>
+                  <Badge variant={tree.health_status === "CRITICAL" ? "critical" : "secondary"}>
                     Score: {tree.condition_score} / 5
                   </Badge>
                   <span className="text-xs font-semibold text-foreground">Field Health Log</span>
@@ -221,9 +221,9 @@ export default function TreeDetailPage() {
               </div>
 
               <Link href={`/inspections/new?tree_id=${tree.tree_id}`}>
-                <Button size="sm" variant="outline" className="text-xs font-semibold">
+                <Button size="sm" variant="outline" className="text-xs font-semibold text-slate-700">
                   Record New Score
-                  <ChevronRight className="w-3.5 h-3.5 ml-1 text-emerald-700" />
+                  <ChevronRight className="w-3.5 h-3.5 ml-1 text-slate-700" />
                 </Button>
               </Link>
             </div>

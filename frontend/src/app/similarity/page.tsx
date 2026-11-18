@@ -66,13 +66,13 @@ export default function SimilarityPage() {
         <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="p-2 bg-emerald-50 text-emerald-800 rounded-lg border border-emerald-200">
+              <span className="p-2 bg-slate-100 text-slate-800 rounded-lg border border-slate-200">
                 <Layers className="w-5 h-5" />
               </span>
               <h1 className="text-xl font-extrabold tracking-tight text-gray-950">
                 pgvector Multimodal Similarity &amp; Precedent Retrieval Studio
               </h1>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-semibold">
                 512-d CLIP HNSW
               </span>
             </div>
@@ -82,7 +82,7 @@ export default function SimilarityPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs font-mono text-emerald-900 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200/80 font-bold">
+            <span className="text-xs font-mono text-slate-800 bg-slate-100 px-2.5 py-1 rounded border border-slate-200 font-bold">
               Autonomous Trigger: &tau; &ge; 0.82
             </span>
           </div>
@@ -95,7 +95,7 @@ export default function SimilarityPage() {
             <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <span className="font-bold text-xs uppercase tracking-wider text-gray-500">Incoming Field Specimen</span>
-                <span className="text-xs font-mono text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded font-semibold border border-emerald-200">
+                <span className="text-xs font-mono text-slate-700 bg-slate-100 px-2.5 py-1 rounded font-semibold border border-slate-200">
                   Target: Tree #1084
                 </span>
               </div>
@@ -111,14 +111,14 @@ export default function SimilarityPage() {
                     }}
                     className={`relative rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
                       selectedPhoto === "/specimen_leaf.jpg"
-                        ? "border-emerald-700 ring-2 ring-emerald-700/20 shadow-sm"
+                        ? "border-slate-900 ring-2 ring-slate-900/10 shadow-sm"
                         : "border-gray-200 opacity-70 hover:opacity-100"
                     }`}
                   >
                     <img src="/specimen_leaf.jpg" alt="Leaf necrosis" className="w-full h-28 object-cover" />
                     <div className="p-2.5 bg-white text-xs sm:text-sm font-semibold text-gray-900 flex justify-between items-center">
                       <span>Necrotic Foliage</span>
-                      <span className="text-xs font-mono text-emerald-800">Organ: Leaf</span>
+                      <span className="text-xs font-mono text-slate-600">Organ: Leaf</span>
                     </div>
                   </div>
 
@@ -129,14 +129,14 @@ export default function SimilarityPage() {
                     }}
                     className={`relative rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
                       selectedPhoto === "/specimen_trunk.jpg"
-                        ? "border-emerald-700 ring-2 ring-emerald-700/20 shadow-sm"
+                        ? "border-slate-900 ring-2 ring-slate-900/10 shadow-sm"
                         : "border-gray-200 opacity-70 hover:opacity-100"
                     }`}
                   >
                     <img src="/specimen_trunk.jpg" alt="Trunk bark rot" className="w-full h-28 object-cover" />
                     <div className="p-2.5 bg-white text-xs sm:text-sm font-semibold text-gray-900 flex justify-between items-center">
                       <span>Basidiocarp Conk</span>
-                      <span className="text-xs font-mono text-emerald-800">Organ: Bark</span>
+                      <span className="text-xs font-mono text-slate-600">Organ: Bark</span>
                     </div>
                   </div>
                 </div>
@@ -146,24 +146,24 @@ export default function SimilarityPage() {
               <div className="p-3.5 bg-gray-50 border border-gray-200/90 rounded-xl font-mono text-xs space-y-2">
                 <div className="flex items-center justify-between text-gray-600 text-xs font-medium">
                   <span>CLIP ViT-B/32 Vector Embedding</span>
-                  <span className="text-emerald-800 font-bold">512-dim Float32</span>
+                  <span className="text-slate-900 font-bold">512-dim Float32</span>
                 </div>
                 <div className="bg-white p-2.5 rounded border border-gray-200 text-xs text-gray-800 leading-relaxed overflow-x-auto">
                   [ 0.04218, -0.19821, 0.08912, 0.31204, -0.05412, 0.18742, -0.24150, 0.00941, ... +504 dims ]
                 </div>
                 <div className="flex justify-between items-center text-xs text-gray-500">
                   <span>Unit Normalized: ||v|| = 1.0</span>
-                  <span className="text-emerald-800 font-bold">L2 Metric Ready</span>
+                  <span className="text-slate-900 font-bold">L2 Metric Ready</span>
                 </div>
               </div>
 
               {/* Autonomous Escalation Status */}
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs sm:text-sm font-semibold text-emerald-950">
+              <div className="p-3 bg-slate-100 border border-slate-200 rounded-xl flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-900">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                  <span className="w-2 h-2 rounded-full bg-slate-700"></span>
                   <span>Database Outbreak Trigger Active</span>
                 </div>
-                <span className="font-mono text-xs text-emerald-800 font-bold">&tau;=0.82</span>
+                <span className="font-mono text-xs text-slate-700 font-bold">&tau;=0.82</span>
               </div>
             </div>
           </div>
@@ -174,7 +174,7 @@ export default function SimilarityPage() {
               <div>
                 <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-emerald-800" />
+                    <Sparkles className="w-4 h-4 text-slate-500" />
                     <h3 className="font-bold text-sm text-gray-950">Explainable Precedent Matches (pgvector HNSW)</h3>
                   </div>
                   <span className="text-[10px] font-mono text-gray-400">Index Scan Time: 6.84ms</span>
@@ -198,14 +198,14 @@ export default function SimilarityPage() {
                           key={match.rank}
                           className={`p-4 rounded-xl border transition-all ${
                             isTop1
-                              ? "bg-emerald-50/40 border-emerald-300 shadow-xs"
+                              ? "bg-slate-50 border-slate-300 shadow-xs"
                               : "bg-white border-gray-200 hover:border-gray-300"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3 mb-2">
                             <div className="flex items-center gap-2.5">
                               <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold font-mono ${
-                                isTop1 ? "bg-emerald-800 text-white" : "bg-gray-100 text-gray-700"
+                                isTop1 ? "bg-slate-900 text-white" : "bg-gray-100 text-gray-700"
                               }`}>
                                 #{match.rank}
                               </span>
@@ -220,7 +220,7 @@ export default function SimilarityPage() {
                             </div>
 
                             <div className="text-right">
-                              <div className="text-base font-extrabold font-mono text-emerald-800">
+                              <div className="text-base font-extrabold font-mono text-slate-900">
                                 {(match.similarity_score * 100).toFixed(1)}%
                               </div>
                               <span className="text-[9px] font-mono text-gray-400 block">
@@ -236,7 +236,7 @@ export default function SimilarityPage() {
                             </div>
                             <div className="p-2 bg-white rounded border border-gray-200/80">
                               <span className="text-gray-400 block text-[9px]">Clinical Outcome</span>
-                              <span className="text-emerald-800 font-bold">{match.outcome_status} ({match.cure_rate} Cure)</span>
+                              <span className="text-slate-900 font-bold">{match.outcome_status} ({match.cure_rate} Cure)</span>
                             </div>
                           </div>
 
@@ -256,7 +256,7 @@ export default function SimilarityPage() {
               {/* Bottom SQL Query Preview */}
               <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] font-mono text-gray-500">
                 <span>SQL: <code>ORDER BY image_embedding &lt;=&gt; $query_vector LIMIT 4</code></span>
-                <span className="text-emerald-800 font-semibold">Speedup: 274x vs SeqScan</span>
+                <span className="text-slate-700 font-semibold">Speedup: 274x vs SeqScan</span>
               </div>
             </div>
           </div>

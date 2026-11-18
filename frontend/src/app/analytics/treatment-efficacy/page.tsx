@@ -75,8 +75,8 @@ export default function TreatmentEfficacyPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Badge variant="emerald" className="font-mono text-xs px-2.5 py-1">
-              <Award className="w-3.5 h-3.5 mr-1" />
+            <Badge variant="outline" className="font-mono text-xs px-2.5 py-1 bg-slate-100 text-slate-800 border-slate-200">
+              <Award className="w-3.5 h-3.5 mr-1 text-slate-600" />
               Evidence-Based Therapeutics
             </Badge>
           </div>
@@ -85,13 +85,13 @@ export default function TreatmentEfficacyPage() {
         {/* Top Metric Cards */}
         {data && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="p-4 border-emerald-200 bg-emerald-50/20">
+            <Card className="p-4 border-slate-200 bg-slate-50">
               <div className="text-xs text-muted-foreground">Overall Cure Success Rate</div>
-              <div className="text-2xl font-extrabold text-emerald-800 mt-1 flex items-center gap-1.5">
-                <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+              <div className="text-2xl font-extrabold text-slate-900 mt-1 flex items-center gap-1.5">
+                <CheckCircle2 className="w-5 h-5 text-slate-700" />
                 {data.kpis.overall_cure_rate}%
               </div>
-              <div className="text-[10px] text-emerald-800 font-mono mt-1 font-bold">
+              <div className="text-[10px] text-slate-600 font-mono mt-1 font-bold">
                 Across {data.kpis.total_treated_trees} Treated Trees
               </div>
             </Card>
@@ -99,7 +99,7 @@ export default function TreatmentEfficacyPage() {
             <Card className="p-4">
               <div className="text-xs text-muted-foreground">Total Municipal Spend</div>
               <div className="text-2xl font-extrabold text-foreground mt-1 flex items-center gap-1.5">
-                <DollarSign className="w-5 h-5 text-emerald-800" />
+                <DollarSign className="w-5 h-5 text-slate-700" />
                 ${data.kpis.total_municipal_spend.toLocaleString()}
               </div>
               <div className="text-[10px] text-muted-foreground font-mono mt-1">
@@ -112,17 +112,17 @@ export default function TreatmentEfficacyPage() {
               <div className="text-xs font-extrabold text-foreground mt-2 line-clamp-2">
                 {data.kpis.top_roi_treatment}
               </div>
-              <div className="text-[10px] text-emerald-800 font-mono mt-1 font-bold">
+              <div className="text-[10px] text-slate-600 font-mono mt-1 font-bold">
                 Rank #1 Window Optimization
               </div>
             </Card>
 
             <Card className="p-4">
               <div className="text-xs text-muted-foreground">Lowest Cost / Cure</div>
-              <div className="text-xs font-extrabold text-emerald-950 mt-2 line-clamp-2">
+              <div className="text-xs font-extrabold text-slate-900 mt-2 line-clamp-2">
                 {data.kpis.lowest_cost_cure}
               </div>
-              <div className="text-[10px] text-emerald-800 font-mono mt-1 font-bold">
+              <div className="text-[10px] text-slate-600 font-mono mt-1 font-bold">
                 Maximum Budget Efficiency
               </div>
             </Card>
@@ -158,7 +158,7 @@ export default function TreatmentEfficacyPage() {
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-emerald-800" />
+              <Filter className="w-3.5 h-3.5 text-slate-700" />
               Filter by Diagnosed Pathology:
             </span>
             {selectedDiseaseId && (
@@ -166,7 +166,7 @@ export default function TreatmentEfficacyPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setSelectedDiseaseId(undefined)}
-                className="text-xs h-7 text-emerald-800"
+                className="text-xs h-7 text-slate-700"
               >
                 Clear Filter (Show All)
               </Button>
@@ -178,7 +178,7 @@ export default function TreatmentEfficacyPage() {
               onClick={() => setSelectedDiseaseId(undefined)}
               className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
                 selectedDiseaseId === undefined
-                  ? "bg-emerald-800 text-white shadow-xs"
+                  ? "bg-slate-900 text-white shadow-xs"
                   : "bg-muted text-muted-foreground hover:bg-muted/80"
               }`}
             >
@@ -190,7 +190,7 @@ export default function TreatmentEfficacyPage() {
                 onClick={() => setSelectedDiseaseId(d.disease_id)}
                 className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
                   selectedDiseaseId === d.disease_id
-                    ? "bg-emerald-800 text-white shadow-xs"
+                    ? "bg-slate-900 text-white shadow-xs"
                     : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
               >
@@ -205,7 +205,7 @@ export default function TreatmentEfficacyPage() {
           <div className="flex items-center justify-between border-b border-border pb-3">
             <div>
               <h3 className="font-extrabold text-base text-foreground flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-emerald-800" />
+                <BarChart3 className="w-4 h-4 text-slate-700" />
                 Treatment Success Rate vs. Unit Cost Matrix
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -246,7 +246,7 @@ export default function TreatmentEfficacyPage() {
 
                 const barColor =
                   rec.treatment_type === "chemical"
-                    ? "#10b981"
+                    ? "#3b82f6"
                     : rec.treatment_type === "biological"
                     ? "#06b6d4"
                     : rec.treatment_type === "pruning"
@@ -307,7 +307,7 @@ export default function TreatmentEfficacyPage() {
                       x={x + barWidth / 2}
                       y="230"
                       textAnchor="middle"
-                      fill={rec.roi_rank === 1 ? "#34d399" : "#64748b"}
+                      fill={rec.roi_rank === 1 ? "#f8fafc" : "#64748b"}
                       fontSize="8"
                       fontFamily="monospace"
                       fontWeight="bold"
@@ -324,10 +324,10 @@ export default function TreatmentEfficacyPage() {
           <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground pt-1">
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-emerald-500"></span> Chemical
+                <span className="w-3 h-3 rounded bg-slate-700"></span> Chemical
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-cyan-500"></span> Biological
+                <span className="w-3 h-3 rounded bg-slate-500"></span> Biological
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded bg-amber-500"></span> Pruning
@@ -345,7 +345,7 @@ export default function TreatmentEfficacyPage() {
         {/* SQL Execution Terminal Preview */}
         <Card className="p-4 bg-slate-950 text-slate-100 font-mono text-xs space-y-2 border-slate-800">
           <div className="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-2">
-            <span className="flex items-center gap-1.5 text-emerald-400">
+            <span className="flex items-center gap-1.5 text-slate-300">
               <Database className="w-3.5 h-3.5" />
               Hybrid Query 4 SQL Window Function Plan
             </span>
@@ -353,7 +353,7 @@ export default function TreatmentEfficacyPage() {
               {data?.execution_stats.aggregation_indexes}
             </span>
           </div>
-          <pre className="text-[11px] text-emerald-300 leading-relaxed overflow-x-auto whitespace-pre-wrap">
+          <pre className="text-[11px] text-slate-200 leading-relaxed overflow-x-auto whitespace-pre-wrap">
             {data?.sql_executed || "-- Executing treatment efficacy analytics..."}
           </pre>
         </Card>
@@ -389,8 +389,8 @@ export default function TreatmentEfficacyPage() {
                   <TableRow key={row.treatment_id + "_" + row.disease_id + idx}>
                     <TableCell>
                       <Badge
-                        variant={row.roi_rank === 1 ? "emerald" : "outline"}
-                        className="font-mono text-[11px] font-bold"
+                        variant="outline"
+                        className={`font-mono text-[11px] font-bold ${row.roi_rank === 1 ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-800"}`}
                       >
                         #{row.roi_rank}
                       </Badge>
@@ -428,12 +428,12 @@ export default function TreatmentEfficacyPage() {
                     </TableCell>
 
                     <TableCell className="text-right">
-                      <div className="font-mono text-xs font-extrabold text-emerald-800">
+                      <div className="font-mono text-xs font-extrabold text-slate-900">
                         {row.success_rate_percent.toFixed(1)}%
                       </div>
                       <div className="w-20 ml-auto h-1.5 bg-muted rounded-full overflow-hidden mt-1">
                         <div
-                          className="h-full bg-emerald-800 rounded-full"
+                          className="h-full bg-slate-900 rounded-full"
                           style={{ width: `${row.success_rate_percent}%` }}
                         ></div>
                       </div>
@@ -447,7 +447,7 @@ export default function TreatmentEfficacyPage() {
                       {row.avg_duration_days} days
                     </TableCell>
 
-                    <TableCell className="text-right font-mono text-xs font-bold text-emerald-950">
+                    <TableCell className="text-right font-mono text-xs font-bold text-slate-900">
                       ${row.cost_per_cure.toFixed(2)}
                     </TableCell>
                   </TableRow>

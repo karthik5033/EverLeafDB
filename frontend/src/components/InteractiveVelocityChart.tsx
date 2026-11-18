@@ -225,18 +225,18 @@ export function InteractiveVelocityChart() {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-lg text-gray-950">Canopy Health &amp; Inspection Velocity</h3>
-              <span className="text-xs font-mono bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded border border-emerald-200 font-bold transition-all">
+              <span className="text-xs font-mono bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded border border-slate-200 font-bold transition-all">
                 p95: {data.p95Latency}
               </span>
-              <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold bg-emerald-50/70 text-emerald-900 px-2.5 py-0.5 rounded-full border border-emerald-200/60 font-mono">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full border border-slate-200 font-mono">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
                 <span>Live Feed</span>
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-1 flex items-center gap-2">
               <span>Weekly commit volume and query latency across municipal wards</span>
               {!isHovered && peakPt && (
-                <span className="hidden sm:inline-flex text-xs font-mono text-emerald-800 bg-emerald-50/80 px-2 py-0.5 rounded border border-emerald-200/70 font-semibold">
+                <span className="hidden sm:inline-flex text-xs font-mono text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 font-semibold">
                   Peak: {peakPt.commits.toLocaleString()} ({peakPt.shortLabel})
                 </span>
               )}
@@ -272,8 +272,8 @@ export function InteractiveVelocityChart() {
         {/* Legend */}
         <div className="flex items-center gap-5 text-xs text-gray-500 mb-3">
           <div className="flex items-center gap-2">
-            <span className="w-3 h-1 bg-emerald-600 rounded-full"></span>
-            <span className="font-medium text-gray-800">Spatial Commits / Day</span>
+            <span className="w-3 h-1 bg-slate-900 rounded-full"></span>
+            <span className="font-medium text-slate-900">Spatial Commits / Day</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-3 h-[2px] border-t-2 border-dashed border-slate-400"></span>
@@ -311,12 +311,12 @@ export function InteractiveVelocityChart() {
             >
               <defs>
                 <linearGradient id="velocityGradientArea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#059669" stopOpacity="0.25" />
-                  <stop offset="70%" stopColor="#059669" stopOpacity="0.05" />
-                  <stop offset="100%" stopColor="#059669" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#0f172a" stopOpacity="0.10" />
+                  <stop offset="70%" stopColor="#0f172a" stopOpacity="0.02" />
+                  <stop offset="100%" stopColor="#0f172a" stopOpacity="0.0" />
                 </linearGradient>
-                <filter id="emeraldSplineGlow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#059669" floodOpacity="0.25" />
+                <filter id="slateSplineGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#0f172a" floodOpacity="0.12" />
                 </filter>
               </defs>
 
@@ -337,15 +337,15 @@ export function InteractiveVelocityChart() {
                 className="transition-all duration-300"
               />
 
-              {/* Primary Emerald Spline Line */}
+              {/* Primary High-Contrast Slate Spline Line */}
               <path
                 d={linePath}
                 fill="none"
-                stroke="#059669"
+                stroke="#0f172a"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                filter="url(#emeraldSplineGlow)"
+                filter="url(#slateSplineGlow)"
                 className="transition-all duration-300"
               />
 
@@ -356,7 +356,7 @@ export function InteractiveVelocityChart() {
                   y1={10}
                   x2={activeX}
                   y2={185}
-                  stroke="#059669"
+                  stroke="#475569"
                   strokeWidth="1.5"
                   strokeDasharray="3 3"
                   opacity="0.65"
@@ -374,19 +374,19 @@ export function InteractiveVelocityChart() {
                 if (isSelected) {
                   return (
                     <g key={idx} className="transition-all duration-150">
-                      {/* Clean static halo ring - No wild animate-ping! */}
+                      {/* Clean static halo ring */}
                       <circle
                         cx={px}
                         cy={py}
-                        r={9}
-                        fill="#059669"
-                        fillOpacity="0.22"
+                        r={8}
+                        fill="#0f172a"
+                        fillOpacity="0.15"
                       />
                       <circle
                         cx={px}
                         cy={py}
-                        r={4.5}
-                        fill="#047857"
+                        r={4}
+                        fill="#0f172a"
                         stroke="#ffffff"
                         strokeWidth={2}
                       />
@@ -400,15 +400,15 @@ export function InteractiveVelocityChart() {
                       <circle
                         cx={px}
                         cy={py}
-                        r={6.5}
-                        fill="#059669"
-                        fillOpacity="0.18"
+                        r={6}
+                        fill="#0f172a"
+                        fillOpacity="0.10"
                       />
                       <circle
                         cx={px}
                         cy={py}
                         r={3.5}
-                        fill="#047857"
+                        fill="#0f172a"
                         stroke="#ffffff"
                         strokeWidth={1.5}
                       />
@@ -422,7 +422,7 @@ export function InteractiveVelocityChart() {
                     cx={px}
                     cy={py}
                     r={2.5}
-                    fill="#059669"
+                    fill="#475569"
                     stroke="#ffffff"
                     strokeWidth={1}
                     className="opacity-70"
@@ -434,22 +434,22 @@ export function InteractiveVelocityChart() {
             {/* Smart Floating Tooltip - Displays ONLY when hovered and stays safely spaced from cursor */}
             {isHovered && activePt && (
               <div
-                className="absolute top-2 pointer-events-none bg-white/95 backdrop-blur-md text-gray-900 rounded-xl p-3.5 shadow-xl border border-emerald-200/90 text-xs leading-normal z-30 transition-all duration-100 ease-out"
+                className="absolute top-2 pointer-events-none bg-white text-gray-900 rounded-xl p-3.5 shadow-xl border border-slate-200 text-xs leading-normal z-30 transition-all duration-100 ease-out"
                 style={{
                   left: `${xPercent}%`,
                   transform: xPercent > 55 ? "translateX(calc(-100% - 16px))" : "translateX(16px)",
-                  boxShadow: "0 10px 25px -5px rgba(5, 150, 105, 0.15), 0 8px 10px -6px rgba(5, 150, 105, 0.08)",
+                  boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05)",
                   minWidth: "210px",
                 }}
               >
                 {/* Header: Date + Peak Badge */}
                 <div className="flex items-center justify-between gap-3 pb-2 mb-2 border-b border-gray-100">
                   <span className="text-gray-950 font-bold flex items-center gap-1.5 text-xs">
-                    <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                    <Calendar className="w-3.5 h-3.5 text-slate-500" />
                     {activePt.shortLabel}
                   </span>
                   {activePt.isPeak ? (
-                    <span className="text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200 px-2 py-0.5 rounded-full">
                       Peak Day
                     </span>
                   ) : (
@@ -461,10 +461,10 @@ export function InteractiveVelocityChart() {
 
                 {/* Primary Metric */}
                 <div className="flex items-baseline justify-between mb-2.5">
-                  <span className="text-lg font-extrabold font-mono text-emerald-950 tracking-tight">
+                  <span className="text-lg font-extrabold font-mono text-slate-950 tracking-tight">
                     {activePt.commits.toLocaleString()}
                   </span>
-                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50/80 px-2 py-0.5 rounded">
+                  <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
                     commits / day
                   </span>
                 </div>
@@ -481,17 +481,17 @@ export function InteractiveVelocityChart() {
                   </div>
                   <div className="flex items-center justify-between text-gray-600">
                     <span className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Spatial GiST Hit
+                      <CheckCircle2 className="w-3 h-3 text-slate-500" /> Spatial GiST Hit
                     </span>
-                    <span className="font-mono font-bold text-emerald-700">
+                    <span className="font-mono font-bold text-slate-900">
                       {activePt.cacheHitPercent.toFixed(1)}%
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-gray-600">
                     <span className="flex items-center gap-1.5">
-                      <Sparkles className="w-3 h-3 text-emerald-600" /> pgvector Recall
+                      <Sparkles className="w-3 h-3 text-slate-500" /> pgvector Recall
                     </span>
-                    <span className="font-mono font-bold text-emerald-700">
+                    <span className="font-mono font-bold text-slate-900">
                       {activePt.recallPercent.toFixed(1)}%
                     </span>
                   </div>
@@ -506,7 +506,7 @@ export function InteractiveVelocityChart() {
               <span
                 key={tick.idx}
                 className={`transition-colors cursor-pointer ${
-                  hoveredIdx === tick.idx ? "font-bold text-emerald-800" : "hover:text-gray-900"
+                  hoveredIdx === tick.idx ? "font-bold text-slate-950" : "hover:text-gray-900"
                 }`}
                 onClick={() => {
                   setHoveredIdx(tick.idx);
@@ -534,11 +534,11 @@ export function InteractiveVelocityChart() {
         </div>
         <div>
           <span className="text-slate-500 block text-xs uppercase font-bold tracking-wider">GiST Index Hit</span>
-          <span className="font-bold font-mono text-sm sm:text-base text-emerald-800">{data.gistHit}</span>
+          <span className="font-bold font-mono text-sm sm:text-base text-slate-950">{data.gistHit}</span>
         </div>
         <div>
           <span className="text-slate-500 block text-xs uppercase font-bold tracking-wider">pgvector Recall</span>
-          <span className="font-bold font-mono text-sm sm:text-base text-emerald-800">{data.pgvectorRecall}</span>
+          <span className="font-bold font-mono text-sm sm:text-base text-slate-950">{data.pgvectorRecall}</span>
         </div>
       </div>
     </div>

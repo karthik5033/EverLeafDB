@@ -124,7 +124,7 @@ function ReportTrackerContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <Link href="/report" className="text-xs text-slate-500 hover:text-emerald-700 flex items-center gap-1">
+            <Link href="/report" className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1">
               <ArrowLeft className="w-3.5 h-3.5" /> Back to Reporting Portal
             </Link>
           </div>
@@ -153,7 +153,7 @@ function ReportTrackerContent() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-medium"
+              className="bg-slate-900 hover:bg-slate-800 text-white gap-2 font-medium"
             >
               <Search className="w-4 h-4" />
               {isLoading ? "Looking up..." : "Track Hazard"}
@@ -171,7 +171,7 @@ function ReportTrackerContent() {
                   setInputCode(code);
                   fetchReport(code);
                 }}
-                className="font-mono text-emerald-700 hover:text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"
+                className="font-mono text-slate-700 hover:text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-300"
               >
                 {code}
               </button>
@@ -207,7 +207,7 @@ function ReportTrackerContent() {
                         ? "bg-red-50 text-red-800 border-red-300 font-bold"
                         : report.urgency_level === "HIGH"
                         ? "bg-orange-50 text-orange-800 border-orange-300"
-                        : "bg-emerald-50 text-emerald-800 border-emerald-300"
+                        : "bg-slate-100 text-slate-800 border-slate-300"
                     }`}
                   >
                     {report.urgency_level} Priority
@@ -232,9 +232,9 @@ function ReportTrackerContent() {
                       <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border-2 transition-all ${
                           isCompleted
-                            ? "bg-emerald-600 border-emerald-600 text-white"
+                            ? "bg-slate-900 border-slate-900 text-white"
                             : isCurrent
-                            ? "bg-emerald-50 border-emerald-600 text-emerald-700 ring-4 ring-emerald-100"
+                            ? "bg-slate-100 border-slate-900 text-slate-900 ring-4 ring-slate-200"
                             : "bg-slate-100 border-slate-300 text-slate-400"
                         }`}
                       >
@@ -293,15 +293,15 @@ function ReportTrackerContent() {
                   {report.supervisor_notes && (
                     <div>
                       <span className="text-slate-500 block mb-1 font-medium">Supervisor Operational Notes:</span>
-                      <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 p-3 rounded-lg">
+                      <div className="bg-slate-100 border border-slate-200 text-slate-900 p-3 rounded-lg">
                         {report.supervisor_notes}
                       </div>
                     </div>
                   )}
 
                   {report.resolved_at && (
-                    <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-200 text-emerald-900 flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <div className="p-3 bg-slate-100 rounded-lg border border-slate-200 text-slate-900 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-slate-700" />
                       <span>
                         Remediation completed on <strong>{new Date(report.resolved_at).toLocaleString()}</strong>.
                       </span>
@@ -316,7 +316,7 @@ function ReportTrackerContent() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base text-slate-900 flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-emerald-600" />
+                    <MapPin className="w-4 h-4 text-slate-700" />
                     Spatial Ward Routing
                   </CardTitle>
                 </CardHeader>

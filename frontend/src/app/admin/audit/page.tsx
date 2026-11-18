@@ -150,7 +150,7 @@ export default function AdminAuditPage() {
 
   // Action Badge Colors
   const actionBadgeColors: Record<string, string> = {
-    INSERT: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    INSERT: "bg-slate-100 text-slate-800 border-slate-300",
     UPDATE: "bg-blue-50 text-blue-800 border-blue-300",
     DELETE: "bg-red-50 text-red-800 border-red-300",
     DISPATCH: "bg-purple-50 text-purple-800 border-purple-300",
@@ -174,7 +174,7 @@ export default function AdminAuditPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <Badge variant="outline" className="text-emerald-800 bg-emerald-50 border-emerald-200 font-mono text-xs">
+              <Badge variant="outline" className="text-slate-800 bg-slate-100 border-slate-200 font-mono text-xs">
                 MUNICIPAL GOVERNANCE &amp; AUDIT
               </Badge>
               <Badge variant="outline" className="text-slate-600 bg-slate-50 border-slate-200 font-mono text-xs">
@@ -227,7 +227,7 @@ export default function AdminAuditPage() {
             </CardDescription>
             <CardTitle className="text-2xl font-bold text-slate-900 flex items-center justify-between">
               <span>{logs.length}</span>
-              <Activity className="w-5 h-5 text-emerald-600" />
+              <Activity className="w-5 h-5 text-slate-600" />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -255,9 +255,9 @@ export default function AdminAuditPage() {
             <CardDescription className="text-xs font-medium text-slate-500 uppercase tracking-wider">
               Disaster Recovery SLA
             </CardDescription>
-            <CardTitle className="text-2xl font-bold text-emerald-700 flex items-center justify-between">
+            <CardTitle className="text-2xl font-bold text-slate-900 flex items-center justify-between">
               <span>RPO &lt; 60s</span>
-              <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              <ShieldCheck className="w-5 h-5 text-slate-600" />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -418,7 +418,7 @@ export default function AdminAuditPage() {
                     {isExpanded && (
                       <div className="px-6 pb-4 pt-1 bg-slate-50/50 border-t border-slate-100 space-y-3">
                         <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-emerald-600" />
+                          <Layers className="w-3.5 h-3.5 text-slate-600" />
                           <span>JSONB Attribute Transition Diff</span>
                         </div>
 
@@ -436,8 +436,8 @@ export default function AdminAuditPage() {
                                   <span className="text-[10px] text-red-500 uppercase block">OLD:</span>
                                   {change.from !== null ? JSON.stringify(change.from) : "NULL"}
                                 </div>
-                                <div className="text-slate-900 font-mono text-[11px] bg-emerald-50 text-emerald-900 px-2 py-1 rounded border border-emerald-200 truncate">
-                                  <span className="text-[10px] text-emerald-600 uppercase block">NEW:</span>
+                                <div className="text-slate-900 font-mono text-[11px] bg-slate-100 text-slate-900 px-2 py-1 rounded border border-slate-200 truncate">
+                                  <span className="text-[10px] text-slate-600 uppercase block">NEW:</span>
                                   {change.to !== null ? JSON.stringify(change.to) : "NULL"}
                                 </div>
                               </div>
@@ -470,7 +470,7 @@ export default function AdminAuditPage() {
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-slate-900">
-              <Archive className="w-5 h-5 text-emerald-600" />
+              <Archive className="w-5 h-5 text-slate-700" />
               Automated Database Snapshot & PITR Verification
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
@@ -480,19 +480,19 @@ export default function AdminAuditPage() {
 
           {isBackingUp ? (
             <div className="py-12 text-center space-y-3">
-              <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto" />
+              <RefreshCw className="w-8 h-8 text-slate-700 animate-spin mx-auto" />
               <p className="text-xs font-medium text-slate-700">
                 Executing pg_dump compressed archive & calculating SHA-256 checksum...
               </p>
             </div>
           ) : backupResult ? (
             <div className="space-y-4 pt-2">
-              <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-xs space-y-2">
-                <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <div className="p-4 bg-slate-100 rounded-xl border border-slate-200 text-xs space-y-2">
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
+                  <CheckCircle2 className="w-4 h-4 text-slate-700" />
                   <span>Snapshot Generated & Cryptographically Verified!</span>
                 </div>
-                <p className="text-emerald-800 text-[11px]">
+                <p className="text-slate-700 text-[11px]">
                   Archive saved to municipal disaster recovery staging. Checksum matches exact row count parity.
                 </p>
               </div>
@@ -506,7 +506,7 @@ export default function AdminAuditPage() {
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[11px]">Compression Ratio:</span>
-                  <span className="font-semibold text-emerald-700 text-xs block mt-0.5">
+                  <span className="font-semibold text-slate-900 text-xs block mt-0.5">
                     {backupResult.verification.compression_saving_pct} Space Saved
                   </span>
                 </div>

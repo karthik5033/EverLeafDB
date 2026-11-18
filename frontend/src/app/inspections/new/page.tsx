@@ -39,8 +39,8 @@ const CONDITION_SCORES = [
   { score: 1, label: "1 - Critical", desc: "Lethal hazard, immediate failure risk", variant: "critical" as const },
   { score: 2, label: "2 - Diseased", desc: "Significant damage, active pathogen", variant: "critical" as const },
   { score: 3, label: "3 - Monitor", desc: "Moderate decline, minor necrosis", variant: "warning" as const },
-  { score: 4, label: "4 - Good", desc: "Minor foliar blemishes, strong vigor", variant: "emerald" as const },
-  { score: 5, label: "5 - Optimal", desc: "Healthy, vigorous canopy architecture", variant: "emerald" as const }
+  { score: 4, label: "4 - Good", desc: "Minor foliar blemishes, strong vigor", variant: "secondary" as const },
+  { score: 5, label: "5 - Optimal", desc: "Healthy, vigorous canopy architecture", variant: "secondary" as const }
 ];
 
 function InspectionForm() {
@@ -280,7 +280,7 @@ function InspectionForm() {
                   </div>
                   <div>
                     <span className="text-muted-foreground text-[10px] uppercase block">Status</span>
-                    <span className="font-bold text-emerald-800">{targetTree.health_status}</span>
+                    <span className="font-bold text-slate-800">{targetTree.health_status}</span>
                   </div>
                 </div>
               </CardContent>
@@ -292,7 +292,7 @@ function InspectionForm() {
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle className="text-base flex items-center gap-2">
-                      <Camera className="w-4 h-4 text-emerald-700" />
+                      <Camera className="w-4 h-4 text-slate-700" />
                       <span>2. Visual Symptom Capture</span>
                     </CardTitle>
                     <CardDescription>
@@ -319,12 +319,12 @@ function InspectionForm() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
 
                   {/* High-tech targeting reticle overlay */}
-                  <div className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_#10b981] animate-pulse top-1/2 pointer-events-none" />
+                  <div className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-slate-400 to-transparent shadow-[0_0_12px_#64748b] animate-pulse top-1/2 pointer-events-none" />
 
                   {/* Top-Right Tag */}
                   <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-black/80 text-emerald-300 border border-emerald-500/40 backdrop-blur-xs flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-emerald-400" />
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-black/80 text-slate-200 border border-slate-700 backdrop-blur-xs flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-slate-300" />
                       512-dim Float32
                     </span>
                   </div>
@@ -332,7 +332,7 @@ function InspectionForm() {
                   {/* Bottom Info HUD */}
                   <div className="absolute bottom-3 inset-x-3 flex items-center justify-between text-xs text-white/90 font-mono pointer-events-none">
                     <div className="truncate max-w-[200px]">{uploadedFileName}</div>
-                    <div className="text-emerald-400 font-bold">{vectorSource}</div>
+                    <div className="text-slate-200 font-bold">{vectorSource}</div>
                   </div>
                 </div>
 
@@ -345,7 +345,7 @@ function InspectionForm() {
                     disabled={isUploading}
                     className="h-9 text-xs font-semibold"
                   >
-                    <Upload className="w-3.5 h-3.5 mr-1.5 text-emerald-700" />
+                    <Upload className="w-3.5 h-3.5 mr-1.5 text-slate-700" />
                     {isUploading ? "Sanitizing & Vectorizing..." : "Upload from Device / Camera"}
                   </Button>
 
@@ -390,7 +390,7 @@ function InspectionForm() {
                         onClick={() => setOrgan(item.id)}
                         className={`p-2.5 rounded-xl border text-center transition-all ${
                           organ === item.id
-                            ? "bg-emerald-50 border-emerald-300 text-emerald-950 font-bold shadow-xs ring-1 ring-emerald-300"
+                            ? "bg-slate-100 border-slate-400 text-slate-950 font-bold shadow-xs ring-1 ring-slate-400"
                             : "bg-background border-border text-foreground hover:bg-muted/50"
                         }`}
                       >
@@ -404,7 +404,7 @@ function InspectionForm() {
                 <div>
                   <label className="text-xs font-semibold text-foreground mb-2 flex items-center justify-between">
                     <span>Visual Condition Score</span>
-                    <span className="font-mono text-emerald-800 font-bold">{conditionScore} / 5</span>
+                    <span className="font-mono text-slate-900 font-bold">{conditionScore} / 5</span>
                   </label>
                   <div className="grid grid-cols-5 gap-2">
                     {CONDITION_SCORES.map((s) => (
@@ -416,7 +416,7 @@ function InspectionForm() {
                           conditionScore === s.score
                             ? s.score <= 2
                               ? "bg-rose-50 border-rose-300 text-rose-950 font-bold ring-2 ring-rose-400"
-                              : "bg-emerald-50 border-emerald-300 text-emerald-950 font-bold ring-2 ring-emerald-400"
+                              : "bg-slate-100 border-slate-400 text-slate-950 font-bold ring-2 ring-slate-400"
                             : "bg-background border-border text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -446,23 +446,23 @@ function InspectionForm() {
 
           {/* Right Sidebar: PL/pgSQL Trigger Engine Telemetry */}
           <div className="space-y-6">
-            <Card className="border-emerald-200/80 bg-emerald-50/20">
+            <Card className="border-slate-200 bg-slate-50">
               <CardHeader>
-                <CardTitle className="text-sm font-mono flex items-center gap-2 text-emerald-950">
-                  <Database className="w-4 h-4 text-emerald-700" />
+                <CardTitle className="text-sm font-mono flex items-center gap-2 text-slate-950">
+                  <Database className="w-4 h-4 text-slate-700" />
                   <span>Real-Time Trigger Evaluation</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Simulating <code className="font-mono text-emerald-800">AFTER INSERT</code> trigger on <code className="font-mono">inspection_images</code>
+                  Simulating <code className="font-mono text-slate-800">AFTER INSERT</code> trigger on <code className="font-mono">inspection_images</code>
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 font-mono text-xs">
-                <div className="p-3 bg-gray-950 text-emerald-300 rounded-xl space-y-1 text-[11px] shadow-inner">
+                <div className="p-3 bg-gray-950 text-slate-200 rounded-xl space-y-1 text-[11px] shadow-inner">
                   <div className="text-muted-foreground">-- HNSW Nearest Neighbor Check</div>
                   <div>1 - (img_embed &lt;=&gt; $clip_vec)</div>
                   <div className="pt-1 flex items-center justify-between text-white font-bold">
                     <span>Similarity:</span>
-                    <span className={conditionScore <= 2 ? "text-rose-400" : "text-emerald-400"}>
+                    <span className={conditionScore <= 2 ? "text-rose-400" : "text-slate-300"}>
                       {conditionScore <= 1 ? "0.892 (89.2%)" : conditionScore === 2 ? "0.841 (84.1%)" : conditionScore === 3 ? "0.740 (74.0%)" : "0.420 (42.0%)"}
                     </span>
                   </div>
@@ -482,11 +482,11 @@ function InspectionForm() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Vector Dim:</span>
-                    <span className="text-emerald-800 font-bold">512 (Normalized)</span>
+                    <span className="text-slate-900 font-bold">512 (Normalized)</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Asset Storage:</span>
-                    <span className="text-emerald-800 font-bold">SHA-256 Deduplicated</span>
+                    <span className="text-slate-900 font-bold">SHA-256 Deduplicated</span>
                   </div>
                 </div>
               </CardContent>
@@ -494,7 +494,7 @@ function InspectionForm() {
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="w-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold h-11"
+                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold h-11"
                 >
                   {submitting ? "Vectorizing & Ingesting..." : "Commit Field Inspection"}
                   <ArrowRight className="w-4 h-4 ml-2" />
@@ -515,7 +515,7 @@ export default function NewInspectionPage() {
         <DashboardShell>
           <div className="p-8 max-w-5xl mx-auto flex items-center justify-center min-h-[400px]">
             <div className="flex items-center gap-3 text-sm text-muted-foreground font-mono">
-              <RefreshCw className="w-5 h-5 animate-spin text-emerald-800" />
+              <RefreshCw className="w-5 h-5 animate-spin text-slate-700" />
               <span>Loading inspection station...</span>
             </div>
           </div>

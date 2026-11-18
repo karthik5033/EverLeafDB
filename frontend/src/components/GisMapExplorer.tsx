@@ -265,28 +265,28 @@ export default function GisMapExplorer({
 
       // Professional translucent GIS polygon styling
       const polygon = L.polygon(latLngs, {
-        color: isSelected ? "#34d399" : "#10b981",
-        weight: isSelected ? 3 : 1.5,
+        color: isSelected ? "#0f172a" : "#64748b",
+        weight: isSelected ? 2.5 : 1.5,
         dashArray: isSelected ? undefined : "5, 5",
-        fillColor: isSelected ? "#10b981" : "#059669",
-        fillOpacity: isSelected ? 0.28 : 0.12
+        fillColor: isSelected ? "#0f172a" : "#475569",
+        fillOpacity: isSelected ? 0.22 : 0.08
       });
 
       polygon.on("mouseover", () => {
         setHoveredWard(ward);
         polygon.setStyle({
-          fillOpacity: 0.38,
-          weight: 2.5,
-          color: "#34d399"
+          fillOpacity: 0.28,
+          weight: 2,
+          color: "#0f172a"
         });
       });
 
       polygon.on("mouseout", () => {
         setHoveredWard(null);
         polygon.setStyle({
-          fillOpacity: isSelected ? 0.28 : 0.12,
-          weight: isSelected ? 3 : 1.5,
-          color: isSelected ? "#34d399" : "#10b981"
+          fillOpacity: isSelected ? 0.22 : 0.08,
+          weight: isSelected ? 2.5 : 1.5,
+          color: isSelected ? "#0f172a" : "#64748b"
         });
       });
 
@@ -299,7 +299,7 @@ export default function GisMapExplorer({
       // Ward Tooltip HUD
       polygon.bindTooltip(
         `<div class="font-mono text-xs">
-          <div class="font-bold text-emerald-300 uppercase">${ward.name}</div>
+          <div class="font-bold text-slate-200 uppercase">${ward.name}</div>
           <div class="text-xs text-slate-300">${ward.canopy_cover_percent}% Canopy • ${ward.tree_count.toLocaleString()} Trees • ${ward.area_sq_km} km²</div>
         </div>`,
         { sticky: true, className: "ward-map-tooltip" }
@@ -348,10 +348,10 @@ export default function GisMapExplorer({
             html: `
               <div class="relative flex items-center justify-center cursor-pointer group">
                 <span class="absolute w-9 h-9 rounded-full ${
-                  hasCritical ? "bg-red-500/40 animate-ping" : "bg-emerald-500/30"
+                  hasCritical ? "bg-red-500/40 animate-ping" : "bg-slate-500/30"
                 }"></span>
                 <div class="w-8 h-8 rounded-full ${
-                  hasCritical ? "bg-red-600 ring-red-400" : "bg-emerald-700 ring-emerald-400"
+                  hasCritical ? "bg-red-600 ring-red-400" : "bg-slate-800 ring-slate-400"
                 } ring-4 ring-opacity-60 flex items-center justify-center text-white font-mono font-bold text-xs shadow-xl transition-transform duration-200 group-hover:scale-110 border-2 border-white">
                   ${groupTrees.length}
                 </div>
@@ -387,7 +387,7 @@ export default function GisMapExplorer({
     const isCritical = tree.health_status === "CRITICAL" || tree.health_status === "DISEASED";
     const isMonitor = tree.health_status === "MONITOR";
 
-    let bgClass = "bg-emerald-500 ring-emerald-300";
+    let bgClass = "bg-slate-700 ring-slate-400";
     if (isCritical) bgClass = "bg-red-600 ring-red-400";
     else if (isMonitor) bgClass = "bg-amber-500 ring-amber-300";
 
@@ -395,7 +395,7 @@ export default function GisMapExplorer({
       html: `
         <div class="relative flex items-center justify-center cursor-pointer group">
           ${isCritical ? '<span class="absolute w-8 h-8 rounded-full bg-red-500/40 animate-ping"></span>' : ""}
-          ${isSelected ? '<span class="absolute w-8 h-8 rounded-full border-2 border-emerald-400 border-dashed animate-spin"></span>' : ""}
+          ${isSelected ? '<span class="absolute w-8 h-8 rounded-full border-2 border-slate-400 border-dashed animate-spin"></span>' : ""}
           <div class="relative w-6 h-6 rounded-full ${bgClass} ring-4 ring-opacity-60 flex items-center justify-center text-white shadow-xl transition-transform duration-200 group-hover:scale-125 border-2 border-white">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M10 10v.2A3 3 0 0 1 8.9 16v0H5v0h0a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/>
@@ -427,7 +427,7 @@ export default function GisMapExplorer({
               ? "bg-red-100 text-red-700"
               : isMonitor
               ? "bg-amber-100 text-amber-700"
-              : "bg-emerald-100 text-emerald-700"
+              : "bg-slate-100 text-slate-700"
           }">${tree.health_status}</span>
         </div>
         <div class="font-bold text-sm text-slate-900 leading-tight">${tree.species_common}</div>
@@ -438,7 +438,7 @@ export default function GisMapExplorer({
           <div><span class="text-slate-400">Condition:</span> <b>${tree.condition_score}/5</b></div>
           <div><span class="text-slate-400">Ward:</span> <b>${tree.ward_name.split(" ")[0]}</b></div>
         </div>
-        <button id="inspect-btn-${tree.tree_id}" class="w-full py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+        <button id="inspect-btn-${tree.tree_id}" class="w-full py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
           <span>Open Specimen Dossier</span> &rarr;
         </button>
       </div>
@@ -482,10 +482,10 @@ export default function GisMapExplorer({
 
     const circle = L.circle([center.lat, center.lng], {
       radius: radiusMeters,
-      color: "#10b981",
+      color: "#0f172a",
       weight: 2,
       dashArray: "6, 6",
-      fillColor: "#10b981",
+      fillColor: "#475569",
       fillOpacity: 0.16
     }).addTo(map);
 
@@ -562,7 +562,7 @@ export default function GisMapExplorer({
               className="h-8 w-8 p-0 hover:bg-slate-100"
               title="Fit All Specimen Trees"
             >
-              <Compass className="w-4 h-4 text-emerald-700" />
+              <Compass className="w-4 h-4 text-slate-700" />
             </Button>
           </div>
 
@@ -595,7 +595,7 @@ export default function GisMapExplorer({
             <button
               onClick={() => setShowRadius(!showRadius)}
               className={`p-1 rounded flex items-center gap-1 font-mono font-semibold transition-colors ${
-                showRadius ? "text-emerald-700" : "text-slate-400"
+                showRadius ? "text-slate-900" : "text-slate-400"
               }`}
               title="Toggle ST_DWithin Proximity Circle"
             >
@@ -611,7 +611,7 @@ export default function GisMapExplorer({
                     onClick={() => setRadiusMeters(r)}
                     className={`px-2 py-0.5 rounded font-mono text-xs font-bold transition-all ${
                       radiusMeters === r
-                        ? "bg-emerald-700 text-white shadow-xs"
+                        ? "bg-slate-900 text-white shadow-xs"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                     }`}
                   >
@@ -655,7 +655,7 @@ export default function GisMapExplorer({
                       : filter === "MONITOR"
                       ? "bg-amber-500 text-white"
                       : filter === "HEALTHY"
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-slate-800 text-white"
                       : "bg-slate-900 text-white"
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
@@ -667,7 +667,7 @@ export default function GisMapExplorer({
 
           {/* Ward Quick Select Dropdown */}
           <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-2.5 py-1 shadow-md flex items-center gap-1 text-xs">
-            <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+            <MapPin className="w-3.5 h-3.5 text-slate-700" />
             <select
               value={selectedWardId}
               onChange={(e) => handleSelectWard(e.target.value)}
@@ -697,7 +697,7 @@ export default function GisMapExplorer({
       {/* Floating Spatial Buffer Analysis Badge */}
       {spatialBufferStats && (
         <div className="absolute top-20 left-4 z-20 pointer-events-auto bg-slate-950/85 backdrop-blur-md text-white border border-slate-700/80 rounded-xl px-3.5 py-2 shadow-xl flex items-center gap-3 animate-in fade-in-50">
-          <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400">
+          <div className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
             <Crosshair className="w-4 h-4" />
           </div>
           <div>
@@ -706,7 +706,7 @@ export default function GisMapExplorer({
               {probePoint ? (
                 <span className="text-xs text-amber-400 font-bold">• Custom Probe Point</span>
               ) : (
-                <span className="text-xs text-emerald-400 font-bold">• Specimen Center</span>
+                <span className="text-xs text-slate-300 font-bold">• Specimen Center</span>
               )}
             </div>
             <div className="text-xs font-bold text-white mt-0.5 flex items-center gap-3">
@@ -714,7 +714,7 @@ export default function GisMapExplorer({
                 <b>{spatialBufferStats.totalInside}</b> trees in radius
               </span>
               <span className="text-slate-500">•</span>
-              <span className={spatialBufferStats.criticalInside > 0 ? "text-red-400 font-bold" : "text-emerald-400"}>
+              <span className={spatialBufferStats.criticalInside > 0 ? "text-red-400 font-bold" : "text-slate-300"}>
                 {spatialBufferStats.criticalInside > 0
                   ? `⚠️ ${spatialBufferStats.criticalInside} Contagion Outbreak Risk`
                   : "✓ Zero Pathological Vectors"}
@@ -737,7 +737,7 @@ export default function GisMapExplorer({
       {hoveredWard && (
         <div className="absolute top-20 right-4 z-20 pointer-events-auto bg-slate-950/90 backdrop-blur-md border border-slate-700/80 text-white rounded-xl p-3 shadow-xl max-w-xs animate-in fade-in-50 font-sans">
           <div className="flex items-center justify-between pb-1.5 border-b border-slate-800 mb-2">
-            <span className="text-xs font-bold text-emerald-400 uppercase tracking-wide">
+            <span className="text-xs font-bold text-slate-200 uppercase tracking-wide">
               {hoveredWard.name}
             </span>
             <Badge variant="outline" className="text-xs font-mono text-slate-300 border-slate-700">
@@ -747,7 +747,7 @@ export default function GisMapExplorer({
           <div className="grid grid-cols-2 gap-2 text-xs font-mono mb-2">
             <div>
               <span className="text-slate-400 block text-xs">Canopy Cover:</span>
-              <span className="font-bold text-emerald-300">{hoveredWard.canopy_cover_percent}%</span>
+              <span className="font-bold text-slate-100">{hoveredWard.canopy_cover_percent}%</span>
             </div>
             <div>
               <span className="text-slate-400 block text-xs">Tree Population:</span>
@@ -777,13 +777,13 @@ export default function GisMapExplorer({
       <div className="absolute bottom-3 inset-x-3 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200 font-mono bg-slate-950/85 backdrop-blur-md px-4 py-2 rounded-xl border border-slate-800 shadow-xl">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
             <span className="font-semibold text-white">PostGIS GiST R-Tree Active</span>
           </div>
           <span className="text-slate-600 hidden sm:inline">•</span>
           <span className="text-slate-400 hidden sm:inline">SRID: 4326 (WGS 84)</span>
           <span className="text-slate-600 hidden md:inline">•</span>
-          <span className="text-emerald-300 font-medium hidden md:inline">
+          <span className="text-slate-300 font-medium hidden md:inline">
             Cursor: {cursorCoords.lat.toFixed(5)}° N, {cursorCoords.lng.toFixed(5)}° E
           </span>
         </div>
@@ -793,7 +793,7 @@ export default function GisMapExplorer({
             Visible: <b>{filteredTrees.length}</b> / {TREES.length} trees
           </span>
           <span className="text-slate-600">•</span>
-          <span className="text-emerald-400 font-bold">Zoom: {currentZoom}x</span>
+          <span className="text-slate-300 font-bold">Zoom: {currentZoom}x</span>
           <span className="text-slate-600">•</span>
           <span className="capitalize text-slate-300">{basemap}</span>
         </div>
@@ -816,7 +816,7 @@ export default function GisMapExplorer({
                       MONITORING
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50">
+                    <Badge variant="secondary" className="border-slate-200 text-slate-800 bg-slate-100">
                       HEALTHY
                     </Badge>
                   )}
@@ -841,7 +841,7 @@ export default function GisMapExplorer({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Pathological Condition:</span>
-                  <span className="font-bold text-emerald-800">{activeTree.condition_score} / 5.0</span>
+                  <span className="font-bold text-slate-900">{activeTree.condition_score} / 5.0</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Planted Date:</span>
@@ -854,20 +854,20 @@ export default function GisMapExplorer({
               </div>
 
               {/* Spatial Geofence Verification */}
-              <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 space-y-2 text-xs">
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Jurisdiction Ward:</span>
-                  <span className="font-bold text-emerald-950">{activeTree.ward_name}</span>
+                  <span className="font-bold text-slate-900">{activeTree.ward_name}</span>
                 </div>
                 <div className="flex items-center justify-between font-mono">
                   <span className="text-slate-500">GPS Coordinates:</span>
-                  <span className="text-emerald-800 font-bold">
+                  <span className="text-slate-900 font-bold">
                     {activeTree.latitude.toFixed(6)}, {activeTree.longitude.toFixed(6)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-emerald-200">
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200">
                   <span className="text-slate-500">PostGIS Containment:</span>
-                  <span className="text-emerald-800 font-bold flex items-center gap-1">
+                  <span className="text-slate-900 font-bold flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> ST_Contains = TRUE
                   </span>
                 </div>
@@ -904,7 +904,7 @@ export default function GisMapExplorer({
                 <Link href={`/trees/${activeTree.tree_id}`} className="w-full block">
                   <Button variant="outline" className="w-full text-xs font-semibold h-9 border-slate-200">
                     Full Specimen Dossier
-                    <ArrowRight className="w-3.5 h-3.5 ml-1.5 text-emerald-700" />
+                    <ArrowRight className="w-3.5 h-3.5 ml-1.5 text-slate-600" />
                   </Button>
                 </Link>
               </div>

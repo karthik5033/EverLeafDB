@@ -117,7 +117,7 @@ export default function ExecutiveAnalyticsDashboard() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
+              <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
                 <BarChart3 className="h-6 w-6" />
               </div>
               <div>
@@ -162,7 +162,7 @@ export default function ExecutiveAnalyticsDashboard() {
               <CardHeader className="pb-2">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
                   Managed Canopy Trees
-                  <Trees className="h-4 w-4 text-emerald-600" />
+                  <Trees className="h-4 w-4 text-slate-600" />
                 </CardDescription>
                 <CardTitle className="text-2xl font-bold text-slate-900">
                   {kpis.total_managed_trees.toLocaleString()} Trees
@@ -177,9 +177,9 @@ export default function ExecutiveAnalyticsDashboard() {
               <CardHeader className="pb-2">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
                   Forest Health Index
-                  <Activity className="h-4 w-4 text-emerald-600" />
+                  <Activity className="h-4 w-4 text-slate-600" />
                 </CardDescription>
-                <CardTitle className="text-2xl font-bold text-emerald-700">
+                <CardTitle className="text-2xl font-bold text-slate-900">
                   {kpis.forest_health_index_pct}%
                 </CardTitle>
               </CardHeader>
@@ -227,7 +227,7 @@ export default function ExecutiveAnalyticsDashboard() {
           <CardHeader className="pb-3 border-b border-border/30 shrink-0">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-emerald-500" />
+                <Activity className="h-4 w-4 text-slate-700" />
                 Canopy Health Distribution
               </span>
               <Badge variant="outline" className="text-[10px] font-mono">
@@ -316,7 +316,7 @@ export default function ExecutiveAnalyticsDashboard() {
           <CardHeader className="pb-3 border-b border-border/30 shrink-0">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <Trees className="h-4 w-4 text-emerald-500" />
+                <Trees className="h-4 w-4 text-slate-700" />
                 Species Biodiversity & Population Share
               </span>
               <Badge variant="outline" className="text-[10px] font-mono">
@@ -354,7 +354,7 @@ export default function ExecutiveAnalyticsDashboard() {
                     {/* Progress Bar */}
                     <div className="h-2.5 w-full bg-muted/40 rounded-full overflow-hidden flex">
                       <div
-                        className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
+                        className="h-full bg-slate-800 rounded-full transition-all duration-500"
                         style={{ width: `${barWidth}%` }}
                       />
                     </div>
@@ -362,7 +362,7 @@ export default function ExecutiveAnalyticsDashboard() {
                     <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
                       <span>Avg DBH: {sp.avg_dbh_cm} cm</span>
                       <span>Avg Height: {sp.avg_height_m} m</span>
-                      <span className={sp.diseased_count > 0 ? "text-amber-500" : "text-emerald-500"}>
+                      <span className={sp.diseased_count > 0 ? "text-amber-500" : "text-slate-600"}>
                         {sp.diseased_count > 0 ? `${sp.diseased_count} under treatment` : "Zero active lesions"}
                       </span>
                     </div>
@@ -380,12 +380,12 @@ export default function ExecutiveAnalyticsDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-emerald-600" />
+                <Building2 className="h-4 w-4 text-slate-700" />
                 Municipal Ward Comparative Health Matrix
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
                 Precomputed performance metrics from PostgreSQL Materialized View{" "}
-                <code className="text-emerald-800 font-mono font-medium">mv_ward_health_summary</code> (<span className="text-emerald-700 font-semibold">&lt; 1ms load time</span>)
+                <code className="text-slate-900 font-mono font-medium">mv_ward_health_summary</code> (<span className="text-slate-700 font-semibold">&lt; 1ms load time</span>)
               </CardDescription>
             </div>
 
@@ -448,7 +448,7 @@ export default function ExecutiveAnalyticsDashboard() {
                         <TableCell>
                           <div className="space-y-1 max-w-[140px]">
                             <div className="flex justify-between text-[11px] font-mono">
-                              <span className={isHealthy ? "text-emerald-500 font-bold" : "text-amber-500 font-bold"}>
+                              <span className={isHealthy ? "text-slate-900 font-bold" : "text-amber-600 font-bold"}>
                                 {w.health_index_pct}%
                               </span>
                               <span className="text-muted-foreground text-[10px]">
@@ -458,7 +458,7 @@ export default function ExecutiveAnalyticsDashboard() {
                             <div className="h-1.5 w-full bg-muted/50 rounded-full overflow-hidden">
                               <div
                                 className={`h-full rounded-full ${
-                                  isHealthy ? "bg-emerald-500" : "bg-amber-500"
+                                  isHealthy ? "bg-slate-900" : "bg-amber-500"
                                 }`}
                                 style={{ width: `${w.health_index_pct}%` }}
                               />
@@ -476,7 +476,7 @@ export default function ExecutiveAnalyticsDashboard() {
                               ACTIVE OUTBREAK
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 text-emerald-500 border-emerald-500/30">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 text-slate-800 border-slate-200 bg-slate-100">
                               STABLE
                             </Badge>
                           )}

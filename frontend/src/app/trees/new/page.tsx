@@ -94,7 +94,7 @@ export default function NewTreeRegistrationPage() {
               Register Botanical Specimen
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Catalog an urban tree with dendrometric measurements and PostGIS <code className="font-mono text-emerald-800">ST_Point</code> coordinate georeferencing.
+              Catalog an urban tree with dendrometric measurements and PostGIS <code className="font-mono text-slate-800">ST_Point</code> coordinate georeferencing.
             </p>
           </div>
         </div>
@@ -107,8 +107,8 @@ export default function NewTreeRegistrationPage() {
         )}
 
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm flex items-center gap-3 font-semibold">
-            <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
+          <div className="p-4 rounded-xl bg-slate-100 border border-slate-300 text-slate-900 text-sm flex items-center gap-3 font-semibold">
+            <CheckCircle2 className="w-5 h-5 text-slate-700 shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
@@ -130,7 +130,7 @@ export default function NewTreeRegistrationPage() {
                   <select
                     value={speciesId}
                     onChange={(e) => setSpeciesId(Number(e.target.value))}
-                    className="w-full bg-background border border-border rounded-xl p-3 text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-emerald-700/20"
+                    className="w-full bg-background border border-border rounded-xl p-3 text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-400"
                   >
                     {SPECIES_SEED.map((s) => (
                       <option key={s.species_id} value={s.species_id}>
@@ -164,7 +164,7 @@ export default function NewTreeRegistrationPage() {
                   <div>
                     <label className="text-xs font-semibold text-foreground mb-1 flex items-center justify-between">
                       <span>Height (Meters)</span>
-                      <span className="font-mono text-emerald-800 font-bold">{heightM}m</span>
+                      <span className="font-mono text-slate-800 font-bold">{heightM}m</span>
                     </label>
                     <Input
                       type="number"
@@ -180,7 +180,7 @@ export default function NewTreeRegistrationPage() {
                   <div>
                     <label className="text-xs font-semibold text-foreground mb-1 flex items-center justify-between">
                       <span>DBH / Girth (cm)</span>
-                      <span className="font-mono text-emerald-800 font-bold">{dbhCm}cm</span>
+                      <span className="font-mono text-slate-800 font-bold">{dbhCm}cm</span>
                     </label>
                     <Input
                       type="number"
@@ -231,7 +231,7 @@ export default function NewTreeRegistrationPage() {
               <CardHeader>
                 <CardTitle className="text-base">3. Geospatial Location Picker</CardTitle>
                 <CardDescription>
-                  Drop coordinates on the map or click presets; PostGIS <code className="font-mono text-emerald-800">ST_Contains()</code> will detect the ward.
+                  Drop coordinates on the map or click presets; PostGIS <code className="font-mono text-slate-800">ST_Contains()</code> will detect the ward.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -246,23 +246,23 @@ export default function NewTreeRegistrationPage() {
 
           {/* Right Sidebar: SQL Live Preview & Actions */}
           <div className="space-y-6">
-            <Card className="border-emerald-200/80 bg-emerald-50/20">
+            <Card className="border-slate-200 bg-slate-50">
               <CardHeader>
-                <CardTitle className="text-sm font-mono flex items-center gap-2 text-emerald-950">
-                  <Database className="w-4 h-4 text-emerald-700" />
+                <CardTitle className="text-sm font-mono flex items-center gap-2 text-slate-950">
+                  <Database className="w-4 h-4 text-slate-700" />
                   <span>DDL Query Execution Plan</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 font-mono text-xs">
-                <div className="p-3 bg-gray-950 text-emerald-300 rounded-xl overflow-x-auto text-[11px] leading-relaxed shadow-inner">
+                <div className="p-3 bg-gray-950 text-slate-200 rounded-xl overflow-x-auto text-[11px] leading-relaxed shadow-inner">
                   <span className="text-purple-400">INSERT INTO</span> trees (<br/>
                   &nbsp;&nbsp;species_id, ward_id, location_geom,<br/>
                   &nbsp;&nbsp;height_meters, girth_cm, health_status<br/>
                   )<br/>
                   <span className="text-purple-400">VALUES</span> (<br/>
                   &nbsp;&nbsp;{speciesId}, <span className="text-amber-300">&apos;{coords.detectedWard.ward_id}&apos;</span>,<br/>
-                  &nbsp;&nbsp;<span className="text-emerald-400">ST_SetSRID</span>(<br/>
-                  &nbsp;&nbsp;&nbsp;&nbsp;<span className="text-emerald-400">ST_Point</span>({coords.longitude.toFixed(4)}, {coords.latitude.toFixed(4)}),<br/>
+                  &nbsp;&nbsp;<span className="text-slate-300">ST_SetSRID</span>(<br/>
+                  &nbsp;&nbsp;&nbsp;&nbsp;<span className="text-slate-300">ST_Point</span>({coords.longitude.toFixed(4)}, {coords.latitude.toFixed(4)}),<br/>
                   &nbsp;&nbsp;&nbsp;&nbsp;4326<br/>
                   &nbsp;&nbsp;),<br/>
                   &nbsp;&nbsp;{heightM}, {dbhCm}, <span className="text-amber-300">&apos;{healthStatus.toLowerCase()}&apos;</span><br/>
@@ -276,11 +276,11 @@ export default function NewTreeRegistrationPage() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Index Accelerated:</span>
-                    <span className="text-emerald-800 font-bold">GiST R-Tree</span>
+                    <span className="text-slate-800 font-bold">GiST R-Tree</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Constraint Check:</span>
-                    <span className="text-emerald-800 font-bold">chk_tree_within_ward</span>
+                    <span className="text-slate-800 font-bold">chk_tree_within_ward</span>
                   </div>
                 </div>
               </CardContent>
@@ -288,7 +288,7 @@ export default function NewTreeRegistrationPage() {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold h-11"
+                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold h-11"
                 >
                   {loading ? "Persisting to PostgreSQL..." : "Commit Tree to Database"}
                   <ArrowRight className="w-4 h-4 ml-2" />

@@ -114,7 +114,7 @@ export function computeHealthDistribution(): HealthDistributionSlice[] {
     {
       status: "HEALTHY",
       label: "Healthy & Vigorous",
-      color: "#10b981", // Emerald-500
+      color: "#334155", // Slate-700
       filter: (s) => s === "HEALTHY" || s === "EXCELLENT"
     },
     {

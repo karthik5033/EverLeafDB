@@ -62,7 +62,7 @@ const NAV_SECTIONS: NavSection[] = [
         href: "/map",
         icon: Compass,
         badge: "PostGIS",
-        badgeVariant: "emerald"
+        badgeVariant: "secondary"
       },
       {
         title: "Field Inspections",
@@ -84,7 +84,7 @@ const NAV_SECTIONS: NavSection[] = [
         href: "/similarity",
         icon: Layers,
         badge: "pgvector",
-        badgeVariant: "emerald"
+        badgeVariant: "secondary"
       },
       {
         title: "Nearby Similar (Q1)",
@@ -246,14 +246,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </Button>
 
               <Link href="/" className="flex items-center gap-2.5 group">
-                <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs border border-emerald-500/30">
+                <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs border border-slate-200">
                   <img src="/icon.svg" alt="EverLeafDB" className="w-full h-full object-cover" />
                 </div>
                 <span className="font-bold text-base tracking-tight text-slate-950">EverLeafDB</span>
               </Link>
             </div>
 
-            <span className="hidden sm:inline-flex text-xs font-mono px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+            <span className="hidden sm:inline-flex text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-200 font-semibold">
               PostgreSQL 16 3NF
             </span>
           </div>
@@ -261,13 +261,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {/* Right Header Status Bar */}
           <div className="flex items-center gap-3">
             <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-mono text-slate-700">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-slate-500"></span>
               <span>RLS: Ward 03 Isolated</span>
             </div>
 
             <Link href="/console">
               <Button size="sm" className="bg-slate-950 hover:bg-slate-800 text-white text-xs h-8 px-3.5 rounded-lg shadow-xs gap-1.5">
-                Launch Console <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                Launch Console <Sparkles className="w-3.5 h-3.5 text-slate-400" />
               </Button>
             </Link>
           </div>
@@ -397,8 +397,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <div className="p-3.5 border-t border-slate-200 bg-slate-50/90 text-xs font-mono shrink-0">
                 <div className="flex items-center justify-between text-xs text-slate-500 uppercase font-bold tracking-wider mb-1">
                   <span>Tenant Boundary</span>
-                  <span className="flex items-center gap-1 text-emerald-700 font-semibold lowercase">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="flex items-center gap-1 text-slate-600 font-medium lowercase">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
                     active
                   </span>
                 </div>

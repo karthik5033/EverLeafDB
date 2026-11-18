@@ -46,10 +46,10 @@ const WardPolygonThumbnail = ({ polygon }: { polygon: [number, number][] }) => {
   const pointsStr = polygon.map(([x, y]) => `${x},${maxY - (y - minY)}`).join(" ");
 
   return (
-    <div className="w-10 h-10 rounded-md bg-emerald-50/70 border border-emerald-200/60 flex items-center justify-center p-1 shrink-0 overflow-hidden">
+    <div className="w-10 h-10 rounded-md bg-slate-100 border border-slate-200 flex items-center justify-center p-1 shrink-0 overflow-hidden">
       <svg
         viewBox={viewBox}
-        className="w-full h-full text-emerald-700 overflow-visible"
+        className="w-full h-full text-slate-700 overflow-visible"
         fill="currentColor"
         fillOpacity="0.25"
         stroke="currentColor"
@@ -83,7 +83,7 @@ export default function WardSelector({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full text-left bg-white border border-gray-200 hover:border-emerald-300 rounded-xl p-3 shadow-xs flex items-center justify-between gap-3 transition-all focus:outline-hidden focus:ring-2 focus:ring-emerald-700/20"
+        className="w-full text-left bg-white border border-gray-200 hover:border-slate-300 rounded-xl p-3 shadow-xs flex items-center justify-between gap-3 transition-all focus:outline-hidden focus:ring-2 focus:ring-slate-400"
       >
         <div className="flex items-center gap-3 min-w-0">
           <WardPolygonThumbnail polygon={selectedWard.polygon} />
@@ -92,18 +92,18 @@ export default function WardSelector({
               <span className="font-bold text-sm text-gray-950 truncate">
                 {selectedWard.name}
               </span>
-              <Badge variant="outline" className="text-xs px-1.5 py-0 h-4 font-mono bg-emerald-50 text-emerald-800 border-emerald-200">
+              <Badge variant="outline" className="text-xs px-1.5 py-0 h-4 font-mono bg-slate-100 text-slate-800 border-slate-200">
                 WARD-{String(selectedWard.ward_number).padStart(2, "0")}
               </Badge>
             </div>
             <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
               <span className="flex items-center gap-1">
-                <Compass className="w-3 h-3 text-emerald-700" />
+                <Compass className="w-3 h-3 text-slate-500" />
                 {selectedWard.zone} Zone
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <Trees className="w-3 h-3 text-emerald-700" />
+                <Trees className="w-3 h-3 text-slate-500" />
                 {selectedWard.tree_count.toLocaleString()} trees
               </span>
               <span>•</span>
@@ -113,7 +113,7 @@ export default function WardSelector({
         </div>
         <ChevronDown
           className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-emerald-800" : ""
+            isOpen ? "rotate-180 text-slate-900" : ""
           }`}
         />
       </button>
@@ -135,7 +135,7 @@ export default function WardSelector({
                   onClick={() => handleSelect(ward)}
                   className={`p-2.5 rounded-lg cursor-pointer flex items-center justify-between gap-3 transition-colors ${
                     isSelected
-                      ? "bg-emerald-50/80 border border-emerald-200 text-emerald-950 font-semibold"
+                      ? "bg-slate-100 border border-slate-300 text-slate-950 font-semibold"
                       : "hover:bg-gray-50 text-gray-800"
                   }`}
                 >
@@ -153,12 +153,12 @@ export default function WardSelector({
                         <span>•</span>
                         <span>{ward.area_sq_km} km²</span>
                         <span>•</span>
-                        <span className="text-emerald-800 font-medium">{ward.canopy_cover_percent}% Canopy</span>
+                        <span className="text-slate-700 font-medium">{ward.canopy_cover_percent}% Canopy</span>
                       </div>
                     </div>
                   </div>
 
-                  {isSelected && <Check className="w-4 h-4 text-emerald-700 shrink-0" />}
+                  {isSelected && <Check className="w-4 h-4 text-slate-900 shrink-0" />}
                 </div>
               );
             })}

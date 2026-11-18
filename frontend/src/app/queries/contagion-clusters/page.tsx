@@ -130,10 +130,10 @@ export default function ContagionClustersPage() {
 
           <Card className="p-4">
             <div className="text-xs text-muted-foreground">Tri-Index Latency</div>
-            <div className="text-2xl font-extrabold text-emerald-800 mt-1">
+            <div className="text-2xl font-extrabold text-slate-900 mt-1">
               {data?.execution_stats.latency_ms || 0} ms
             </div>
-            <div className="text-[10px] text-emerald-800 font-mono mt-1 font-bold">GiST + HNSW + B-Tree</div>
+            <div className="text-[10px] text-slate-600 font-mono mt-1 font-semibold">GiST + HNSW + B-Tree</div>
           </Card>
         </div>
 
@@ -183,10 +183,10 @@ export default function ContagionClustersPage() {
               <div className="space-y-2 pt-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-emerald-800" />
+                    <Layers className="w-3.5 h-3.5 text-slate-700" />
                     Symptom Vector Cutoff (&tau;):
                   </label>
-                  <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                     &ge; {(threshold * 100).toFixed(0)}%
                   </span>
                 </div>
@@ -197,7 +197,7 @@ export default function ContagionClustersPage() {
                   step="0.02"
                   value={threshold}
                   onChange={(e) => setThreshold(Number(e.target.value))}
-                  className="w-full accent-emerald-800 cursor-pointer h-2 bg-muted rounded-lg"
+                  className="w-full accent-slate-900 cursor-pointer h-2 bg-muted rounded-lg"
                 />
               </div>
 

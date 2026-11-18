@@ -34,7 +34,7 @@ export function Geofence3DViewer() {
     container.appendChild(renderer.domElement);
 
     // 2. Lights
-    const ambientLight = new THREE.AmbientLight(0xd1fae5, 1.2);
+    const ambientLight = new THREE.AmbientLight(0xf8fafc, 1.2);
     scene.add(ambientLight);
 
     const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
@@ -42,7 +42,7 @@ export function Geofence3DViewer() {
     dirLight.castShadow = true;
     scene.add(dirLight);
 
-    const pointLight = new THREE.PointLight(0x10b981, 2.5, 6);
+    const pointLight = new THREE.PointLight(0x64748b, 1.8, 6);
     pointLight.position.set(0, 0.8, 0);
     scene.add(pointLight);
 
@@ -80,32 +80,32 @@ export function Geofence3DViewer() {
     branch2.rotation.set(0.4, -0.2, 0.65);
     treeGroup.add(branch2);
 
-    // Foliage Clusters - Beautiful faceted polygonal canopy
+    // Foliage Clusters - Architectural CAD monochrome canopy
     const foliageMatPrimary = new THREE.MeshStandardMaterial({
-      color: 0x059669,
+      color: 0x334155,
       roughness: 0.35,
-      metalness: 0.15,
-      flatShading: true,
-    });
-
-    const foliageMatSecondary = new THREE.MeshStandardMaterial({
-      color: 0x10b981,
-      roughness: 0.3,
       metalness: 0.2,
       flatShading: true,
     });
 
+    const foliageMatSecondary = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.3,
+      metalness: 0.25,
+      flatShading: true,
+    });
+
     const foliageMatDark = new THREE.MeshStandardMaterial({
-      color: 0x047857,
+      color: 0x1e293b,
       roughness: 0.45,
-      metalness: 0.1,
+      metalness: 0.15,
       flatShading: true,
     });
 
     const foliageMatHighlight = new THREE.MeshStandardMaterial({
-      color: 0x34d399,
+      color: 0x64748b,
       roughness: 0.25,
-      metalness: 0.25,
+      metalness: 0.3,
       flatShading: true,
     });
 
@@ -143,10 +143,10 @@ export function Geofence3DViewer() {
     // 8-Sided Spatial Ward Polygon Prism
     const geofenceGeo = new THREE.CylinderGeometry(1.25, 1.4, 2.0, 8, 4, true);
     const geofenceWireMat = new THREE.MeshBasicMaterial({
-      color: 0x10b981,
+      color: 0x64748b,
       wireframe: true,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.35,
     });
     const geofenceMesh = new THREE.Mesh(geofenceGeo, geofenceWireMat);
     geofenceMesh.position.y = 0.25;
@@ -154,7 +154,7 @@ export function Geofence3DViewer() {
 
     // Translucent Inner Shield Shell
     const geofenceSolidMat = new THREE.MeshBasicMaterial({
-      color: 0x059669,
+      color: 0x94a3b8,
       transparent: true,
       opacity: 0.05,
       side: THREE.DoubleSide,
@@ -166,9 +166,9 @@ export function Geofence3DViewer() {
     // Dynamic 3D Laser Scanning Ring
     const scanRingGeo = new THREE.TorusGeometry(1.32, 0.022, 8, 32);
     const scanRingMat = new THREE.MeshBasicMaterial({
-      color: 0x34d399,
+      color: 0x475569,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.75,
     });
     const scanRing = new THREE.Mesh(scanRingGeo, scanRingMat);
     scanRing.rotation.x = Math.PI / 2;
@@ -184,8 +184,8 @@ export function Geofence3DViewer() {
     groundGroup.position.y = -0.7;
 
     // Concentric Reticle Rings
-    const ringMat1 = new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.35 });
-    const ringMat2 = new THREE.LineBasicMaterial({ color: 0x059669, transparent: true, opacity: 0.2 });
+    const ringMat1 = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.35 });
+    const ringMat2 = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.2 });
 
     const createRing = (radius: number, mat: THREE.Material) => {
       const curve = new THREE.EllipseCurve(0, 0, radius, radius, 0, 2 * Math.PI, false, 0);
@@ -230,7 +230,7 @@ export function Geofence3DViewer() {
       {
         mesh: new THREE.Mesh(
           new THREE.SphereGeometry(0.055, 8, 8),
-          new THREE.MeshBasicMaterial({ color: 0x10b981 })
+          new THREE.MeshBasicMaterial({ color: 0x334155 })
         ),
         radius: 1.55,
         speed: 1.2,
@@ -240,7 +240,7 @@ export function Geofence3DViewer() {
       {
         mesh: new THREE.Mesh(
           new THREE.SphereGeometry(0.045, 8, 8),
-          new THREE.MeshBasicMaterial({ color: 0x34d399 })
+          new THREE.MeshBasicMaterial({ color: 0x64748b })
         ),
         radius: 1.75,
         speed: 0.85,
@@ -250,7 +250,7 @@ export function Geofence3DViewer() {
       {
         mesh: new THREE.Mesh(
           new THREE.SphereGeometry(0.048, 8, 8),
-          new THREE.MeshBasicMaterial({ color: 0x6ee7b7 })
+          new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
         ),
         radius: 1.35,
         speed: 1.4,
@@ -377,7 +377,7 @@ export function Geofence3DViewer() {
       title="Interactive 3D Urban Tree with Holographic RLS Geofence"
     >
       {/* Subtle Ambient Radial Glow Behind 3D Object */}
-      <div className="absolute inset-0 bg-emerald-500/10 rounded-full blur-xl pointer-events-none -z-10" />
+      <div className="absolute inset-0 bg-slate-200/40 rounded-full blur-xl pointer-events-none -z-10" />
     </div>
   );
 }

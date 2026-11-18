@@ -160,15 +160,15 @@ export default function NearbySimilarMap({
     if (targetWard) {
       const latLngs: [number, number][] = targetWard.polygon.map(([lng, lat]) => [lat, lng]);
       const polygon = L.polygon(latLngs, {
-        color: "#10b981",
+        color: "#475569",
         weight: 1.5,
         dashArray: "5, 5",
-        fillColor: "#059669",
+        fillColor: "#475569",
         fillOpacity: 0.1
       }).addTo(map);
 
       polygon.bindTooltip(
-        `<span class="font-mono text-xs font-bold text-emerald-300">${targetWard.name}</span>`,
+        `<span class="font-mono text-xs font-bold text-slate-200">${targetWard.name}</span>`,
         { sticky: true, className: "ward-map-tooltip" }
       );
       wardPolygonRef.current = polygon;
@@ -249,15 +249,15 @@ export default function NearbySimilarMap({
 
     const circle = L.circle([targetTree.latitude, targetTree.longitude], {
       radius: radiusMeters,
-      color: "#10b981",
+      color: "#0f172a",
       weight: 2,
       dashArray: "6, 6",
-      fillColor: "#10b981",
+      fillColor: "#64748b",
       fillOpacity: 0.16
     }).addTo(map);
 
     circle.bindTooltip(
-      `<span class="font-mono text-xs font-bold text-emerald-300">ST_DWithin Buffer: ${radiusMeters}m</span>`,
+      `<span class="font-mono text-xs font-bold text-slate-200">ST_DWithin Buffer: ${radiusMeters}m</span>`,
       { sticky: true, className: "ward-map-tooltip" }
     );
 
@@ -283,7 +283,7 @@ export default function NearbySimilarMap({
           [res.latitude, res.longitude]
         ],
         {
-          color: isSelected ? "#34d399" : isCritical ? "#f87171" : "#94a3b8",
+          color: isSelected ? "#0f172a" : isCritical ? "#f87171" : "#94a3b8",
           weight: isSelected ? 2.5 : 1.5,
           dashArray: "4, 4",
           opacity: isSelected ? 0.9 : 0.6
@@ -307,9 +307,9 @@ export default function NearbySimilarMap({
       const candidateIcon = L.divIcon({
         html: `
           <div class="relative flex items-center justify-center cursor-pointer group">
-            ${isSelected ? '<span class="absolute w-8 h-8 rounded-full border-2 border-emerald-400 border-dashed animate-spin"></span>' : ""}
+            ${isSelected ? '<span class="absolute w-8 h-8 rounded-full border-2 border-slate-400 border-dashed animate-spin"></span>' : ""}
             <div class="relative w-6 h-6 rounded-full ${
-              isCritical ? "bg-red-600 ring-red-400" : "bg-emerald-600 ring-emerald-400"
+              isCritical ? "bg-red-600 ring-red-400" : "bg-slate-700 ring-slate-400"
             } ring-4 ring-opacity-70 flex items-center justify-center text-white shadow-xl transition-transform duration-200 group-hover:scale-125 border-2 border-white">
               <span class="text-xs font-mono font-extrabold">${Math.round(res.similarity_percent)}%</span>
             </div>
@@ -331,7 +331,7 @@ export default function NearbySimilarMap({
           <div class="flex items-center justify-between pb-1 mb-1 border-b border-slate-200">
             <span class="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">${res.tag_number}</span>
             <span class="text-xs font-bold px-1.5 py-0.5 rounded ${
-              isCritical ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"
+              isCritical ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-700"
             }">${res.similarity_percent.toFixed(1)}% Match</span>
           </div>
           <div class="font-bold text-sm text-slate-900">${res.species_common}</div>
@@ -385,7 +385,7 @@ export default function NearbySimilarMap({
               <RotateCcw className="w-3 h-3 text-slate-800" />
             </Button>
             <Button variant="ghost" size="sm" onClick={handleFitAll} className="h-7 w-7 p-0" title="Fit Target & Candidates">
-              <Compass className="w-3.5 h-3.5 text-emerald-700" />
+              <Compass className="w-3.5 h-3.5 text-slate-700" />
             </Button>
           </div>
 
@@ -416,10 +416,10 @@ export default function NearbySimilarMap({
 
         {/* Right: Active Query HUD Pill */}
         <div className="bg-slate-950/85 backdrop-blur-md border border-slate-700/80 text-white rounded-lg px-2.5 py-1 shadow-md text-xs font-mono flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span className="w-2 h-2 rounded-full bg-slate-400"></span>
           <span>ST_DWithin: <b>{radiusMeters}m</b></span>
           <span className="text-slate-500">•</span>
-          <span className="text-emerald-300 font-bold">{results.length} Candidates</span>
+          <span className="text-slate-200 font-bold">{results.length} Candidates</span>
         </div>
       </div>
 
@@ -429,14 +429,14 @@ export default function NearbySimilarMap({
       {/* Bottom Status Bar */}
       <div className="absolute bottom-2 inset-x-2 z-20 pointer-events-none flex items-center justify-between text-xs font-mono text-slate-300 bg-slate-950/80 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-800">
         <div className="flex items-center gap-2">
-          <span className="text-emerald-400 font-bold">PostGIS GiST SRID 4326</span>
+          <span className="text-slate-200 font-bold">PostGIS GiST SRID 4326</span>
           <span className="text-slate-500">•</span>
           <span>Spatial Precision: ±0.1m</span>
         </div>
         <div className="flex items-center gap-2">
           <span>Target: {targetTree.tag_number} ({targetTree.latitude.toFixed(4)}, {targetTree.longitude.toFixed(4)})</span>
           <span className="text-slate-500">•</span>
-          <span className="text-emerald-400">Zoom: {typeof currentZoom === "number" ? currentZoom.toFixed(1) : currentZoom}x</span>
+          <span className="text-slate-300">Zoom: {typeof currentZoom === "number" ? currentZoom.toFixed(1) : currentZoom}x</span>
         </div>
       </div>
     </div>

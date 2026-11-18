@@ -91,11 +91,11 @@ export default function TreesDirectoryPage() {
             <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
               Optimal Health
             </div>
-            <div className="text-2xl font-bold text-emerald-700 mt-1.5">
+            <div className="text-2xl font-bold text-slate-900 mt-1.5">
               {totalHealthy}
             </div>
-            <div className="text-[11px] text-emerald-800 font-mono mt-1.5 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <div className="text-[11px] text-slate-600 font-mono mt-1.5 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
               <span>Condition Score 5/5</span>
             </div>
           </Card>
@@ -210,7 +210,7 @@ export default function TreesDirectoryPage() {
                     switch (status.toUpperCase()) {
                       case "HEALTHY":
                         return (
-                          <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px] font-semibold">
+                          <Badge className="bg-slate-100 text-slate-800 border-slate-200 text-[10px] font-semibold">
                             HEALTHY
                           </Badge>
                         );
@@ -241,7 +241,7 @@ export default function TreesDirectoryPage() {
                       <TableCell className="py-3">
                         <Link
                           href={`/trees/${tree.tree_id}`}
-                          className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 hover:underline"
+                          className="font-mono font-bold text-xs text-slate-900 hover:text-slate-600 hover:underline"
                         >
                           {tree.tag_number}
                         </Link>

@@ -74,7 +74,7 @@ export default function InspectionsDirectoryPage() {
           <Card className="p-4">
             <div className="text-xs text-muted-foreground">Total Inspections</div>
             <div className="text-2xl font-extrabold text-foreground mt-1">{inspections.length}</div>
-            <div className="text-[10px] text-emerald-800 font-mono mt-1">3NF Ingestion</div>
+            <div className="text-[10px] text-slate-600 font-mono mt-1">3NF Ingestion</div>
           </Card>
 
           <Card className="p-4">
@@ -85,14 +85,14 @@ export default function InspectionsDirectoryPage() {
 
           <Card className="p-4">
             <div className="text-xs text-muted-foreground">Vector Dimension</div>
-            <div className="text-2xl font-extrabold text-emerald-700 mt-1">512-d</div>
+            <div className="text-2xl font-extrabold text-slate-900 mt-1">512-d</div>
             <div className="text-[10px] text-muted-foreground font-mono mt-1">CLIP ViT-B/32</div>
           </Card>
 
           <Card className="p-4">
             <div className="text-xs text-muted-foreground">Indexing Method</div>
             <div className="text-2xl font-extrabold text-foreground mt-1">HNSW</div>
-            <div className="text-[10px] text-emerald-800 font-mono mt-1">m=16, ef=64</div>
+            <div className="text-[10px] text-slate-600 font-mono mt-1">m=16, ef=64</div>
           </Card>
         </div>
 
@@ -107,7 +107,7 @@ export default function InspectionsDirectoryPage() {
                   onClick={() => setFilterScore(score)}
                   className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-colors ${
                     filterScore === score
-                      ? "bg-emerald-800 text-white"
+                      ? "bg-slate-900 text-white"
                       : "bg-muted text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -154,7 +154,7 @@ export default function InspectionsDirectoryPage() {
                     <TableCell>
                       <Link
                         href={`/trees/${insp.tree_id}`}
-                        className="font-mono text-xs font-bold text-emerald-800 hover:underline"
+                        className="font-mono text-xs font-bold text-slate-900 hover:underline"
                       >
                         {insp.tree_id}
                       </Link>
@@ -185,14 +185,14 @@ export default function InspectionsDirectoryPage() {
                       ) : insp.condition_score === 3 ? (
                         <Badge variant="warning">Score: {insp.condition_score} / 5</Badge>
                       ) : (
-                        <Badge variant="emerald">Score: {insp.condition_score} / 5</Badge>
+                        <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-200">Score: {insp.condition_score} / 5</Badge>
                       )}
                     </TableCell>
                     <TableCell>
                       <div className="text-xs font-semibold text-foreground">
                         {insp.matched_disease}
                       </div>
-                      <div className="text-[11px] font-mono text-emerald-800 font-bold">
+                      <div className="text-[11px] font-mono text-slate-800 font-bold">
                         {insp.cosine_similarity != null
                           ? `${(insp.cosine_similarity * 100).toFixed(1)}% Cosine Similarity`
                           : "N/A"}
@@ -214,7 +214,7 @@ export default function InspectionsDirectoryPage() {
                       <Link href={`/trees/${insp.tree_id}`}>
                         <Button variant="outline" size="sm" className="h-8 text-xs font-semibold">
                           View Tree
-                          <ArrowRight className="w-3.5 h-3.5 ml-1 text-emerald-700" />
+                          <ArrowRight className="w-3.5 h-3.5 ml-1 text-slate-700" />
                         </Button>
                       </Link>
                     </TableCell>

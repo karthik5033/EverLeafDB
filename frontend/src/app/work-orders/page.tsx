@@ -196,9 +196,9 @@ export default function WorkOrdersKanbanPage() {
       id: "COMPLETED",
       title: "Completed",
       description: "Remediation verified & closed out",
-      color: "text-emerald-500",
-      border: "border-emerald-500/30",
-      bg: "bg-emerald-500/5",
+      color: "text-slate-800",
+      border: "border-slate-300",
+      bg: "bg-slate-100/50",
       icon: CheckCircle2
     },
     {
@@ -218,7 +218,7 @@ export default function WorkOrdersKanbanPage() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
+            <div className="p-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
               <Wrench className="h-5 w-5" />
             </div>
             <div>
@@ -259,7 +259,7 @@ export default function WorkOrdersKanbanPage() {
                 </div>
                 <div className="text-xs text-slate-500">All municipal crews</div>
               </div>
-              <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center">
                 <Layers className="h-4.5 w-4.5" />
               </div>
             </Card>
@@ -299,12 +299,12 @@ export default function WorkOrdersKanbanPage() {
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Completed Cures
                 </div>
-                <div className="text-xl font-extrabold text-emerald-700 mt-0.5">
+                <div className="text-xl font-extrabold text-slate-900 mt-0.5">
                   {boardData.kpis.completed_count} Cured
                 </div>
                 <div className="text-xs text-slate-500">${boardData.kpis.total_cost_allocated} USD</div>
               </div>
-              <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center">
                 <CheckCircle2 className="h-4.5 w-4.5" />
               </div>
             </Card>
@@ -413,7 +413,7 @@ export default function WorkOrdersKanbanPage() {
                     items.map((item) => (
                     <Card
                       key={item.order_id}
-                      className="bg-card hover:bg-card/90 transition-all border-border/60 hover:border-emerald-500/50 shadow-sm relative group"
+                      className="bg-card hover:bg-card/90 transition-all border-border/60 hover:border-slate-400 shadow-sm relative group"
                     >
                       <CardHeader className="p-3.5 pb-2">
                         <div className="flex items-start justify-between gap-1.5">
@@ -425,7 +425,7 @@ export default function WorkOrdersKanbanPage() {
                               {getPriorityBadge(item.priority)}
                             </div>
                             <div className="text-xs text-muted-foreground flex items-center gap-1.5 truncate">
-                              <TreeDeciduous className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                              <TreeDeciduous className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                               <span className="font-mono font-medium">{item.tree_tag}</span>
                               <span className="text-muted-foreground/60">•</span>
                               <span className="truncate font-medium text-foreground/80">{item.species_common}</span>
@@ -468,7 +468,7 @@ export default function WorkOrdersKanbanPage() {
 
                           <div className="flex items-center justify-between text-xs pt-1.5 border-t border-border/40">
                             <span className="flex items-center gap-1.5 truncate flex-1 min-w-0 pr-2">
-                              <UserCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                              <UserCheck className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                               <span className="truncate">{item.assigned_crew}</span>
                             </span>
 
@@ -489,7 +489,7 @@ export default function WorkOrdersKanbanPage() {
                               </span>
                             )}
                             {col.id === "COMPLETED" && (
-                              <span className="text-emerald-600 font-mono text-xs font-bold shrink-0">
+                              <span className="text-slate-800 font-mono text-xs font-bold shrink-0">
                                 CURED
                               </span>
                             )}
@@ -526,7 +526,7 @@ export default function WorkOrdersKanbanPage() {
                                 size="sm"
                                 disabled={actionLoading}
                                 onClick={() => handleTransition(item.order_id, "COMPLETED")}
-                                className="flex-1 h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                                className="flex-1 h-8 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white gap-1"
                               >
                                 <Check className="h-3.5 w-3.5" />
                                 Complete
@@ -616,7 +616,7 @@ export default function WorkOrdersKanbanPage() {
                 {/* Treatment Protocol */}
                 <div className="space-y-1">
                   <span className="text-muted-foreground font-semibold">Prescribed Protocol:</span>
-                  <div className="bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-lg text-emerald-700 dark:text-emerald-300 font-medium">
+                  <div className="bg-slate-100 border border-slate-200 p-2.5 rounded-lg text-slate-800 font-medium">
                     {activeItem.protocol}
                   </div>
                 </div>
@@ -655,7 +655,7 @@ export default function WorkOrdersKanbanPage() {
                     <span>{activeItem.sla_hours} Hours</span>
                   </div>
                   {activeItem.closed_at && (
-                    <div className="flex justify-between text-emerald-500 font-semibold">
+                    <div className="flex justify-between text-slate-800 font-semibold">
                       <span>Closed / Cured At:</span>
                       <span>{new Date(activeItem.closed_at).toLocaleString()}</span>
                     </div>
