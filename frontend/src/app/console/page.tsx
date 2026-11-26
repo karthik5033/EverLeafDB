@@ -17,7 +17,8 @@ import {
   Zap,
   Info,
   Copy,
-  Check
+  Check,
+  AlertCircle
 } from "lucide-react";
 
 interface QueryPreset {
@@ -113,6 +114,67 @@ WHERE t.health_status IN ('CRITICAL', 'DISEASED')
   AND t.last_inspected_at < CURRENT_DATE - INTERVAL '30 days'
 ORDER BY t.condition_score ASC, days_since_inspection DESC
 LIMIT 10;`
+  },
+  {
+    id: "q5",
+    title: "Pathology Library: Active Pathogens & Cure Rates",
+    category: "RELATIONAL",
+    description: "Queries all botanical diseases, severity ratings, pathogen taxonomy, and typical cure rates.",
+    query: `SELECT 
+  disease_id,
+  common_name,
+  category,
+  severity,
+  standard_treatment,
+  typical_cure_rate,
+  estimated_cost_usd
+FROM diseases
+ORDER BY severity ASC;`
+  },
+  {
+    id: "q6",
+    title: "Field Operations: Active Crew Work Orders",
+    category: "RELATIONAL",
+    description: "Inspects open municipal maintenance orders and SLA deadlines.",
+    query: `SELECT 
+  order_id,
+  tree_id,
+  priority,
+  status,
+  protocol,
+  assigned_crew,
+  sla_hours,
+  cost_estimate_usd
+FROM work_orders
+WHERE status != 'COMPLETED'
+ORDER BY priority ASC;`
+  },
+  {
+    id: "q7",
+    title: "Citizen Hazard Queue: Unassigned Reports",
+    category: "SPATIAL",
+    description: "Retrieves community hazard reports awaiting municipal triage.",
+    query: `SELECT 
+  tracking_code,
+  hazard_category,
+  urgency_level,
+  address_landmark,
+  status,
+  created_at
+FROM citizen_reports
+WHERE status = 'PENDING_TRIAGE'
+ORDER BY created_at DESC;`
+  },
+  {
+    id: "q8",
+    title: "Database Catalog: Installed Schema Tables",
+    category: "RELATIONAL",
+    description: "Lists all 14 physical tables and storage engines in the EverLeafDB schema.",
+    query: `SELECT 
+  table_name,
+  table_type,
+  engine
+FROM information_schema.tables;`
   }
 ];
 
@@ -395,6 +457,20 @@ export default function ConsolePage() {
                       <div className="py-12 flex flex-col items-center justify-center text-gray-400 text-xs">
                         <Terminal className="w-8 h-8 mb-2 opacity-30" />
                         Click &ldquo;Run Query&rdquo; or choose a preset to inspect live multi-model results.
+                      </div>
+                    ) : results.error ? (
+                      <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 font-mono text-xs flex items-start gap-3 my-2">
+                        <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <div className="font-bold text-red-950 flex items-center gap-2">
+                            <span>PostgreSQL Execution Exception</span>
+                            <span className="text-[10px] px-1.5 py-0.2 bg-red-200/60 text-red-900 rounded font-normal">SQLSTATE 42601</span>
+                          </div>
+                          <div className="text-red-800 text-[11px] leading-relaxed">{results.error}</div>
+                          <div className="text-red-600 text-[10px] pt-1">
+                            Supported tables: <span className="font-bold">trees, species, wards, diseases, inspections, work_orders, alerts, citizen_reports, audit_log, users, treatments</span>
+                          </div>
+                        </div>
                       </div>
                     ) : (
                       <div className="space-y-2.5">
