@@ -43,8 +43,8 @@ function generateCaseVector(seed: number): number[] {
 export const HISTORICAL_PRECEDENTS: PrecedentCase[] = [
   {
     image_id: "img_prec_01",
-    photo_url: "/specimen_leaf.jpg",
-    body_part: "leaf",
+    photo_url: "/images/diseases/ganoderma_rot.jpg",
+    body_part: "root",
     tree_id: "tree_1084",
     tree_tag: "TREE-1084",
     species_id: 1, // Heritage Banyan
@@ -65,7 +65,7 @@ export const HISTORICAL_PRECEDENTS: PrecedentCase[] = [
   },
   {
     image_id: "img_prec_02",
-    photo_url: "/specimen_trunk.jpg",
+    photo_url: "/images/diseases/bacterial_canker.jpg",
     body_part: "trunk",
     tree_id: "tree_3042",
     tree_tag: "TREE-3042",
@@ -87,8 +87,8 @@ export const HISTORICAL_PRECEDENTS: PrecedentCase[] = [
   },
   {
     image_id: "img_prec_03",
-    photo_url: "/specimen_leaf.jpg",
-    body_part: "leaf",
+    photo_url: "/images/diseases/phytophthora_collar_rot.jpg",
+    body_part: "canopy",
     tree_id: "tree_4190",
     tree_tag: "TREE-4190",
     species_id: 4, // Gulmohar
@@ -109,7 +109,7 @@ export const HISTORICAL_PRECEDENTS: PrecedentCase[] = [
   },
   {
     image_id: "img_prec_04",
-    photo_url: "/specimen_leaf.jpg",
+    photo_url: "/images/diseases/anthracnose.jpg",
     body_part: "leaf",
     tree_id: "tree_2091",
     tree_tag: "TREE-2091",
@@ -131,7 +131,7 @@ export const HISTORICAL_PRECEDENTS: PrecedentCase[] = [
   },
   {
     image_id: "img_prec_05",
-    photo_url: "/specimen_trunk.jpg",
+    photo_url: "/images/diseases/emerald_borer.jpg",
     body_part: "bark",
     tree_id: "tree_5012",
     tree_tag: "TREE-5012",

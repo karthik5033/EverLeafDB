@@ -1,0 +1,11 @@
+ward_id,ward_number,name,zone,area_sq_km,tree_count,canopy_cover_percent,assigned_inspector,center_lat,center_lng
+ward_03,3,Cubbon Park Heritage,East Zone,1.25,14280,68.4,Dr. P. R. Narayana (Senior Arborist),12.9763,77.5929
+ward_07,7,Lalbagh Botanical Zone,South Zone,1.88,18940,74.2,S. K. Venkatesh (Chief Horticulturist),12.9507,77.5848
+ward_12,12,Indiranagar Urban Forest,East Zone,2.15,9450,34.6,Ananya Rao (Municipal Inspector),12.9784,77.6408
+ward_18,18,Ulsoor Lake Catchment,Central Zone,1.65,8120,41.2,Rohan M. (Field Arborist),12.9822,77.62
+ward_24,24,Malleshwaram Heritage Canopy,North Zone,2.4,11200,52.8,K. Murthy (Urban Forester),13.0035,77.5702
+ward_31,31,Koramangala Green Boulevard,South Zone,3.1,10500,38.9,Meera Joshi (City Arborist),12.9352,77.6245
+ward_45,45,Jayanagar Avenue Grid,South Zone,2.8,13400,58.1,Rajesh Hegde (Lead Surveyor),12.925,77.5838
+ward_52,52,Hebbal Lake Sanctuary,North Zone,3.5,12150,45.7,D. Gowda (Forest Officer),13.0358,77.597
+ward_67,67,Whitefield Innovation Canopy,East Zone,4.2,8700,26.4,Pooja Sharma (Tech Park Officer),12.9698,77.75
+ward_88,88,Rajajinagar Shaded Rows,West Zone,2.65,9800,42.1,Harish Kumar (Tree Warden),12.9902,77.5528

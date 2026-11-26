@@ -9,6 +9,8 @@
  * - Full DML Support (SELECT, INSERT, UPDATE, DELETE) with Audit Logging
  */
 
+import fs from "fs";
+import path from "path";
 import {
   TREES,
   Tree,
@@ -149,6 +151,46 @@ class EverLeafDatabaseState {
     outcome_status: (p.outcome_status as any) || "SUCCESSFUL",
     inspector_remarks: p.inspector_notes
   }));
+
+  constructor() {
+    this.tryHydrateFromDisk();
+  }
+
+  private tryHydrateFromDisk() {
+    try {
+      if (typeof window === "undefined") {
+        const jsonPath = path.resolve(process.cwd(), "public", "data", "everleaf_database.json");
+        if (fs.existsSync(jsonPath)) {
+          const raw = fs.readFileSync(jsonPath, "utf-8");
+          const db = JSON.parse(raw);
+          if (db.species && db.species.length > 0) this.species = db.species;
+          if (db.wards && db.wards.length > 0) this.wards = db.wards;
+          if (db.diseases && db.diseases.length > 0) this.diseases = db.diseases;
+          if (db.treatments && db.treatments.length > 0) this.treatments = db.treatments;
+          if (db.inspections && db.inspections.length > 0) this.inspections = db.inspections;
+          if (db.inspection_images && db.inspection_images.length > 0) this.inspection_images = db.inspection_images;
+          if (db.diagnoses && db.diagnoses.length > 0) this.diagnoses = db.diagnoses;
+          if (db.treatment_records && db.treatment_records.length > 0) this.treatment_records = db.treatment_records;
+          if (db.work_orders && db.work_orders.length > 0) this.work_orders = db.work_orders;
+          if (db.alerts && db.alerts.length > 0) this.alerts = db.alerts;
+          if (db.citizen_reports && db.citizen_reports.length > 0) this.citizen_reports = db.citizen_reports;
+          if (db.users && db.users.length > 0) this.users = db.users;
+          
+          if (db.trees && db.trees.length > 0) {
+            const speciesMap = new Map(this.species.map((s: any) => [s.species_id, s.common_name]));
+            const wardMap = new Map(this.wards.map((w: any) => [w.ward_id, w.name]));
+            this.trees = db.trees.map((t: any) => ({
+              ...t,
+              species_common: speciesMap.get(t.species_id) || "Urban Specimen",
+              ward_name: wardMap.get(t.ward_id) || "Bengaluru Metro"
+            }));
+          }
+        }
+      }
+    } catch {
+      // Gracefully fall back to built-in presets
+    }
+  }
 
   public getTable(name: string): any[] | null {
     const n = name.trim().toLowerCase().replace(/['"`]/g, "");

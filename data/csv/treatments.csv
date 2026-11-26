@@ -1,0 +1,11 @@
+treatment_id,name,treatment_type,unit_cost_usd,cure_window_days,equipment_needed,contraindications
+1,Propiconazole Root Drench + Crown Weight Reduction,CHEMICAL,180.0,30,"High-Pressure Soil Injector (200 PSI), Arborist Rigging Gear",Do not apply during active rain or waterlogged root zones.
+2,Potassium Bicarbonate Eco-Fungicide Foliar Spray,BIOLOGICAL,45.0,14,"Knapsack Mist Blower, PPE",Apply early morning; avoid extreme heat (>35C).
+3,Emamectin Benzoate Trunk Micro-Infusion,CHEMICAL,240.0,45,"Arborjet Micro-Infusion Kit, Surgical Drill Bit",Restrict treatment if sapwood moisture content is below 18%.
+4,Oxytetracycline Trunk Micro-Injection + Bark Debridement,CHEMICAL,160.0,21,"Bark Scraper, Antiseptic Torch, Pressure Injector",Do not treat during spring bud break.
+5,Copper Hydroxide Micronized Spray,CHEMICAL,65.0,18,Tractor-Mounted Hydraulic Boom Sprayer,Toxic to aquatic life; maintain 30m buffer from open water.
+6,Soil Bio-Remediation with Trichoderma harzianum,BIOLOGICAL,120.0,60,"Air Spade Excavator, Organic Compost Spreader",Do not apply concurrent chemical fungicides.
+7,Phosphorous Acid Basal Bark Application,CHEMICAL,90.0,28,Low-Pressure Compression Sprayer + Bark Penetrant,Avoid direct runoff into gutter drains.
+8,Insecticidal Soap & Horticultural Oil Wash,CULTURAL,40.0,10,Pressure Washer with Soft Nozzle (80 PSI),Do not spray drought-stressed foliage.
+9,Azoxystrobin + Difenoconazole Systemic Fungicide,CHEMICAL,115.0,25,Pneumatic Tree Injection Unit,Rotate chemistries to prevent resistance.
+10,Canopy Deadwood Pruning & Aeration,PRUNING,210.0,7,"Aerial Bucket Truck, Chainsaw, Pole Pruner, Chipping Rig",Limit total green canopy removal to under 25%.

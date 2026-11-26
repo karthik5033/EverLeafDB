@@ -1,0 +1,70 @@
+record_id,tree_id,diagnosis_id,treatment_id,applied_by_id,application_date,cost_usd,outcome_status,post_treatment_vigor,notes
+tr_0001,tree_1084,diag_0001,2,usr_arborist_03,2026-11-09T10:30:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0002,tree_1085,diag_0002,3,usr_arborist_03,2026-11-08T10:30:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Emerald Borer Beetle Infestation. Response outcome: SUCCESSFUL.
+tr_0003,tree_1086,diag_0003,7,usr_arborist_03,2026-11-07T10:30:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Phytophthora Collar Rot. Response outcome: SUCCESSFUL.
+tr_0004,tree_1088,diag_0004,6,usr_arborist_03,2026-11-05T10:30:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Armillaria Honey Fungus Rot. Response outcome: SUCCESSFUL.
+tr_0005,tree_1089,diag_0005,2,usr_arborist_03,2026-11-04T10:30:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0006,tree_1090,diag_0006,10,usr_arborist_03,2026-11-03T10:30:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Verticillium Vascular Wilt. Response outcome: SUCCESSFUL.
+tr_0007,tree_1092,diag_0007,2,usr_arborist_03,2026-11-01T10:30:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0008,tree_1096,diag_0008,1,usr_arborist_03,2026-10-07T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0009,tree_1098,diag_0009,3,usr_arborist_03,2026-09-22T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Emerald Borer Beetle Infestation. Response outcome: MONITORING.
+tr_0010,tree_1102,diag_0010,3,usr_arborist_03,2026-09-09T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Emerald Borer Beetle Infestation. Response outcome: SUCCESSFUL.
+tr_0011,tree_1103,diag_0011,4,usr_arborist_03,2026-11-05T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Bacterial Wetwood Canker. Response outcome: SUCCESSFUL.
+tr_0012,tree_1105,diag_0012,3,usr_arborist_03,2026-10-18T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Emerald Borer Beetle Infestation. Response outcome: MONITORING.
+tr_0013,tree_1108,diag_0013,1,usr_arborist_03,2026-09-02T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0014,tree_1110,diag_0014,7,usr_arborist_03,2026-10-23T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Phytophthora Collar Rot. Response outcome: SUCCESSFUL.
+tr_0015,tree_1111,diag_0015,2,usr_arborist_03,2026-11-08T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0016,tree_1115,diag_0016,6,usr_arborist_03,2026-10-06T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Armillaria Honey Fungus Rot. Response outcome: SUCCESSFUL.
+tr_0017,tree_1118,diag_0017,1,usr_arborist_03,2026-09-10T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0018,tree_1119,diag_0018,2,usr_arborist_03,2026-09-17T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: MONITORING.
+tr_0019,tree_1120,diag_0019,1,usr_arborist_03,2026-09-19T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0020,tree_1121,diag_0020,1,usr_arborist_03,2026-11-22T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0021,tree_1123,diag_0021,1,usr_arborist_03,2026-10-08T11:15:00Z,180.0,FAILED,2,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: FAILED.
+tr_0022,tree_1130,diag_0022,1,usr_arborist_03,2026-09-06T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0023,tree_1135,diag_0023,8,usr_arborist_03,2026-11-01T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Sooty Mold Epiphyte. Response outcome: SUCCESSFUL.
+tr_0024,tree_1137,diag_0024,4,usr_arborist_03,2026-11-13T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Bacterial Wetwood Canker. Response outcome: SUCCESSFUL.
+tr_0025,tree_1138,diag_0025,1,usr_arborist_03,2026-11-20T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0026,tree_1139,diag_0026,4,usr_arborist_03,2026-09-22T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Bacterial Wetwood Canker. Response outcome: SUCCESSFUL.
+tr_0027,tree_1140,diag_0027,1,usr_arborist_03,2026-09-07T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0028,tree_1142,diag_0028,7,usr_arborist_03,2026-10-25T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Phytophthora Collar Rot. Response outcome: MONITORING.
+tr_0029,tree_1144,diag_0029,1,usr_arborist_03,2026-10-18T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0030,tree_1145,diag_0030,2,usr_arborist_03,2026-10-08T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0031,tree_1148,diag_0031,3,usr_arborist_03,2026-11-14T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Emerald Borer Beetle Infestation. Response outcome: SUCCESSFUL.
+tr_0032,tree_1149,diag_0032,3,usr_arborist_03,2026-11-13T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Emerald Borer Beetle Infestation. Response outcome: MONITORING.
+tr_0033,tree_1150,diag_0033,8,usr_arborist_03,2026-11-03T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Sooty Mold Epiphyte. Response outcome: SUCCESSFUL.
+tr_0034,tree_1152,diag_0034,6,usr_arborist_03,2026-11-03T11:15:00Z,180.0,FAILED,2,Applied targeted protocol for Armillaria Honey Fungus Rot. Response outcome: FAILED.
+tr_0035,tree_1154,diag_0035,2,usr_arborist_03,2026-09-10T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0036,tree_1157,diag_0036,8,usr_arborist_03,2026-10-14T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Sooty Mold Epiphyte. Response outcome: SUCCESSFUL.
+tr_0037,tree_1159,diag_0037,2,usr_arborist_03,2026-11-15T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0038,tree_1160,diag_0038,9,usr_arborist_03,2026-11-09T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Leaf Rust Pustules. Response outcome: SUCCESSFUL.
+tr_0039,tree_1161,diag_0039,2,usr_arborist_03,2026-10-23T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0040,tree_1162,diag_0040,10,usr_arborist_03,2026-11-16T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Verticillium Vascular Wilt. Response outcome: MONITORING.
+tr_0041,tree_1163,diag_0041,7,usr_arborist_03,2026-11-04T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Phytophthora Collar Rot. Response outcome: MONITORING.
+tr_0042,tree_1164,diag_0042,2,usr_arborist_03,2026-11-24T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0043,tree_1165,diag_0043,4,usr_arborist_03,2026-09-18T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Bacterial Wetwood Canker. Response outcome: MONITORING.
+tr_0044,tree_1167,diag_0044,9,usr_arborist_03,2026-10-03T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Leaf Rust Pustules. Response outcome: MONITORING.
+tr_0045,tree_1169,diag_0045,4,usr_arborist_03,2026-10-19T11:15:00Z,180.0,FAILED,2,Applied targeted protocol for Bacterial Wetwood Canker. Response outcome: FAILED.
+tr_0046,tree_1170,diag_0046,1,usr_arborist_03,2026-09-22T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0047,tree_1172,diag_0047,10,usr_arborist_03,2026-10-07T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Verticillium Vascular Wilt. Response outcome: SUCCESSFUL.
+tr_0048,tree_1173,diag_0048,2,usr_arborist_03,2026-11-20T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0049,tree_1174,diag_0049,5,usr_arborist_03,2026-09-15T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Anthracnose Foliar Blight. Response outcome: SUCCESSFUL.
+tr_0050,tree_1176,diag_0050,8,usr_arborist_03,2026-10-19T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Sooty Mold Epiphyte. Response outcome: SUCCESSFUL.
+tr_0051,tree_1178,diag_0051,2,usr_arborist_03,2026-11-01T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0052,tree_1179,diag_0052,6,usr_arborist_03,2026-10-07T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Armillaria Honey Fungus Rot. Response outcome: SUCCESSFUL.
+tr_0053,tree_1181,diag_0053,8,usr_arborist_03,2026-11-04T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Sooty Mold Epiphyte. Response outcome: SUCCESSFUL.
+tr_0054,tree_1182,diag_0054,4,usr_arborist_03,2026-11-15T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Bacterial Wetwood Canker. Response outcome: SUCCESSFUL.
+tr_0055,tree_1183,diag_0055,9,usr_arborist_03,2026-10-14T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Leaf Rust Pustules. Response outcome: SUCCESSFUL.
+tr_0056,tree_1184,diag_0056,6,usr_arborist_03,2026-10-05T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Armillaria Honey Fungus Rot. Response outcome: SUCCESSFUL.
+tr_0057,tree_1185,diag_0057,1,usr_arborist_03,2026-09-23T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: MONITORING.
+tr_0058,tree_1186,diag_0058,8,usr_arborist_03,2026-11-13T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Sooty Mold Epiphyte. Response outcome: SUCCESSFUL.
+tr_0059,tree_1187,diag_0059,9,usr_arborist_03,2026-11-04T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Leaf Rust Pustules. Response outcome: SUCCESSFUL.
+tr_0060,tree_1191,diag_0060,10,usr_arborist_03,2026-09-14T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Verticillium Vascular Wilt. Response outcome: SUCCESSFUL.
+tr_0061,tree_1192,diag_0061,3,usr_arborist_03,2026-09-22T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Emerald Borer Beetle Infestation. Response outcome: SUCCESSFUL.
+tr_0062,tree_1193,diag_0062,1,usr_arborist_03,2026-11-10T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0063,tree_1195,diag_0063,1,usr_arborist_03,2026-11-01T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Ganoderma Root & Butt Rot. Response outcome: SUCCESSFUL.
+tr_0064,tree_1196,diag_0064,2,usr_arborist_03,2026-09-10T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Powdery Mildew Necrosis. Response outcome: SUCCESSFUL.
+tr_0065,tree_1197,diag_0065,6,usr_arborist_03,2026-11-05T11:15:00Z,180.0,FAILED,2,Applied targeted protocol for Armillaria Honey Fungus Rot. Response outcome: FAILED.
+tr_0066,tree_1200,diag_0066,8,usr_arborist_03,2026-10-22T11:15:00Z,180.0,FAILED,2,Applied targeted protocol for Sooty Mold Epiphyte. Response outcome: FAILED.
+tr_0067,tree_1201,diag_0067,5,usr_arborist_03,2026-11-09T11:15:00Z,180.0,SUCCESSFUL,4,Applied targeted protocol for Anthracnose Foliar Blight. Response outcome: SUCCESSFUL.
+tr_0068,tree_1202,diag_0068,4,usr_arborist_03,2026-11-08T11:15:00Z,180.0,MONITORING,2,Applied targeted protocol for Bacterial Wetwood Canker. Response outcome: MONITORING.
+tr_0069,tree_1203,diag_0069,5,usr_arborist_03,2026-09-16T11:15:00Z,180.0,FAILED,2,Applied targeted protocol for Anthracnose Foliar Blight. Response outcome: FAILED.

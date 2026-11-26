@@ -1,0 +1,11 @@
+species_id,scientific_name,common_name,family,typical_lifespan_years,growth_rate,foliage_type,carbon_sequester_kg_year,native_status,photo_url
+1,Azadirachta indica,Neem Tree,Meliaceae,200,FAST,Semi-evergreen,38.5,NATIVE,/images/species/neem.jpg
+2,Ficus benghalensis,Heritage Banyan,Moraceae,350,SLOW,Evergreen,125.0,NATIVE,/images/species/banyan.jpg
+3,Ficus religiosa,Sacred Peepal,Moraceae,300,MODERATE,Deciduous,95.0,NATIVE,/images/species/peepal.jpg
+4,Jacaranda mimosifolia,Blue Jacaranda,Bignoniaceae,80,FAST,Semi-evergreen,28.0,INTRODUCED,/images/species/jacaranda.jpg
+5,Delonix regia,Royal Gulmohar,Fabaceae,60,FAST,Deciduous,32.0,INTRODUCED,/images/species/gulmohar.jpg
+6,Tectona grandis,Teak Tree,Lamiaceae,120,MODERATE,Deciduous,55.0,NATIVE,/images/species/teak.jpg
+7,Samanea saman,Rain Tree,Fabaceae,100,FAST,Semi-evergreen,110.0,INTRODUCED,/images/species/rain_tree.jpg
+8,Mangifera indica,Mango Tree,Anacardiaceae,150,MODERATE,Evergreen,45.0,NATIVE,/images/species/mango.jpg
+9,Peltophorum pterocarpum,Yellow Copperpod,Fabaceae,80,FAST,Deciduous,35.0,INTRODUCED,/images/species/copperpod.jpg
+10,Madhuca longifolia,Mahua Tree,Sapotaceae,100,SLOW,Deciduous,48.0,NATIVE,/images/species/mahua.jpg

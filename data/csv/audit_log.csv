@@ -1,0 +1,5 @@
+log_id,table_name,record_id,action,changed_by,change_summary,timestamp
+1,trees,tree_1084,UPDATE,usr_inspector_04,Updated health_status to CRITICAL following Ganoderma conk discovery.,2026-11-04T18:24:00Z
+2,alerts,alt_0001,INSERT,SYSTEM_AUTONOMOUS_TRIGGER,Created RED_CRITICAL outbreak alert for Ward 03 Cubbon Heritage.,2026-11-04T18:24:05Z
+3,work_orders,wo_0001,INSERT,usr_dispatcher_02,Dispatched emergency crew KA-01-GA-4412 for tree_1084 root drench.,2026-11-04T18:30:00Z
+4,citizen_reports,cr_1001,UPDATE,usr_supervisor_01,Triaged citizen hazard report cr_1001 to high priority queue.,2026-11-20T09:00:00Z

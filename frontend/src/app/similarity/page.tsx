@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 export default function SimilarityPage() {
-  const [selectedPhoto, setSelectedPhoto] = useState<"/specimen_leaf.jpg" | "/specimen_trunk.jpg">("/specimen_leaf.jpg");
+  const [selectedPhoto, setSelectedPhoto] = useState<string>("/images/diseases/anthracnose.jpg");
   const [organ, setOrgan] = useState<"leaf" | "bark" | "trunk">("leaf");
   const [isLoading, setIsLoading] = useState(false);
   const [similarityResults, setSimilarityResults] = useState<any[] | null>(null);
@@ -106,37 +106,73 @@ export default function SimilarityPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div
                     onClick={() => {
-                      setSelectedPhoto("/specimen_leaf.jpg");
+                      setSelectedPhoto("/images/diseases/anthracnose.jpg");
                       setOrgan("leaf");
                     }}
                     className={`relative rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
-                      selectedPhoto === "/specimen_leaf.jpg"
+                      selectedPhoto === "/images/diseases/anthracnose.jpg"
                         ? "border-slate-900 ring-2 ring-slate-900/10 shadow-sm"
                         : "border-gray-200 opacity-70 hover:opacity-100"
                     }`}
                   >
-                    <img src="/specimen_leaf.jpg" alt="Leaf necrosis" className="w-full h-28 object-cover" />
-                    <div className="p-2.5 bg-white text-xs sm:text-sm font-semibold text-gray-900 flex justify-between items-center">
+                    <img src="/images/diseases/anthracnose.jpg" alt="Leaf necrosis" className="w-full h-24 object-cover" />
+                    <div className="p-2 bg-white text-xs font-semibold text-gray-900 flex justify-between items-center">
                       <span>Necrotic Foliage</span>
-                      <span className="text-xs font-mono text-slate-600">Organ: Leaf</span>
+                      <span className="text-xs font-mono text-slate-600">Leaf</span>
                     </div>
                   </div>
 
                   <div
                     onClick={() => {
-                      setSelectedPhoto("/specimen_trunk.jpg");
-                      setOrgan("bark");
+                      setSelectedPhoto("/images/diseases/ganoderma_rot.jpg");
+                      setOrgan("trunk");
                     }}
                     className={`relative rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
-                      selectedPhoto === "/specimen_trunk.jpg"
+                      selectedPhoto === "/images/diseases/ganoderma_rot.jpg"
                         ? "border-slate-900 ring-2 ring-slate-900/10 shadow-sm"
                         : "border-gray-200 opacity-70 hover:opacity-100"
                     }`}
                   >
-                    <img src="/specimen_trunk.jpg" alt="Trunk bark rot" className="w-full h-28 object-cover" />
-                    <div className="p-2.5 bg-white text-xs sm:text-sm font-semibold text-gray-900 flex justify-between items-center">
+                    <img src="/images/diseases/ganoderma_rot.jpg" alt="Basidiocarp conk" className="w-full h-24 object-cover" />
+                    <div className="p-2 bg-white text-xs font-semibold text-gray-900 flex justify-between items-center">
                       <span>Basidiocarp Conk</span>
-                      <span className="text-xs font-mono text-slate-600">Organ: Bark</span>
+                      <span className="text-xs font-mono text-slate-600">Root Flare</span>
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => {
+                      setSelectedPhoto("/images/diseases/bacterial_canker.jpg");
+                      setOrgan("bark");
+                    }}
+                    className={`relative rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
+                      selectedPhoto === "/images/diseases/bacterial_canker.jpg"
+                        ? "border-slate-900 ring-2 ring-slate-900/10 shadow-sm"
+                        : "border-gray-200 opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <img src="/images/diseases/bacterial_canker.jpg" alt="Bacterial flux" className="w-full h-24 object-cover" />
+                    <div className="p-2 bg-white text-xs font-semibold text-gray-900 flex justify-between items-center">
+                      <span>Bacterial Canker</span>
+                      <span className="text-xs font-mono text-slate-600">Trunk</span>
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => {
+                      setSelectedPhoto("/images/diseases/emerald_borer.jpg");
+                      setOrgan("bark");
+                    }}
+                    className={`relative rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
+                      selectedPhoto === "/images/diseases/emerald_borer.jpg"
+                        ? "border-slate-900 ring-2 ring-slate-900/10 shadow-sm"
+                        : "border-gray-200 opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <img src="/images/diseases/emerald_borer.jpg" alt="Borer galleries" className="w-full h-24 object-cover" />
+                    <div className="p-2 bg-white text-xs font-semibold text-gray-900 flex justify-between items-center">
+                      <span>Larval Galleries</span>
+                      <span className="text-xs font-mono text-slate-600">Cambium</span>
                     </div>
                   </div>
                 </div>

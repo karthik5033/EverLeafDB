@@ -1,0 +1,6 @@
+user_id,name,role,email,ward_id,active_badge
+usr_inspector_04,Dr. P. R. Narayana,arborist,narayana.pr@everleaf.gov.in,ward_03,LEAD_ARBORIST
+usr_inspector_07,S. K. Venkatesh,inspector,venkatesh.sk@everleaf.gov.in,ward_07,CHIEF_HORTICULTURIST
+usr_supervisor_01,Dr. Meenakshi Sundaram,supervisor,sundaram.m@everleaf.gov.in,ward_03,MUNICIPAL_DIRECTOR
+usr_dispatcher_02,Vikram Sethi,dispatcher,sethi.v@everleaf.gov.in,ward_12,CREW_COORDINATOR
+usr_arborist_03,Ananya Rao,arborist,rao.ananya@everleaf.gov.in,ward_12,CERTIFIED_ISA_ARBORIST

@@ -102,8 +102,8 @@ const TRIAGE_METADATA_MAP: Record<string, {
     inspected_at: "2026-11-04T18:24:00Z",
     inspector_name: "Field Inspector Ramanathan",
     inspector_notes: "Observed thick bracket polypores emerging from western root buttress flare. Bark peeling and canopy leaf thinning evident.",
-    suspicious_image_url: "/specimen_trunk.jpg",
-    suspicious_body_part: "trunk",
+    suspicious_image_url: "/images/diseases/ganoderma_rot.jpg",
+    suspicious_body_part: "root",
     precedent_index: 0
   },
   "ALT-1050": {
@@ -112,8 +112,8 @@ const TRIAGE_METADATA_MAP: Record<string, {
     inspected_at: "2026-11-04T20:10:00Z",
     inspector_name: "Field Inspector Priya Sharma",
     inspector_notes: "Basal trunk decay with severe bracket fungus mycelium spreading upward. High danger of windthrow over main avenue.",
-    suspicious_image_url: "/specimen_trunk.jpg",
-    suspicious_body_part: "trunk",
+    suspicious_image_url: "/images/diseases/ganoderma_rot.jpg",
+    suspicious_body_part: "root",
     precedent_index: 0
   },
   "ALT-1041": {
@@ -122,7 +122,7 @@ const TRIAGE_METADATA_MAP: Record<string, {
     inspected_at: "2026-11-02T16:20:00Z",
     inspector_name: "Field Inspector Ananya Sen",
     inspector_notes: "Dark exuding sap stains on south bark quadrant with foul anaerobic fermentation odor. Moderate trunk structural risk.",
-    suspicious_image_url: "/specimen_trunk.jpg",
+    suspicious_image_url: "/images/diseases/bacterial_canker.jpg",
     suspicious_body_part: "trunk",
     precedent_index: 1
   },
@@ -132,7 +132,7 @@ const TRIAGE_METADATA_MAP: Record<string, {
     inspected_at: "2026-11-05T09:15:00Z",
     inspector_name: "Field Inspector Ananya Sen",
     inspector_notes: "Widespread circular necrotic blotches along primary leaf veins with premature foliar drop across eastern crown canopy.",
-    suspicious_image_url: "/specimen_leaf.jpg",
+    suspicious_image_url: "/images/diseases/anthracnose.jpg",
     suspicious_body_part: "leaf",
     precedent_index: 3
   },
@@ -142,7 +142,7 @@ const TRIAGE_METADATA_MAP: Record<string, {
     inspected_at: "2026-11-05T14:40:00Z",
     inspector_name: "Field Inspector Ramanathan",
     inspector_notes: "Pin-sized exit holes with sawdust frass accumulation in cortical fissures. Active gallery boring detected.",
-    suspicious_image_url: "/specimen_trunk.jpg",
+    suspicious_image_url: "/images/diseases/emerald_borer.jpg",
     suspicious_body_part: "bark",
     precedent_index: 4
   }
