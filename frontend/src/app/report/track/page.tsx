@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CitizenReport } from "@/lib/citizen-reporting";
-import { DashboardShell } from "@/components/DashboardShell";
+import { CitizenShell } from "@/components/CitizenShell";
 
 const SAMPLE_TRACKING_CODES = [
   "CR-2025-7841",
@@ -118,8 +118,8 @@ function ReportTrackerContent() {
   const currentStep = report ? getStepIndex(report.status) : -1;
 
   return (
-    <DashboardShell>
-      <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-6">
+    <CitizenShell>
+      <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
@@ -364,7 +364,7 @@ function ReportTrackerContent() {
         </div>
       )}
       </div>
-    </DashboardShell>
+    </CitizenShell>
   );
 }
 

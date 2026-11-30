@@ -233,23 +233,15 @@ export default function ConsolePage() {
 
   return (
     <DashboardShell>
-      <div className="p-4 md:p-6 max-w-[1400px] w-full mx-auto flex flex-col gap-5">
+      <div className="p-6 md:p-8 max-w-[1400px] w-full mx-auto flex flex-col gap-6">
         {/* Console Header */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="pb-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="p-2 bg-slate-100 text-slate-800 rounded-lg border border-slate-200">
-                <Database className="w-5 h-5" />
-              </span>
-              <h1 className="text-xl font-extrabold tracking-tight text-gray-950">
-                Unified Multi-Model Query Console
-              </h1>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-semibold">
-                PostgreSQL 16 Core
-              </span>
-            </div>
-            <p className="text-xs text-gray-500">
-              Interactive SQL terminal running spatial PostGIS polygon filtering, 3NF relational joins, and pgvector HNSW cosine ranking in unified transactions.
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              Query Console
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Interactive PostgreSQL 16 terminal for PostGIS spatial filtering, 3NF joins, and pgvector HNSW ranking.
             </p>
           </div>
 
@@ -257,7 +249,7 @@ export default function ConsolePage() {
             <button
               onClick={() => runQuery()}
               disabled={isLoading}
-              className="px-4 py-2 bg-[#111111] hover:bg-black text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-2 transition-all disabled:opacity-50"
+              className="px-5 py-2 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full flex items-center gap-2 transition-colors disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               {isLoading ? "Executing..." : "Run Query (Ctrl+Enter)"}
@@ -267,7 +259,7 @@ export default function ConsolePage() {
                 setQueryText(selectedPreset.query);
                 runQuery(selectedPreset.query);
               }}
-              className="p-2 text-gray-600 hover:text-black border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+              className="p-2 text-slate-600 hover:text-slate-950 bg-white/80 border border-[#cfe0e4] rounded-full hover:bg-white transition-colors"
               title="Reset query"
             >
               <RotateCcw className="w-4 h-4" />
@@ -275,293 +267,142 @@ export default function ConsolePage() {
           </div>
         </div>
 
-        {/* Console Grid with items-start to prevent awkward stretching and gaps */}
+        {/* Console Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Presets Sidebar (4 cols) */}
           <div className="lg:col-span-4 flex flex-col gap-4">
-            <div className="bg-white p-4 rounded-xl border border-gray-200/90 shadow-xs">
-              <div className="flex items-center justify-between mb-2.5">
-                <div className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
-                  <FileCode className="w-3.5 h-3.5 text-slate-600" />
-                  Featured Hybrid Presets
-                </div>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
-                  {filteredPresets.length} Queries
+            <div className="bg-white/75 backdrop-blur-sm p-4 rounded-2xl border border-white/90">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-medium text-slate-600">
+                  Query Presets
+                </span>
+                <span className="text-xs font-mono text-slate-400">
+                  {filteredPresets.length} queries
                 </span>
               </div>
 
               {/* Category Filter Pills */}
-              <div className="flex items-center gap-1 mb-3 overflow-x-auto pb-1 text-[11px]">
+              <div className="flex items-center gap-1.5 mb-3 overflow-x-auto pb-1">
                 {(["ALL", "HYBRID", "SPATIAL", "RELATIONAL"] as const).map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setCategoryFilter(cat)}
-                    className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold transition-all ${
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
                       categoryFilter === cat
-                        ? "bg-slate-900 text-white shadow-xs"
-                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        ? "bg-[#1e3a42] text-white"
+                        : "bg-white/80 border border-[#dce8eb] text-slate-600 hover:text-slate-950 hover:bg-white"
                     }`}
                   >
-                    {cat}
+                    {cat === "ALL" ? "All" : cat.charAt(0) + cat.slice(1).toLowerCase()}
                   </button>
                 ))}
               </div>
 
-              {/* Scroll-restricted Presets List with Custom Scrollbar */}
-              <div className="space-y-2 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
+              {/* Presets List */}
+              <div className="space-y-2 max-h-[460px] overflow-y-auto custom-scrollbar pr-1">
                 {filteredPresets.map((preset) => {
                   const isSelected = selectedPreset.id === preset.id;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={preset.id}
                       onClick={() => handleSelectPreset(preset)}
-                      className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all ${
+                      className={`w-full p-3 rounded-xl border text-left transition-colors ${
                         isSelected
-                          ? "bg-slate-100 border-slate-400 shadow-xs ring-1 ring-slate-400/40"
-                          : "bg-white border-gray-200 hover:border-slate-300 hover:bg-gray-50/60"
+                          ? "bg-white border-slate-400"
+                          : "bg-white/70 border-[#dce8eb] hover:bg-white"
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <span
-                          className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded ${
-                            preset.category === "HYBRID"
-                              ? "bg-slate-900 text-white"
-                              : preset.category === "SPATIAL"
-                              ? "bg-slate-100 text-slate-800"
-                              : "bg-gray-100 text-gray-700"
-                          }`}
-                        >
-                          {preset.category}
-                        </span>
-                        {isSelected && <span className="w-2 h-2 rounded-full bg-slate-900"></span>}
-                      </div>
-                      <div className="font-semibold text-xs text-gray-900 leading-snug mb-1">
+                      <div className="font-medium text-xs text-slate-900 leading-snug mb-1">
                         {preset.title}
                       </div>
-                      <p className="text-[11px] text-gray-500 leading-relaxed line-clamp-2">
+                      <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
                         {preset.description}
                       </p>
-                    </div>
+                    </button>
                   );
                 })}
-              </div>
-            </div>
-
-            {/* Quick Engine Telemetry */}
-            <div className="bg-white p-4 rounded-xl border border-gray-200/90 shadow-xs text-xs font-mono">
-              <div className="font-bold text-gray-900 mb-2 font-sans flex items-center gap-2">
-                <Activity className="w-4 h-4 text-slate-700" />
-                Index Subsystems Active
-              </div>
-              <div className="space-y-2 text-[11px]">
-                <div className="flex justify-between p-2 rounded bg-gray-50 border border-gray-100">
-                  <span className="text-gray-500">GiST Spatial:</span>
-                  <span className="text-slate-900 font-bold">idx_trees_location_gist (SRID 4326)</span>
-                </div>
-                <div className="flex justify-between p-2 rounded bg-gray-50 border border-gray-100">
-                  <span className="text-gray-500">pgvector HNSW:</span>
-                  <span className="text-slate-900 font-bold">512-dim (m=16, ef=64)</span>
-                </div>
-                <div className="flex justify-between p-2 rounded bg-gray-50 border border-gray-100">
-                  <span className="text-gray-500">Relational B-Tree:</span>
-                  <span className="text-gray-800 font-bold">idx_trees_species_status</span>
-                </div>
               </div>
             </div>
           </div>
 
           {/* Right Editor & Results (8 cols) */}
           <div className="lg:col-span-8 flex flex-col gap-4">
-            {/* SQL Textarea */}
-            <div className="bg-[#111111] text-gray-100 rounded-xl border border-gray-800 overflow-hidden shadow-sm flex flex-col">
-              <div className="bg-gray-900/90 px-4 py-2 border-b border-gray-800 flex items-center justify-between text-xs font-mono">
-                <span className="flex items-center gap-2 text-slate-300">
-                  <Terminal className="w-3.5 h-3.5" />
-                  session_01@everleaf_db:5432 (PostgreSQL 16)
+            {/* SQL Textarea (Light Ice-Blue Editor) */}
+            <div className="bg-white/85 backdrop-blur-sm text-slate-800 rounded-2xl border border-white/90 overflow-hidden flex flex-col">
+              <div className="bg-[#eaf3f5]/80 px-4 py-2.5 border-b border-[#dce8eb] flex items-center justify-between text-xs font-mono">
+                <span className="flex items-center gap-2 text-slate-700">
+                  <Terminal className="w-3.5 h-3.5 text-[#1e3a42]" />
+                  everleaf_db (PostgreSQL 16)
                 </span>
-                <div className="flex items-center gap-3">
-                  <span className="text-gray-400 text-[11px] hidden sm:inline">ANSI SQL / PL/pgSQL</span>
-                  <button
-                    onClick={handleCopy}
-                    className="text-gray-400 hover:text-white text-[11px] transition-colors flex items-center gap-1 cursor-pointer"
-                    title="Copy SQL Query"
-                  >
-                    {copied ? <Check className="w-3 h-3 text-slate-300" /> : <Copy className="w-3 h-3" />}
-                    <span>{copied ? "Copied" : "Copy SQL"}</span>
-                  </button>
-                </div>
+                <button
+                  onClick={handleCopy}
+                  className="text-slate-600 hover:text-slate-950 text-[11px] transition-colors flex items-center gap-1 cursor-pointer"
+                  title="Copy SQL Query"
+                >
+                  {copied ? <Check className="w-3 h-3 text-[#1e3a42]" /> : <Copy className="w-3 h-3" />}
+                  <span>{copied ? "Copied" : "Copy SQL"}</span>
+                </button>
               </div>
               <textarea
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={7}
-                className="w-full bg-transparent p-4 font-mono text-xs text-slate-100 outline-none resize-none leading-relaxed selection:bg-slate-700 h-[175px] custom-scrollbar"
+                className="w-full bg-transparent p-4 font-mono text-xs text-slate-800 outline-none resize-none leading-relaxed selection:bg-[#d3e6e9] h-[185px] custom-scrollbar"
                 placeholder="Enter SQL, PostGIS, or pgvector query..."
               />
             </div>
 
-            {/* Results & Execution Plan Panel */}
-            <div className="bg-white rounded-xl border border-gray-200/90 shadow-sm overflow-hidden flex flex-col">
-              {/* Tab Header */}
-              <div className="border-b border-gray-100 bg-gray-50/60 px-4 flex items-center justify-between">
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setActiveTab("RESULTS")}
-                    className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
-                      activeTab === "RESULTS"
-                        ? "border-slate-900 text-slate-900"
-                        : "border-transparent text-gray-500 hover:text-black"
-                    }`}
-                  >
-                    Query Results {results?.row_count !== undefined && `(${results.row_count})`}
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab("EXPLAIN")}
-                    className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                      activeTab === "EXPLAIN"
-                        ? "border-slate-900 text-slate-900"
-                        : "border-transparent text-gray-500 hover:text-black"
-                    }`}
-                  >
-                    <Zap className="w-3.5 h-3.5 text-slate-700" />
-                    EXPLAIN ANALYZE Plan
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab("BUFFERS")}
-                    className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
-                      activeTab === "BUFFERS"
-                        ? "border-slate-900 text-slate-900"
-                        : "border-transparent text-gray-500 hover:text-black"
-                    }`}
-                  >
-                    Buffer Cache Stats
-                  </button>
-                </div>
-
+            {/* Results Panel */}
+            <div className="bg-white rounded-2xl border border-[#dce8eb] overflow-hidden flex flex-col">
+              <div className="border-b border-[#e5eef0] bg-[#f4f8f9] px-4 py-2.5 flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-900">
+                  Query Results {results?.row_count !== undefined && `(${results.row_count})`}
+                </span>
                 {results?.elapsed_ms !== undefined && (
-                  <div className="text-[11px] font-mono text-gray-500 flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-slate-500" />
-                    Execution: <span className="text-gray-900 font-bold">{results.elapsed_ms}ms</span>
-                  </div>
+                  <span className="text-[11px] font-mono text-slate-500">
+                    {results.elapsed_ms}ms
+                  </span>
                 )}
               </div>
 
-              {/* Tab Contents: Perfectly balanced without forced empty heights */}
               <div className="p-4 flex-1">
-                {activeTab === "RESULTS" && (
-                  <div>
-                    {!results ? (
-                      <div className="py-12 flex flex-col items-center justify-center text-gray-400 text-xs">
-                        <Terminal className="w-8 h-8 mb-2 opacity-30" />
-                        Click &ldquo;Run Query&rdquo; or choose a preset to inspect live multi-model results.
-                      </div>
-                    ) : results.error ? (
-                      <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 font-mono text-xs flex items-start gap-3 my-2">
-                        <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-                        <div className="space-y-1">
-                          <div className="font-bold text-red-950 flex items-center gap-2">
-                            <span>PostgreSQL Execution Exception</span>
-                            <span className="text-[10px] px-1.5 py-0.2 bg-red-200/60 text-red-900 rounded font-normal">SQLSTATE 42601</span>
-                          </div>
-                          <div className="text-red-800 text-[11px] leading-relaxed">{results.error}</div>
-                          <div className="text-red-600 text-[10px] pt-1">
-                            Supported tables: <span className="font-bold">trees, species, wards, diseases, inspections, work_orders, alerts, citizen_reports, audit_log, users, treatments</span>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5">
-                        <div className="overflow-x-auto max-h-[300px] overflow-y-auto custom-scrollbar rounded-lg border border-gray-100">
-                          <table className="w-full text-left border-collapse font-mono text-xs">
-                            <thead className="sticky top-0 z-10 bg-gray-50 border-b border-gray-200">
-                              <tr className="text-[11px] text-gray-600">
-                                {results.columns?.map((col: string) => (
-                                  <th key={col} className="p-2.5 font-bold uppercase tracking-wider">{col}</th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100 text-[11px]">
-                              {results.rows?.map((row: any, idx: number) => (
-                                <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                                  {results.columns?.map((col: string) => (
-                                    <td key={col} className="p-2.5 text-gray-800">
-                                      {col === "health_status" ? (
-                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                          row[col] === "CRITICAL"
-                                            ? "bg-red-50 text-red-700 border border-red-200"
-                                            : row[col] === "MONITOR"
-                                            ? "bg-amber-50 text-amber-800 border border-amber-200"
-                                            : "bg-slate-100 text-slate-800 border border-slate-200"
-                                        }`}>
-                                          {row[col]}
-                                        </span>
-                                      ) : (
-                                        row[col]
-                                      )}
-                                    </td>
-                                  ))}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {/* Table Summary Footer */}
-                        <div className="flex items-center justify-between text-[11px] font-mono text-gray-500 pt-1 px-1">
-                          <span>Returned {results.row_count} rows in {results.elapsed_ms}ms</span>
-                          <span className="text-slate-600 font-medium">PostGIS &amp; pgvector Multi-Model Transaction</span>
-                        </div>
-                      </div>
-                    )}
+                {!results ? (
+                  <div className="py-12 flex flex-col items-center justify-center text-slate-400 text-xs">
+                    <Terminal className="w-7 h-7 mb-2 opacity-30" />
+                    Click &ldquo;Run Query&rdquo; or choose a preset to view results.
                   </div>
-                )}
-
-                {activeTab === "EXPLAIN" && (
-                  <div className="space-y-3 font-mono text-xs">
-                    <div className="flex items-center justify-between pb-2 border-b border-gray-100 text-[11px]">
-                      <span>Planning: <strong>{results?.explain_plan?.planning_time_ms || 0.85}ms</strong></span>
-                      <span>Execution: <strong>{results?.explain_plan?.execution_time_ms || 6.84}ms</strong></span>
-                      <span className="text-slate-800 font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                        {results?.explain_plan?.speedup || "274x vs SeqScan"}
-                      </span>
-                    </div>
-
-                    <div className="space-y-2 max-h-[290px] overflow-y-auto custom-scrollbar pr-1">
-                      {(results?.explain_plan?.steps || []).map((step: any, idx: number) => (
-                        <div key={idx} className="p-2.5 rounded-lg bg-gray-50 border border-gray-200 flex flex-col gap-1">
-                          <div className="flex items-center justify-between font-bold text-gray-900">
-                            <span>{step.stage}</span>
-                            <span className="text-slate-700 text-[11px]">{step.cost}</span>
-                          </div>
-                          <div className="text-[11px] text-gray-700">{step.method}</div>
-                          <div className="text-[10px] text-gray-500">{step.condition}</div>
-                          <div className="text-[10px] text-gray-400 mt-0.5">Rows: in={step.rows_in} → out={step.rows_out}</div>
-                        </div>
-                      ))}
+                ) : results.error ? (
+                  <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 font-mono text-xs flex items-start gap-3">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="font-semibold text-red-950">Query Error</div>
+                      <div className="text-red-800 text-[11px] leading-relaxed">{results.error}</div>
                     </div>
                   </div>
-                )}
-
-                {activeTab === "BUFFERS" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono py-1">
-                    <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 flex flex-col justify-between">
-                      <div className="text-gray-500 font-bold uppercase text-[10px] mb-2">GiST Spatial Cache Hit</div>
-                      <div className="text-2xl font-extrabold text-slate-900">
-                        {results?.explain_plan?.buffer_cache?.gist_cache_hit || "99.4%"}
-                      </div>
-                      <div className="text-[10px] text-gray-400 mt-1">Zero disk thrashing on spatial bounding boxes</div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 flex flex-col justify-between">
-                      <div className="text-gray-500 font-bold uppercase text-[10px] mb-2">pgvector Recall Rate</div>
-                      <div className="text-2xl font-extrabold text-slate-900">
-                        {results?.explain_plan?.buffer_cache?.vector_recall || "99.1%"}
-                      </div>
-                      <div className="text-[10px] text-gray-400 mt-1">512-dim HNSW graph index search efficiency</div>
-                    </div>
+                ) : (
+                  <div className="overflow-x-auto max-h-[320px] overflow-y-auto custom-scrollbar rounded-xl border border-[#e5eef0]">
+                    <table className="w-full text-left border-collapse font-mono text-xs">
+                      <thead className="sticky top-0 z-10 bg-[#f4f8f9] border-b border-[#e5eef0]">
+                        <tr className="text-[11px] text-slate-600">
+                          {results.columns?.map((col: string) => (
+                            <th key={col} className="p-2.5 font-semibold uppercase tracking-wider">{col}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#eef5f7] text-[11px]">
+                        {results.rows?.map((row: any, idx: number) => (
+                          <tr key={idx} className="hover:bg-[#f4f8f9]/60 transition-colors">
+                            {results.columns?.map((col: string) => (
+                              <td key={col} className="p-2.5 text-slate-800">
+                                {row[col]}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>

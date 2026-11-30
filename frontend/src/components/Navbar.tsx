@@ -82,18 +82,15 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 md:px-6 flex items-center justify-between">
+      <header className="sticky top-0 z-50 h-14 bg-white border-b border-border px-4 md:px-6 flex items-center justify-between">
         {/* Left: Brand Identity */}
         <div className="flex items-center gap-3 shrink-0">
-          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-            <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs border border-slate-200">
-              <img src="/icon.svg" alt="EverLeafDB" className="w-full h-full object-cover" />
+          <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity shrink-0">
+            <div className="w-6 h-6 rounded-md bg-[#65a30d] text-slate-950 flex items-center justify-center">
+              <Trees className="w-3.5 h-3.5" />
             </div>
-            <span className="font-bold text-base tracking-tight text-slate-950">EverLeafDB</span>
+            <span className="font-mono font-semibold text-sm tracking-tight text-slate-950">everleafdb</span>
           </Link>
-          <span className="hidden sm:inline-flex text-xs font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-200 font-semibold shrink-0 whitespace-nowrap">
-            PostgreSQL 16
-          </span>
         </div>
 
         {/* Center: Standard Clean Navigation Links */}
@@ -104,10 +101,10 @@ export default function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors shrink-0 whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-lg text-[13px] transition-colors shrink-0 whitespace-nowrap ${
                   isActive
-                    ? "bg-slate-900 text-white font-semibold shadow-xs"
-                    : "text-slate-600 hover:text-slate-950 hover:bg-slate-100"
+                    ? "bg-secondary text-slate-950 font-medium"
+                    : "text-slate-600 hover:text-slate-950 hover:bg-secondary/60"
                 }`}
               >
                 {link.title}
@@ -158,9 +155,8 @@ export default function Navbar() {
 
           {/* Primary CTA */}
           <Link href="/console" className="shrink-0">
-            <button className="h-8 px-3.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg border border-slate-900 shadow-xs transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+            <button className="h-8 px-4 text-xs font-medium bg-[#141618] hover:bg-black text-white rounded-full transition-colors flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span>Console</span>
-              <Sparkles className="w-3.5 h-3.5 text-slate-300" />
             </button>
           </Link>
 

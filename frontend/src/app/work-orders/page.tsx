@@ -152,17 +152,11 @@ export default function WorkOrdersKanbanPage() {
   };
 
   const getPriorityBadge = (priority: string) => {
-    switch (priority) {
-      case "EMERGENCY":
-        return <Badge variant="destructive" className="text-[10px] uppercase font-mono px-1.5 py-0">EMERGENCY</Badge>;
-      case "HIGH":
-        return <Badge className="bg-amber-500 text-white text-[10px] uppercase font-mono px-1.5 py-0">HIGH</Badge>;
-      case "STANDARD":
-      case "MEDIUM":
-        return <Badge variant="default" className="text-[10px] uppercase font-mono px-1.5 py-0">STANDARD</Badge>;
-      default:
-        return <Badge variant="secondary" className="text-[10px] uppercase font-mono px-1.5 py-0">LOW</Badge>;
-    }
+    return (
+      <span className="rounded-full border border-[#dce8eb] bg-[#f4f8f9] text-slate-700 text-[10px] uppercase font-mono px-2 py-0.5 whitespace-nowrap">
+        {priority}
+      </span>
+    );
   };
 
   const COLUMN_CONFIG: {
@@ -178,57 +172,52 @@ export default function WorkOrdersKanbanPage() {
       id: "PENDING",
       title: "Pending Dispatch",
       description: "Dispatched orders awaiting field crew arrival",
-      color: "text-amber-500",
-      border: "border-amber-500/30",
-      bg: "bg-amber-500/5",
+      color: "text-slate-600",
+      border: "border-white/90",
+      bg: "bg-white/60 backdrop-blur-sm",
       icon: Clock
     },
     {
       id: "IN_PROGRESS",
       title: "In Progress",
       description: "Active therapeutic remediations on-site",
-      color: "text-blue-500",
-      border: "border-blue-500/30",
-      bg: "bg-blue-500/5",
+      color: "text-slate-700",
+      border: "border-white/90",
+      bg: "bg-white/60 backdrop-blur-sm",
       icon: Play
     },
     {
       id: "COMPLETED",
       title: "Completed",
       description: "Remediation verified & closed out",
-      color: "text-slate-800",
-      border: "border-slate-300",
-      bg: "bg-slate-100/50",
+      color: "text-slate-700",
+      border: "border-white/90",
+      bg: "bg-white/60 backdrop-blur-sm",
       icon: CheckCircle2
     },
     {
       id: "CANCELLED",
       title: "Cancelled",
       description: "Aborted, non-viable, or duplicate orders",
-      color: "text-slate-400",
-      border: "border-slate-500/30",
-      bg: "bg-slate-500/5",
+      color: "text-slate-500",
+      border: "border-white/90",
+      bg: "bg-white/60 backdrop-blur-sm",
       icon: XCircle
     }
   ];
 
   return (
     <DashboardShell>
-      <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4 pb-12">
+      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-5 pb-12">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
-              <Wrench className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
-                Municipal Field Crew Dispatch &amp; Task Kanban
-              </h1>
-              <p className="text-xs text-slate-500">
-                Task orchestration for municipal tree response teams, contractors, and field crews across Bangalore wards.
-              </p>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-5">
+          <div>
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              Work Orders
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Task orchestration for municipal tree response teams and field crews.
+            </p>
           </div>
 
           {/* Live Controls */}
@@ -238,7 +227,7 @@ export default function WorkOrdersKanbanPage() {
               size="sm"
               onClick={fetchBoardData}
               disabled={loading}
-              className="gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 h-8 text-xs"
+              className="gap-1.5 rounded-full px-4 h-8 text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh Board
@@ -246,73 +235,45 @@ export default function WorkOrdersKanbanPage() {
           </div>
         </div>
 
-        {/* KPI Metrics Strip */}
+        {/* Flat Overview Summary Strip */}
         {boardData && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Card className="bg-white border-slate-200 shadow-xs p-3.5 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Total Managed
-                </div>
-                <div className="text-xl font-extrabold text-slate-900 mt-0.5">
-                  {boardData.kpis.total_orders} Orders
-                </div>
-                <div className="text-xs text-slate-500">All municipal crews</div>
+          <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-5 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x md:divide-[#dce8eb]">
+            <div className="md:pr-5">
+              <div className="text-xs text-slate-500">Total Managed</div>
+              <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+                {boardData.kpis.total_orders} Orders
               </div>
-              <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center">
-                <Layers className="h-4.5 w-4.5" />
-              </div>
-            </Card>
+              <div className="text-xs text-slate-400 mt-0.5">All municipal crews</div>
+            </div>
 
-            <Card className="bg-white border-slate-200 shadow-xs p-3.5 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Active In-Progress
-                </div>
-                <div className="text-xl font-extrabold text-blue-700 mt-0.5">
-                  {boardData.kpis.in_progress_count} On-Site
-                </div>
-                <div className="text-xs text-slate-500">Under active treatment</div>
+            <div className="md:px-5">
+              <div className="text-xs text-slate-500">Active In-Progress</div>
+              <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+                {boardData.kpis.in_progress_count} On-Site
               </div>
-              <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/60 flex items-center justify-center">
-                <Play className="h-4.5 w-4.5" />
-              </div>
-            </Card>
+              <div className="text-xs text-slate-400 mt-0.5">Under active treatment</div>
+            </div>
 
-            <Card className="bg-white border-slate-200 shadow-xs p-3.5 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Emergency SLA Queue
-                </div>
-                <div className="text-xl font-extrabold text-red-700 mt-0.5">
-                  {boardData.kpis.emergency_sla_count} Critical
-                </div>
-                <div className="text-xs text-red-600 font-semibold">24h SLA mandate</div>
+            <div className="md:px-5">
+              <div className="text-xs text-slate-500">Emergency SLA Queue</div>
+              <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+                {boardData.kpis.emergency_sla_count} Critical
               </div>
-              <div className="w-9 h-9 rounded-lg bg-red-50 text-red-700 border border-red-200/60 flex items-center justify-center">
-                <Flame className="h-4.5 w-4.5" />
-              </div>
-            </Card>
+              <div className="text-xs text-slate-400 mt-0.5">24h SLA mandate</div>
+            </div>
 
-            <Card className="bg-white border-slate-200 shadow-xs p-3.5 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Completed Cures
-                </div>
-                <div className="text-xl font-extrabold text-slate-900 mt-0.5">
-                  {boardData.kpis.completed_count} Cured
-                </div>
-                <div className="text-xs text-slate-500">${boardData.kpis.total_cost_allocated} USD</div>
+            <div className="md:pl-5">
+              <div className="text-xs text-slate-500">Completed Cures</div>
+              <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+                {boardData.kpis.completed_count} Cured
               </div>
-              <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center">
-                <CheckCircle2 className="h-4.5 w-4.5" />
-              </div>
-            </Card>
+              <div className="text-xs text-slate-400 mt-0.5">${boardData.kpis.total_cost_allocated} USD</div>
+            </div>
           </div>
         )}
 
         {/* Filter and Search Bar */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-white/80 backdrop-blur-sm p-3 rounded-2xl border border-white/90">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             {/* Crew Filter */}
             <div className="flex items-center gap-1.5 text-xs">
@@ -413,7 +374,7 @@ export default function WorkOrdersKanbanPage() {
                     items.map((item) => (
                     <Card
                       key={item.order_id}
-                      className="bg-card hover:bg-card/90 transition-all border-border/60 hover:border-slate-400 shadow-sm relative group"
+                      className="bg-white/95 hover:bg-white transition-colors border-[#dce8eb] rounded-xl relative group"
                     >
                       <CardHeader className="p-3.5 pb-2">
                         <div className="flex items-start justify-between gap-1.5">
@@ -445,11 +406,11 @@ export default function WorkOrdersKanbanPage() {
 
                       <CardContent className="p-3.5 pt-0 space-y-3">
                         {/* Protocol & Disease */}
-                        <div className="bg-muted/40 p-2.5 rounded-lg border border-border/40 text-xs space-y-1">
-                          <span className="font-semibold text-foreground block line-clamp-2 leading-snug">
+                        <div className="bg-[#f4f8f9] p-2.5 rounded-lg border border-[#e5eef0] text-xs space-y-1">
+                          <span className="font-medium text-slate-900 block line-clamp-2 leading-snug">
                             {item.protocol}
                           </span>
-                          <span className="text-amber-600 font-medium text-xs block">
+                          <span className="text-slate-500 text-xs block">
                             Target: {item.disease_name}
                           </span>
                         </div>
@@ -472,24 +433,16 @@ export default function WorkOrdersKanbanPage() {
                               <span className="truncate">{item.assigned_crew}</span>
                             </span>
 
-                            {/* SLA Badge */}
+                            {/* SLA */}
                             {col.id !== "COMPLETED" && col.id !== "CANCELLED" && (
-                              <span
-                                className={`font-mono text-xs font-bold shrink-0 ${
-                                  item.is_overdue
-                                    ? "text-red-600"
-                                    : item.sla_remaining_hours <= 12
-                                    ? "text-amber-600"
-                                    : "text-muted-foreground"
-                                }`}
-                              >
+                              <span className="font-mono text-xs font-medium text-slate-600 shrink-0">
                                 {item.is_overdue
                                   ? "OVERDUE"
                                   : `${item.sla_remaining_hours}h SLA`}
                               </span>
                             )}
                             {col.id === "COMPLETED" && (
-                              <span className="text-slate-800 font-mono text-xs font-bold shrink-0">
+                              <span className="text-slate-700 font-mono text-xs font-medium shrink-0">
                                 CURED
                               </span>
                             )}
@@ -497,13 +450,13 @@ export default function WorkOrdersKanbanPage() {
                         </div>
 
                         {/* Status Transition Action Buttons */}
-                        <div className="pt-2.5 border-t border-border/40 flex items-center justify-between gap-2">
+                        <div className="pt-2.5 border-t border-[#eef5f7] flex items-center justify-between gap-2">
                           {col.id === "PENDING" && (
                             <Button
                               size="sm"
                               disabled={actionLoading}
                               onClick={() => handleTransition(item.order_id, "IN_PROGRESS")}
-                              className="w-full h-8 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+                              className="w-full h-8 text-xs font-medium bg-[#1e3a42] hover:bg-[#162d33] text-white rounded-full gap-1.5"
                             >
                               <Play className="h-3.5 w-3.5" />
                               Start Work

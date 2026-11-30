@@ -48,83 +48,59 @@ export default function TreesDirectoryPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-28">
+      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-mono text-slate-700 mb-2">
-              <Database className="w-3.5 h-3.5 text-slate-500" />
-              <span>Municipal Registry • 3NF Normalized</span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
-              Municipal Tree Directory
+            <h1 className="font-serif text-3xl sm:text-4xl text-slate-950 tracking-tight">
+              Tree Directory
             </h1>
-            <p className="text-xs md:text-sm text-slate-500 mt-1 max-w-2xl">
-              Complete 3NF lifecycle records, dendrometric girth measurements, and PostGIS WGS-84 coordinates.
+            <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+              3NF lifecycle records, dendrometric girth measurements, and PostGIS WGS-84 coordinates.
             </p>
           </div>
 
           <Link href="/trees/new">
-            <Button className="bg-slate-950 hover:bg-slate-800 text-white font-medium h-9 text-xs shadow-xs px-4">
-              <Plus className="w-4 h-4 mr-1.5" />
+            <Button className="bg-[#1e3a42] hover:bg-[#162d33] text-white font-medium h-9 text-xs rounded-full px-5">
+              <Plus className="w-3.5 h-3.5 mr-1.5" />
               Register New Tree
             </Button>
           </Link>
         </div>
 
-        {/* Vital KPI Metric Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-          <Card className="p-5 bg-white border border-slate-200 shadow-xs rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Cataloged Specimens
-            </div>
-            <div className="text-2xl font-bold text-slate-900 mt-1.5">
+        {/* Flat Overview Summary Strip */}
+        <div className="rounded-2xl border border-slate-200/80 bg-[#fafafa] p-4 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-0 md:divide-x md:divide-slate-200/80">
+          <div className="md:pr-4">
+            <div className="text-xs text-slate-500">Cataloged Specimens</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
               {trees.length.toLocaleString()}
             </div>
-            <div className="text-[11px] text-slate-500 font-mono mt-1.5 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-              <span>3NF Relational Records</span>
-            </div>
-          </Card>
+            <div className="text-xs text-slate-400 mt-0.5">3NF relational records</div>
+          </div>
 
-          <Card className="p-5 bg-white border border-slate-200 shadow-xs rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Optimal Health
-            </div>
-            <div className="text-2xl font-bold text-slate-900 mt-1.5">
+          <div className="md:px-4">
+            <div className="text-xs text-slate-500">Optimal Health</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
               {totalHealthy}
             </div>
-            <div className="text-[11px] text-slate-600 font-mono mt-1.5 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-              <span>Condition Score 5/5</span>
-            </div>
-          </Card>
+            <div className="text-xs text-slate-400 mt-0.5">Condition score 5/5</div>
+          </div>
 
-          <Card className="p-5 bg-white border border-slate-200 shadow-xs rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Under Monitoring
-            </div>
-            <div className="text-2xl font-bold text-amber-700 mt-1.5">
+          <div className="md:px-4">
+            <div className="text-xs text-slate-500">Under Monitoring</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
               {totalMonitor}
             </div>
-            <div className="text-[11px] text-amber-800 font-mono mt-1.5 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-              <span>Follow-up Scheduled</span>
-            </div>
-          </Card>
+            <div className="text-xs text-slate-400 mt-0.5">Follow-up scheduled</div>
+          </div>
 
-          <Card className="p-5 bg-white border border-slate-200 shadow-xs rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Critical Hazards
-            </div>
-            <div className="text-2xl font-bold text-red-700 mt-1.5">
+          <div className="md:pl-4">
+            <div className="text-xs text-slate-500">Critical Hazards</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
               {totalCritical}
             </div>
-            <div className="text-[11px] text-red-800 font-mono mt-1.5 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-              <span>Active Alerts Raised</span>
-            </div>
-          </Card>
+            <div className="text-xs text-slate-400 mt-0.5">Active alerts raised</div>
+          </div>
         </div>
 
         {/* Filter Toolbar */}

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Navbar from "@/components/Navbar";
+import { LandingHero } from "@/components/LandingHero";
 import { InteractiveVelocityChart } from "@/components/InteractiveVelocityChart";
 import { Geofence3DViewer } from "@/components/Geofence3DViewer";
 import {
@@ -107,413 +107,121 @@ export default function Home() {
   }, [isPaused]);
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans selection:bg-black selection:text-white">
-      {/* Dynamic Master Navbar with Active Routes */}
-      <Navbar />
-
-
-      {/* Hero Section - Full First Fold with Perfectly Balanced Viewport */}
-      <section className="min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-center py-4 sm:py-6 md:py-8 px-4 text-center relative overflow-hidden">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-slate-200 text-xs font-semibold mb-3 bg-slate-100 text-slate-800 shadow-2xs">
-          <Sparkles className="w-3.5 h-3.5 text-slate-500" />
-          Spatial &amp; Vector Urban Forestry DBMS
-        </div>
-
-        <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[48px] font-extrabold tracking-tight text-[#111111] max-w-4xl leading-[1.14] mb-3">
-          Urban Tree Lifecycle Management with <br className="hidden sm:inline" />
-          <span className="text-slate-900 mt-1 inline-block">
-            Spatial &amp; Similarity Search
-          </span>
-        </h1>
-
-        <p className="text-xs sm:text-sm md:text-base text-gray-600 max-w-2xl mb-3.5 leading-relaxed font-normal">
-          Unified PostgreSQL engine combining PostGIS geospatial boundaries, 3NF lifecycle records, and pgvector multimodal disease similarity search.
-        </p>
-
-        {/* Dynamic Typing Terminal Line */}
-        <div className="text-xs sm:text-sm text-gray-500 mb-4 flex items-center justify-center font-mono">
-          <span>Hybrid SQL with</span>
-          <span className="text-slate-900 font-bold ml-2 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 text-xs sm:text-xs">
-            {displayText || "\u00A0"}
-          </span>
-          <span className="w-[2px] h-3.5 bg-slate-900 ml-1.5 animate-pulse inline-block"></span>
-        </div>
-
-        {/* CTA Buttons - Professional Corporate Enterprise Style */}
-        <div className="flex flex-col sm:flex-row items-center gap-3">
-          <Link
-            href="/console"
-            className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white border border-slate-900 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors shadow-xs"
-          >
-            Explore 3NF Schema &amp; DDL <Database className="w-4 h-4 text-slate-300" />
-          </Link>
-
-          <Link
-            href="/console"
-            className="px-5 py-2 bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors shadow-xs"
-          >
-            Execute Hybrid Queries <ArrowRight className="w-4 h-4 text-slate-600" />
-          </Link>
-        </div>
-
-        {/* Subtle Scroll Hint */}
-        <div className="mt-5 text-xs font-mono text-slate-400 flex flex-col items-center gap-1">
-          <span>Explore Live System Architecture</span>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-        </div>
-      </section>
+    <div className="min-h-screen bg-transparent text-black font-sans selection:bg-black selection:text-white">
+      <LandingHero />
 
       {/* Dashboard Section */}
-      <section className="max-w-[1400px] mx-auto px-4 pt-6 pb-16">
-        {/* Top Cards - Formal Enterprise Design */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-4">
-          <div className="col-span-1 p-5 rounded-xl border border-gray-200/90 shadow-sm bg-white flex flex-col justify-between hover:border-slate-300 transition-all">
-            <div className="flex justify-between items-start mb-4">
-              <div className="p-2.5 bg-slate-100 text-slate-700 rounded-lg border border-slate-200">
-                <Trees className="w-5 h-5" />
-              </div>
-              <span className="flex items-center text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                +24.8% <TrendingUp className="w-3 h-3 ml-1 text-slate-600" />
-              </span>
-            </div>
-            <div>
-              <div className="text-2xl font-bold tracking-tight text-gray-950 mb-0.5">142,850</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2.5">Cataloged Trees</div>
-              <div className="flex items-center justify-between text-xs text-gray-500 border-t border-gray-100 pt-2.5">
-                <span className="font-mono text-xs bg-slate-100 text-slate-700 border border-slate-200 font-medium px-2 py-0.5 rounded">3NF Relational</span>
-                <span className="text-xs text-gray-400">0 Null FKs</span>
-              </div>
-            </div>
+      <section id="features" className="max-w-[1280px] mx-auto px-6 sm:px-8 pt-24 pb-24 space-y-8">
+        <div className="max-w-2xl">
+          <h2 className="font-serif text-3xl sm:text-4xl tracking-tight text-[#14171a]">
+            Real-time canopy intelligence, <span className="italic">in one place.</span>
+          </h2>
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            Unified PostgreSQL telemetry across relational tree records, PostGIS ward boundaries, and pgvector disease surveillance.
+          </p>
+        </div>
+
+        {/* Clean 4-Column Flat Summary Strip */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-5 sm:p-6 grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x lg:divide-[#dce8eb]">
+          <div className="lg:pr-6">
+            <div className="text-xs text-slate-500">Cataloged Trees</div>
+            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">142,850</div>
+            <div className="text-xs text-slate-400 mt-1">3NF relational records</div>
           </div>
-          
-          <div className="col-span-1 p-5 rounded-xl border border-gray-200/90 shadow-sm bg-white flex flex-col justify-between hover:border-slate-300 transition-all">
-            <div className="flex justify-between items-start mb-4">
-              <div className="p-2.5 bg-slate-100 text-slate-700 rounded-lg border border-slate-200">
-                <Compass className="w-5 h-5" />
-              </div>
-              <span className="flex items-center text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                100% <ShieldCheck className="w-3 h-3 ml-1 text-slate-600" />
-              </span>
-            </div>
-            <div>
-              <div className="text-2xl font-bold tracking-tight text-gray-950 mb-0.5">198 Wards</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2.5">PostGIS Polygons</div>
-              <div className="flex items-center justify-between text-xs text-gray-500 border-t border-gray-100 pt-2.5">
-                <span className="font-mono text-xs bg-slate-100 text-slate-700 border border-slate-200 font-medium px-2 py-0.5 rounded">SRID 4326 GiST</span>
-                <span className="text-xs text-gray-400">&lt; 3.8ms scan</span>
-              </div>
-            </div>
+          <div className="lg:px-6">
+            <div className="text-xs text-slate-500">Municipal Wards</div>
+            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">198</div>
+            <div className="text-xs text-slate-400 mt-1">PostGIS SRID 4326 polygons</div>
           </div>
-          
-          <div className="col-span-1 p-5 rounded-xl border border-gray-200/90 shadow-sm bg-white flex flex-col justify-between hover:border-slate-300 transition-all">
-            <div className="flex justify-between items-start mb-4">
-              <div className="p-2.5 bg-slate-100 text-slate-700 rounded-lg border border-slate-200">
-                <Layers className="w-5 h-5" />
-              </div>
-              <span className="flex items-center text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                99.4% <TrendingUp className="w-3 h-3 ml-1 text-slate-600" />
-              </span>
-            </div>
-            <div>
-              <div className="text-2xl font-bold tracking-tight text-gray-950 mb-0.5">89,420</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2.5">CLIP Embeddings</div>
-              <div className="flex items-center justify-between text-xs text-gray-500 border-t border-gray-100 pt-2.5">
-                <span className="font-mono text-xs bg-slate-100 text-slate-700 border border-slate-200 font-medium px-2 py-0.5 rounded">512-d HNSW</span>
-                <span className="text-xs text-gray-400">m=16, ef=64</span>
-              </div>
-            </div>
+          <div className="lg:px-6">
+            <div className="text-xs text-slate-500">CLIP Embeddings</div>
+            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">89,420</div>
+            <div className="text-xs text-slate-400 mt-1">512-d HNSW vector index</div>
           </div>
-          
-          <div className="col-span-1 p-5 rounded-xl border border-gray-200/90 shadow-sm bg-white flex flex-col justify-between hover:border-slate-300 transition-all">
-            <div className="flex justify-between items-start mb-4">
-              <div className="p-2.5 bg-slate-100 text-slate-700 rounded-lg border border-slate-200">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <span className="flex items-center text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-                +38.2% <TrendingUp className="w-3 h-3 ml-1 text-slate-600" />
-              </span>
-            </div>
-            <div>
-              <div className="text-2xl font-bold tracking-tight text-gray-950 mb-0.5">1,420</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2.5">Triggered Cures</div>
-              <div className="flex items-center justify-between text-xs text-gray-500 border-t border-gray-100 pt-2.5">
-                <span className="font-mono text-xs bg-slate-100 text-slate-700 border border-slate-200 font-medium px-2 py-0.5 rounded">PL/pgSQL</span>
-                <span className="text-xs text-gray-400">Auto-Dispatched</span>
-              </div>
-            </div>
-          </div>
-          
-          <div className="col-span-1 md:col-span-2 lg:col-span-2 xl:col-span-2 p-5 rounded-xl border border-gray-200/90 shadow-sm bg-white relative overflow-hidden flex flex-col justify-between min-w-[280px] hover:border-slate-300 transition-all">
-            <div className="relative z-10">
-              <div className="flex items-center justify-between mb-1.5">
-                <h3 className="font-semibold text-base text-gray-900">Inspector Fleet & RLS Isolation</h3>
-                <span className="flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-full border border-slate-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                  RLS Active
-                </span>
-              </div>
-              <p className="text-xs text-gray-500">100% tenant isolation across 198 municipal wards</p>
-            </div>
-            
-            <div className="mt-6 flex items-baseline gap-2 relative z-10">
-              <span className="text-3xl font-extrabold text-gray-950 tracking-tight">42.4k</span>
-              <span className="text-xs font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">+9.2% Velocity</span>
-            </div>
-            
-            <div className="text-xs text-gray-500 relative z-10 border-t border-gray-100 pt-2.5 mt-2 flex items-center justify-between">
-              <span className="font-mono text-xs text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">tenant_id = jwt.ward_id</span>
-              <span className="text-xs text-gray-400">1,280 active sessions</span>
-            </div>
-            
-            {/* Real 3D Interactive Urban Tree with Holographic RLS Geofence Dome */}
-            <div className="absolute right-1 -bottom-2 pointer-events-auto z-10 flex items-center justify-center">
-              <Geofence3DViewer />
-            </div>
+          <div className="lg:pl-6">
+            <div className="text-xs text-slate-500">Triggered Cures</div>
+            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">1,420</div>
+            <div className="text-xs text-slate-400 mt-1">PL/pgSQL automated dispatch</div>
           </div>
         </div>
 
-        {/* Bottom Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Main Inspection Velocity Chart - Dynamic Interactive Component */}
-          <InteractiveVelocityChart />
-
-          {/* Operational Pipeline Card - Enterprise Design */}
-          <div className="col-span-1 lg:col-span-3 p-6 rounded-xl border border-gray-200/90 shadow-sm bg-white flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-start mb-5">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-base text-gray-950">Operational Pipeline</h3>
-                    <span className="flex items-center gap-1 text-xs font-semibold bg-slate-100 text-slate-800 px-2 py-0.5 rounded border border-slate-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                      Active Queue
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-0.5">Transactional triage & execution</p>
-                </div>
-                <button className="text-gray-400 hover:text-black">
-                  <MoreVertical className="w-4 h-4" />
-                </button>
-              </div>
-              
-              <div className="space-y-3">
-                <div className="p-3.5 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-1.5 bg-slate-100 text-slate-700 rounded-md border border-slate-200">
-                        <Stethoscope className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-semibold text-gray-800">Field Inspections</span>
-                    </div>
-                    <span className="text-xs font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded font-medium border border-slate-200">+14.2%</span>
-                  </div>
-                  <div className="flex items-baseline justify-between mb-1.5">
-                    <span className="text-xl font-bold font-mono text-gray-950">5,550</span>
-                    <span className="text-xs text-gray-500">ST_Point() validated</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                    <div className="bg-slate-900 h-1.5 rounded-full" style={{ width: "78%" }}></div>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-1.5 bg-slate-100 text-slate-700 rounded-md border border-slate-200">
-                        <Wrench className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-semibold text-gray-800">Work Orders Dispatched</span>
-                    </div>
-                    <span className="text-xs font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 font-medium">&lt; 5m SLA</span>
-                  </div>
-                  <div className="flex items-baseline justify-between mb-1.5">
-                    <span className="text-xl font-bold font-mono text-gray-950">3,520</span>
-                    <span className="text-xs text-gray-500">sp_confirm_diagnosis()</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                    <div className="bg-slate-900 h-1.5 rounded-full" style={{ width: "92%" }}></div>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-1.5 bg-slate-100 text-slate-700 rounded-md border border-slate-200">
-                        <ShieldCheck className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-semibold text-gray-800">Cured Pathologies</span>
-                    </div>
-                    <span className="text-xs font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded font-medium border border-slate-200">98.2%</span>
-                  </div>
-                  <div className="flex items-baseline justify-between mb-1.5">
-                    <span className="text-xl font-bold font-mono text-gray-950">2,350</span>
-                    <span className="text-xs text-gray-500">Cosine sim &ge; 0.88</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                    <div className="bg-slate-700 h-1.5 rounded-full" style={{ width: "98%" }}></div>
-                  </div>
-                </div>
-              </div>
+        {/* Clean 2-Column Interactive Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="lg:col-span-7 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 p-6 flex flex-col justify-between">
+            <div className="mb-4">
+              <h3 className="text-base font-semibold text-slate-950 tracking-tight">
+                Canopy Health &amp; Inspection Velocity
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Weekly spatial commit volume and query latency across municipal wards
+              </p>
             </div>
-
-            <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400 font-mono">
-              <span>Backlog: 0 msgs</span>
-              <span>Deadlocks: 0</span>
-              <span className="text-slate-800 font-semibold">SLA 99.8%</span>
-            </div>
+            <InteractiveVelocityChart />
           </div>
 
-          {/* Disease Surveillance Card - Enterprise Design */}
-          <div className="col-span-1 lg:col-span-3 p-6 rounded-xl border border-gray-200/90 shadow-sm bg-white flex flex-col justify-between">
+          <div className="lg:col-span-5 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 p-6 flex flex-col justify-between gap-6">
             <div>
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-base text-gray-950">Disease Surveillance</h3>
-                    <span className="text-xs font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded border border-slate-200 font-semibold">
-                      HNSW Clusters
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-0.5">Real-time cosine distance alerts</p>
-                </div>
-                <button className="text-gray-400 hover:text-black">
-                  <MoreVertical className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Real-time Outbreak Flag - Clean Light Alert Banner */}
-              <div className="mb-4 p-2.5 bg-slate-100 border border-slate-200 rounded-lg flex items-center gap-2.5 text-xs text-slate-900">
-                <span className="w-2 h-2 rounded-full bg-slate-700"></span>
-                <span className="font-semibold text-xs">Critical Flag: Ward 14 (Ganoderma Rot)</span>
-              </div>
-
-              {/* Segmented Risk Distribution Bar - Balanced Slate Neutrals */}
-              <div className="mb-4">
-                <div className="flex justify-between text-xs text-gray-500 mb-1 font-mono">
-                  <span>Cluster Proportions</span>
-                  <span className="font-semibold text-gray-800">20,113 total</span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-gray-100 flex overflow-hidden">
-                  <div className="bg-slate-900 h-full" style={{ width: "62%" }} title="Fungal 62%"></div>
-                  <div className="bg-slate-700 h-full" style={{ width: "20%" }} title="Bacterial 20%"></div>
-                  <div className="bg-slate-500 h-full" style={{ width: "12%" }} title="Borers 12%"></div>
-                  <div className="bg-slate-400 h-full" style={{ width: "6%" }} title="Critical 6%"></div>
-                </div>
-              </div>
-              
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-gray-100">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1 bg-slate-100 text-slate-700 rounded border border-slate-200">
-                      <Leaf className="w-3.5 h-3.5" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-gray-800">Ganoderma Rot</div>
-                      <div className="text-xs text-gray-400 font-mono">sim &ge; 0.892 · Fungal</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold font-mono text-gray-900">14,250</div>
-                    <span className="text-xs text-slate-700 font-medium">62.0%</span>
-                  </div>
-                </div>
-                
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-gray-100">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1 bg-slate-100 text-slate-700 rounded border border-slate-200">
-                      <Activity className="w-3.5 h-3.5" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-gray-800">Bacterial Canker</div>
-                      <div className="text-xs text-gray-400 font-mono">sim &ge; 0.841 · Supervised</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold font-mono text-gray-900">4,523</div>
-                    <span className="text-xs text-slate-700 font-medium">19.8%</span>
-                  </div>
-                </div>
-                
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-gray-100">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1 bg-slate-100 text-slate-700 rounded border border-slate-200">
-                      <Bug className="w-3.5 h-3.5" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-gray-800">Borer Beetles</div>
-                      <div className="text-xs text-gray-400 font-mono">sim &ge; 0.795 · Quarantine</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold font-mono text-gray-900">1,250</div>
-                    <span className="text-xs text-slate-700 font-medium">12.2%</span>
-                  </div>
-                </div>
-                
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1 bg-slate-100 text-slate-700 rounded border border-slate-200">
-                      <TriangleAlert className="w-3.5 h-3.5" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-gray-900 flex items-center gap-1.5">
-                        Critical Outbreak
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                      </div>
-                      <div className="text-xs text-gray-500 font-mono">Trigger Auto-Escalated</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold font-mono text-gray-900">90</div>
-                    <span className="text-xs font-mono bg-slate-100 text-slate-800 border border-slate-200 px-1.5 py-0.5 rounded font-semibold">&tau;=0.82</span>
-                  </div>
-                </div>
+              <h3 className="text-base font-semibold text-slate-950 tracking-tight">
+                Ward Geofence Isolation
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5 mb-4">
+                Row-level security scoped by <code className="font-mono text-slate-700">jwt.ward_id</code>
+              </p>
+              <div className="rounded-xl border border-[#dce8eb] bg-[#f4f8f9]/70 p-3 flex items-center justify-center min-h-[160px] overflow-hidden">
+                <Geofence3DViewer />
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400 font-mono">
-              <span>HNSW Index: pgvector</span>
-              <span className="text-slate-800 font-semibold">Recall: 99.4%</span>
+            <div>
+              <div className="text-xs font-medium text-slate-500 mb-3">
+                Disease Surveillance (HNSW)
+              </div>
+              <div className="divide-y divide-[#eef5f7] text-xs">
+                <div className="py-2.5 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="font-medium text-slate-900">Ganoderma Rot</div>
+                    <div className="text-[11px] text-slate-400 font-mono">sim &ge; 0.892 · Fungal</div>
+                  </div>
+                  <div className="font-mono font-medium text-slate-700 tabular-nums">14,250</div>
+                </div>
+                <div className="py-2.5 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="font-medium text-slate-900">Bacterial Canker</div>
+                    <div className="text-[11px] text-slate-400 font-mono">sim &ge; 0.841 · Supervised</div>
+                  </div>
+                  <div className="font-mono font-medium text-slate-700 tabular-nums">4,523</div>
+                </div>
+                <div className="py-2.5 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="font-medium text-slate-900">Borer Beetles</div>
+                    <div className="text-[11px] text-slate-400 font-mono">sim &ge; 0.795 · Quarantine</div>
+                  </div>
+                  <div className="font-mono font-medium text-slate-700 tabular-nums">1,250</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
-
       {/* Features Section */}
-      <section className="pt-16 pb-0 px-4 bg-white text-center">
-        <h4 className="text-sm font-serif italic relative inline-block mb-4">
+      <section className="pt-24 pb-8 px-6 sm:px-8 bg-transparent border-t border-white/60 text-center">
+        <h4 className="text-sm font-serif italic relative inline-block mb-4 text-slate-700">
           Core DBMS Innovations
-          <span className="absolute -bottom-1 left-0 w-full h-[1px] bg-black"></span>
+          <span className="absolute -bottom-1 left-0 w-full h-[1px] bg-slate-400"></span>
         </h4>
         
-        <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-6 max-w-4xl mx-auto">
-          Execute Hybrid Spatial, Relational & Vector Queries with <br className="hidden md:block"/>
-          <span className="relative inline-block mt-2">
-            Unified PostgreSQL
-            <svg
-              className="absolute w-full h-3 -bottom-1 left-0 text-black"
-              viewBox="0 0 300 12"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              preserveAspectRatio="none"
-            >
-              <path
-                d="M2 9.5C85.5 3.5 198.5 1.5 298 7"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-            </svg>
-          </span>
+        <h2 className="font-serif text-4xl md:text-5xl font-normal tracking-tight mb-6 max-w-4xl mx-auto text-[#14171a]">
+          Execute Hybrid Spatial, Relational &amp; Vector Queries with <br className="hidden md:block"/>
+          <span className="italic">Unified PostgreSQL</span>
         </h2>
         
-        <p className="text-lg text-gray-500 max-w-2xl mx-auto mb-8 leading-relaxed">
+        <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto mb-10 leading-relaxed">
           Eliminate fragmented spreadsheets and fragile external vector stores. EverLeafDB answers complex questions mixing geographic coordinates, botanical facts, and visual pathology in one ACID transaction.
         </p>
       </section>
       
       {/* Massive Bento Grid Features */}
-      <section className="max-w-[1400px] mx-auto px-4 py-8">
+      <section className="max-w-[1360px] mx-auto px-6 sm:px-8 py-16">
         
         <style>{`
           @keyframes float-slow {
@@ -675,138 +383,133 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Row 1: Ingestion Pipeline & Execution Engine */}
-        <div className="border-t border-b border-gray-100 border-dashed mb-0">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
-            {/* Hybrid Query Execution Pipeline */}
-            <div className="p-6 md:p-8 border-b border-gray-100 border-dashed lg:border-b-0 lg:border-r flex flex-col items-center text-center overflow-hidden">
-              <h3 className="text-xl md:text-2xl font-bold mb-2">Hybrid Query Execution Plan</h3>
-              <p className="text-gray-500 mb-6 max-w-md text-xs md:text-sm">
-                EXPLAIN ANALYZE execution tree combining PostGIS GiST spatial candidate pruning with pgvector HNSW cosine re-ranking.
-              </p>
-              
-              <div className="w-full bg-[#fafafa] border border-gray-200/80 rounded-xl p-4 mt-auto">
-                {/* Pipeline visual - 4 Stages with spacious vertical stacking and zero text collision */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-left">
-                  {/* Step 1 */}
-                  <div className="p-3 bg-white border border-gray-200/90 rounded-lg shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-                    <div className="flex items-center justify-between gap-1 mb-2 pb-1.5 border-b border-gray-100">
-                      <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold shrink-0">1. Spatial</span>
-                      <span className="text-xs text-slate-900 font-mono font-bold">0.15ms</span>
-                    </div>
-                    <div className="text-xs font-mono font-bold text-gray-900 leading-tight mb-1 truncate">Bitmap Index Scan</div>
-                    <div className="text-xs text-gray-500 font-mono mb-2 truncate">ST_DWithin(500m)</div>
-                    <div className="text-xs text-slate-800 font-mono font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 truncate">100k → 28 rows</div>
-                  </div>
-
-                  {/* Step 2 */}
-                  <div className="p-3 bg-white border border-gray-200/90 rounded-lg shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-                    <div className="flex items-center justify-between gap-1 mb-2 pb-1.5 border-b border-gray-100">
-                      <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold shrink-0">2. Relational</span>
-                      <span className="text-xs text-slate-900 font-mono font-bold">0.30ms</span>
-                    </div>
-                    <div className="text-xs font-mono font-bold text-gray-900 leading-tight mb-1 truncate">Nested Loop Join</div>
-                    <div className="text-xs text-gray-500 font-mono mb-2 truncate">species &amp; logs</div>
-                    <div className="text-xs text-slate-800 font-mono font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 truncate">species_id = 4</div>
-                  </div>
-
-                  {/* Step 3 */}
-                  <div className="p-3 bg-white border border-gray-200/90 rounded-lg shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-                    <div className="flex items-center justify-between gap-1 mb-2 pb-1.5 border-b border-gray-100">
-                      <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold shrink-0">3. Vector</span>
-                      <span className="text-xs text-slate-900 font-mono font-bold">6.21ms</span>
-                    </div>
-                    <div className="text-xs font-mono font-bold text-gray-900 leading-tight mb-1 truncate">Index Scan (HNSW)</div>
-                    <div className="text-xs text-gray-500 font-mono mb-2 truncate">img_embed &lt;=&gt; $vec</div>
-                    <div className="text-xs text-slate-800 font-mono font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 truncate">Cosine &le; 0.18</div>
-                  </div>
-
-                  {/* Step 4 */}
-                  <div className="p-3 bg-white border border-gray-200/90 rounded-lg shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-                    <div className="flex items-center justify-between gap-1 mb-2 pb-1.5 border-b border-gray-100">
-                      <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold shrink-0">4. Limit</span>
-                      <span className="text-xs text-slate-900 font-mono font-bold">0.18ms</span>
-                    </div>
-                    <div className="text-xs font-mono font-bold text-gray-900 leading-tight mb-1 truncate">Top-5 Precedents</div>
-                    <div className="text-xs text-gray-500 font-mono mb-2 truncate">Cures &amp; Outcomes</div>
-                    <div className="text-xs text-slate-950 font-mono font-bold bg-slate-200/70 px-1.5 py-0.5 rounded border border-slate-300 truncate">Total: 6.84ms</div>
-                  </div>
-                </div>
-
-                <div className="mt-3.5 pt-2.5 border-t border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between text-xs font-mono text-gray-600 gap-1.5 px-1">
-                  <span>Planning Time: <strong className="text-gray-900">0.85ms</strong></span>
-                  <span className="text-slate-900 font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">Execution: 6.84ms (274x vs SeqScan)</span>
-                </div>
+        {/* Row 1: Execution Plan & Index Architecture (Full-width stacked for zero overflow) */}
+        <div className="space-y-8 mb-8">
+          {/* Hybrid Query Execution Plan */}
+          <div className="rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 p-6 sm:p-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+              <div>
+                <h3 className="font-serif text-2xl sm:text-3xl tracking-tight text-slate-950">
+                  Hybrid Query Execution Plan
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
+                  EXPLAIN ANALYZE execution pipeline combining PostGIS GiST spatial pruning with pgvector HNSW cosine re-ranking.
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs font-mono text-slate-600 shrink-0">
+                <span>Planning: <strong className="text-slate-900">0.85ms</strong></span>
+                <span>Execution: <strong className="text-slate-900">6.84ms</strong></span>
               </div>
             </div>
 
-            {/* Multi-Model Index Architecture */}
-            <div className="p-6 md:p-8 flex flex-col items-center text-center overflow-hidden">
-              <h3 className="text-xl md:text-2xl font-bold mb-2">Multi-Model Index Architecture</h3>
-              <p className="text-gray-500 mb-6 max-w-md text-xs md:text-sm">
-                Three specialized on-disk access methods engineered for scalar, spatial, and high-dimensional vector search.
-              </p>
-              
-              <div className="w-full bg-[#fafafa] border border-gray-200/80 rounded-xl p-4 mt-auto">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-                  {/* B-Tree */}
-                  <div className="p-3 bg-white border border-gray-200/90 rounded-lg shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-                    <div className="flex items-center justify-between gap-1 mb-2 pb-1.5 border-b border-gray-100">
-                      <span className="text-xs sm:text-sm font-bold text-gray-900 truncate">Relational B+ Tree</span>
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold shrink-0">O(log N)</span>
-                    </div>
-                    <div className="space-y-1 font-mono text-xs text-gray-600 bg-gray-50 p-2 rounded border border-gray-100 mb-2">
-                      <div className="text-gray-400">[Root Page: Index Meta]</div>
-                      <div className="pl-2">↓ [Internal: Keys]</div>
-                      <div className="pl-3.5 text-slate-900 font-bold">↳ [Leaf: Key + ctid]</div>
-                    </div>
-                    <div className="text-xs font-mono text-slate-800 bg-slate-100 p-1.5 rounded border border-slate-200 truncate">
-                      <strong className="text-slate-950">INDEX</strong> trees(species, status)
-                    </div>
-                  </div>
-
-                  {/* GiST R-Tree */}
-                  <div className="p-3 bg-white border border-gray-200/90 rounded-lg shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-                    <div className="flex items-center justify-between gap-1 mb-2 pb-1.5 border-b border-gray-100">
-                      <span className="text-xs sm:text-sm font-bold text-gray-900 truncate">PostGIS GiST R-Tree</span>
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold shrink-0">SRID 4326</span>
-                    </div>
-                    <div className="space-y-1 font-mono text-xs text-gray-600 bg-gray-50 p-2 rounded border border-gray-100 mb-2">
-                      <div className="text-gray-400">[Bounding Box R1, R2]</div>
-                      <div className="pl-2">↓ [Sub-Boxes &amp; Wards]</div>
-                      <div className="pl-3.5 text-slate-900 font-bold">↳ [Point Geometries]</div>
-                    </div>
-                    <div className="text-xs font-mono text-slate-800 bg-slate-100 p-1.5 rounded border border-slate-200 truncate">
-                      <strong className="text-slate-950">USING</strong> gist(location_geom)
-                    </div>
-                  </div>
-
-                  {/* HNSW Graph */}
-                  <div className="p-3 bg-white border border-gray-200/90 rounded-lg shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-                    <div className="flex items-center justify-between gap-1 mb-2 pb-1.5 border-b border-gray-100">
-                      <span className="text-xs sm:text-sm font-bold text-gray-900 truncate">pgvector HNSW</span>
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold shrink-0">512-dim</span>
-                    </div>
-                    <div className="space-y-1 font-mono text-xs text-gray-600 bg-gray-50 p-2 rounded border border-gray-100 mb-2">
-                      <div className="text-gray-400">[Layer 2: Fast Skips]</div>
-                      <div className="pl-2">↓ [Layer 1: Proximity]</div>
-                      <div className="pl-3.5 text-slate-900 font-bold">↳ [Layer 0: Cosine &lt;=&gt;]</div>
-                    </div>
-                    <div className="text-xs font-mono text-slate-800 bg-slate-100 p-1.5 rounded border border-slate-200 truncate">
-                      <strong className="text-slate-950">HNSW</strong> (m=16, ef_const=64)
-                    </div>
-                  </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] flex flex-col justify-between gap-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-semibold text-slate-800">1. Spatial</span>
+                  <span className="text-slate-500">0.15ms</span>
                 </div>
+                <div className="font-mono text-xs font-semibold text-slate-900">Bitmap Index Scan</div>
+                <div className="font-mono text-xs text-slate-500">ST_DWithin(500m)</div>
+                <div className="font-mono text-xs text-slate-700 pt-1 border-t border-[#dce8eb]">100k &rarr; 28 rows</div>
+              </div>
 
-                <div className="mt-3.5 pt-2.5 border-t border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between text-xs font-mono text-gray-600 gap-1.5 px-1">
-                  <span>Engine: <strong className="text-gray-900">PostgreSQL 16 Core</strong></span>
-                  <span className="text-slate-900 font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">ACID Guaranteed Across All Indexes</span>
+              <div className="p-4 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] flex flex-col justify-between gap-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-semibold text-slate-800">2. Relational</span>
+                  <span className="text-slate-500">0.30ms</span>
+                </div>
+                <div className="font-mono text-xs font-semibold text-slate-900">Nested Loop Join</div>
+                <div className="font-mono text-xs text-slate-500">species &amp; logs</div>
+                <div className="font-mono text-xs text-slate-700 pt-1 border-t border-[#dce8eb]">species_id = 4</div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] flex flex-col justify-between gap-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-semibold text-slate-800">3. Vector</span>
+                  <span className="text-slate-500">6.21ms</span>
+                </div>
+                <div className="font-mono text-xs font-semibold text-slate-900">Index Scan (HNSW)</div>
+                <div className="font-mono text-xs text-slate-500">img_embed &lt;=&gt; $vec</div>
+                <div className="font-mono text-xs text-slate-700 pt-1 border-t border-[#dce8eb]">Cosine &le; 0.18</div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] flex flex-col justify-between gap-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-semibold text-slate-800">4. Limit</span>
+                  <span className="text-slate-500">0.18ms</span>
+                </div>
+                <div className="font-mono text-xs font-semibold text-slate-900">Top-5 Precedents</div>
+                <div className="font-mono text-xs text-slate-500">Cures &amp; Outcomes</div>
+                <div className="font-mono text-xs font-semibold text-slate-900 pt-1 border-t border-[#dce8eb]">Total: 6.84ms</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Multi-Model Index Architecture */}
+          <div className="rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 p-6 sm:p-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+              <div>
+                <h3 className="font-serif text-2xl sm:text-3xl tracking-tight text-slate-950">
+                  Multi-Model Index Architecture
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
+                  Three specialized on-disk access methods engineered for scalar, spatial, and high-dimensional vector search.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-slate-500 shrink-0">
+                PostgreSQL 16 Core · ACID Guaranteed
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900">Relational B+ Tree</span>
+                  <span className="text-xs font-mono text-slate-500">O(log N)</span>
+                </div>
+                <div className="space-y-1 font-mono text-xs text-slate-600 bg-white/80 p-3 rounded-lg border border-[#e5eef0]">
+                  <div className="text-slate-400">[Root Page: Index Meta]</div>
+                  <div className="pl-2">&darr; [Internal: Keys]</div>
+                  <div className="pl-3.5 text-slate-900 font-medium">&crarr; [Leaf: Key + ctid]</div>
+                </div>
+                <div className="text-xs font-mono text-slate-700">
+                  INDEX trees(species, status)
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900">PostGIS GiST R-Tree</span>
+                  <span className="text-xs font-mono text-slate-500">SRID 4326</span>
+                </div>
+                <div className="space-y-1 font-mono text-xs text-slate-600 bg-white/80 p-3 rounded-lg border border-[#e5eef0]">
+                  <div className="text-slate-400">[Bounding Box R1, R2]</div>
+                  <div className="pl-2">&darr; [Sub-Boxes &amp; Wards]</div>
+                  <div className="pl-3.5 text-slate-900 font-medium">&crarr; [Point Geometries]</div>
+                </div>
+                <div className="text-xs font-mono text-slate-700">
+                  USING gist(location_geom)
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900">pgvector HNSW</span>
+                  <span className="text-xs font-mono text-slate-500">512-dim</span>
+                </div>
+                <div className="space-y-1 font-mono text-xs text-slate-600 bg-white/80 p-3 rounded-lg border border-[#e5eef0]">
+                  <div className="text-slate-400">[Layer 2: Fast Skips]</div>
+                  <div className="pl-2">&darr; [Layer 1: Proximity]</div>
+                  <div className="pl-3.5 text-slate-900 font-medium">&crarr; [Layer 0: Cosine &lt;=&gt;]</div>
+                </div>
+                <div className="text-xs font-mono text-slate-700">
+                  HNSW (m=16, ef_const=64)
                 </div>
               </div>
             </div>
           </div>
-          
-          {/* Row 1: Bottom 3 cols */}
+        </div>
+        <div className="rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 overflow-hidden">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-0 border-t border-gray-100 border-dashed">
             <div className="p-8 border-b border-gray-100 border-dashed md:border-b-0 md:border-r flex flex-col justify-center">
               <h3 className="text-xl font-bold mb-3">Sub-15ms Query Latency</h3>
@@ -1051,7 +754,7 @@ export default function Home() {
 
                 <div className="mt-3 pt-2.5 border-t border-gray-200/80 flex items-center justify-between text-xs text-gray-500">
                   <span>Cosine Distance Formula:</span>
-                  <span className="font-bold text-gray-900">1 - (u·v)/(||u||·||v||)</span>
+                  <span className="font-bold text-gray-900">1 - (uÂ·v)/(||u||Â·||v||)</span>
                 </div>
               </div>
             </div>
@@ -1098,7 +801,7 @@ export default function Home() {
       </section>
 
       {/* How It Works Section: Animated Software Workflow Player */}
-      <section className="py-24 px-4 bg-white border-t border-gray-100">
+      <section className="py-28 px-6 sm:px-8 bg-transparent border-t border-white/60">
         <div className="text-center mb-16">
           <h4 className="text-sm font-serif italic relative inline-block mb-4">
             How It Works
@@ -1218,7 +921,7 @@ export default function Home() {
                   <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                     <div>
                       <h4 className="font-bold text-base text-gray-900">Field Inspection Log: Specimen #1084</h4>
-                      <p className="text-xs text-gray-500">Species: Ficus benghalensis (Heritage Banyan) • Ward 03</p>
+                      <p className="text-xs text-gray-500">Species: Ficus benghalensis (Heritage Banyan) â€¢ Ward 03</p>
                     </div>
                     <span className="px-2.5 py-1 bg-slate-100 text-slate-900 border border-slate-300 rounded text-xs font-mono font-bold">
                       Condition Score: 1 / 5 (Severe)
@@ -1326,7 +1029,7 @@ export default function Home() {
                   {/* Automated Trigger Action Banner */}
                   <div className="p-3.5 bg-slate-100 border border-slate-300 rounded-lg font-mono text-xs text-slate-950 space-y-1 shadow-xs">
                     <div className="font-bold text-xs flex items-center gap-1.5 text-slate-900">
-                      <span>✓</span> Alert #ALT-1049 Inserted with Severity &apos;CRITICAL&apos;
+                      <span>âœ“</span> Alert #ALT-1049 Inserted with Severity &apos;CRITICAL&apos;
                     </div>
                     <div className="text-xs text-slate-800">
                       &gt; UPDATE trees SET health_status = &apos;under_treatment&apos; WHERE tree_id = &apos;1084&apos;;
@@ -1362,23 +1065,23 @@ export default function Home() {
 
                     <div className="space-y-1 text-xs text-gray-700">
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">✓ Step 1:</span>
+                        <span className="text-slate-900 font-bold">âœ“ Step 1:</span>
                         <span>SELECT FOR UPDATE on alerts (Pessimistic Row Lock Acquired)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">✓ Step 2:</span>
+                        <span className="text-slate-900 font-bold">âœ“ Step 2:</span>
                         <span>INSERT INTO diagnoses (Disease: Ganoderma Lucidum, Source: vector_suggested)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">✓ Step 3:</span>
+                        <span className="text-slate-900 font-bold">âœ“ Step 3:</span>
                         <span>INSERT INTO treatment_records (Protocol: Propiconazole Root Drench, Cost: $180)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">✓ Step 4:</span>
+                        <span className="text-slate-900 font-bold">âœ“ Step 4:</span>
                         <span>INSERT INTO work_orders (Work Order #WO-4192, Assigned: North Crew A)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">✓ Step 5:</span>
+                        <span className="text-slate-900 font-bold">âœ“ Step 5:</span>
                         <span>UPDATE alerts SET status = &apos;ACTIONED&apos;; COMMIT;</span>
                       </div>
                     </div>
@@ -1421,7 +1124,7 @@ export default function Home() {
                     onClick={() => { setActiveStep((s) => (s + 1) % 3); setProgress(0); }}
                     className="text-slate-800 hover:text-slate-950 font-bold underline"
                   >
-                    Next Stage →
+                    Next Stage â†’
                   </button>
                 </div>
               </div>
@@ -1431,7 +1134,7 @@ export default function Home() {
       </section>
 
       {/* Mathematical & Theoretical DBMS Foundations Section */}
-      <section className="py-24 px-4 bg-white border-t border-gray-100">
+      <section className="py-28 px-6 sm:px-8 bg-transparent border-t border-white/60">
         <div className="text-center mb-16">
           <h4 className="text-sm font-serif italic relative inline-block mb-4">
             Theoretical Foundations
@@ -1463,7 +1166,7 @@ export default function Home() {
 
               {/* Formula Box */}
               <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-3 my-3 text-center font-mono text-[13px] text-slate-900 font-bold shadow-2xs overflow-x-auto">
-                D_cos(u, v) = 1 - (u &middot; v) / (||u||₂ &middot; ||v||₂)
+                D_cos(u, v) = 1 - (u &middot; v) / (||u||â‚‚ &middot; ||v||â‚‚)
               </div>
 
               <p className="text-gray-600 text-sm leading-relaxed mb-3.5">
@@ -1473,7 +1176,7 @@ export default function Home() {
 
             <div className="pt-3 border-t border-gray-100 font-mono text-xs text-gray-600 leading-normal">
               <span className="font-semibold text-gray-900">SIMD Optimization: </span>
-              With unit vectors (||u||=1), reduces to <code className="text-purple-700 font-bold">1 - ∑(u_i &middot; v_i)</code> via AVX-512.
+              With unit vectors (||u||=1), reduces to <code className="text-purple-700 font-bold">1 - âˆ‘(u_i &middot; v_i)</code> via AVX-512.
             </div>
           </div>
 
@@ -1491,7 +1194,7 @@ export default function Home() {
 
               {/* Formula Box */}
               <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-3 my-3 text-center font-mono text-xs sm:text-[13px] text-slate-900 font-bold shadow-2xs overflow-x-auto">
-                d = 2R · arcsin(√(sin²(Δφ/2) + cos(φ₁) · cos(φ₂) · sin²(Δλ/2)))
+                d = 2R Â· arcsin(âˆš(sinÂ²(Î”Ï†/2) + cos(Ï†â‚) Â· cos(Ï†â‚‚) Â· sinÂ²(Î”Î»/2)))
               </div>
 
               <p className="text-gray-600 text-sm leading-relaxed mb-3.5">
@@ -1519,12 +1222,12 @@ export default function Home() {
 
               {/* Formula Box */}
               <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-3 my-3 text-center font-mono text-[13px] text-slate-900 font-bold shadow-2xs overflow-x-auto">
-                &forall; (X &rarr; A) &isin; F⁺ : (X is superkey) &or; (A is prime)
+                &forall; (X &rarr; A) &isin; Fâº : (X is superkey) &or; (A is prime)
               </div>
 
               <p className="text-gray-600 text-sm leading-relaxed mb-3.5">
                 Decomposes flat inspection sheets by removing partial dependencies (2NF) and transitive dependencies (3NF):
-                <code className="block mt-1.5 text-xs font-mono text-gray-900 bg-slate-50 p-1.5 rounded border border-slate-200/70">tree_id → species_id → lifespan ⇒ trees ⋈ species</code>
+                <code className="block mt-1.5 text-xs font-mono text-gray-900 bg-slate-50 p-1.5 rounded border border-slate-200/70">tree_id â†’ species_id â†’ lifespan â‡’ trees â‹ˆ species</code>
               </p>
             </div>
 
@@ -1622,7 +1325,7 @@ export default function Home() {
       </section>
 
       {/* Deployment Tiers Section */}
-      <section className="py-24 px-4 bg-white border-t border-gray-100">
+      <section className="py-28 px-6 sm:px-8 bg-transparent border-t border-white/60">
         <div className="text-center mb-16">
           <h4 className="text-sm font-serif italic relative inline-block mb-4">
             Deployment Tiers
@@ -1812,7 +1515,7 @@ export default function Home() {
                         {tier.badge}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-0.5">{tier.tagline} • Sized for {tier.capacity}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">{tier.tagline} â€¢ Sized for {tier.capacity}</p>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -1844,7 +1547,7 @@ export default function Home() {
                   <div className="p-3 bg-gray-50/80 rounded-xl border border-gray-200/80">
                     <div className="text-xs uppercase font-bold text-gray-400 mb-1">Consistency Guarantee</div>
                     <div className="font-bold text-xs text-slate-900 mb-1">Strict ACID Guarantees</div>
-                    <div className="text-xs font-mono text-gray-600 leading-tight">Zero duplicate work orders · 2PL Serializability</div>
+                    <div className="text-xs font-mono text-gray-600 leading-tight">Zero duplicate work orders Â· 2PL Serializability</div>
                   </div>
                 </div>
 
@@ -1867,7 +1570,7 @@ export default function Home() {
       </section>
 
       {/* FAQ Section */}
-      <section className="py-24 px-4 bg-white border-t border-gray-100">
+      <section className="py-28 px-6 sm:px-8 bg-transparent border-t border-white/60">
         <div className="text-center mb-16">
           <h4 className="text-sm font-serif italic relative inline-block mb-4">
             Technical FAQ

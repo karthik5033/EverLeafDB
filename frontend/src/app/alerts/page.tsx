@@ -177,119 +177,77 @@ export default function SupervisorTriagePage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-28">
+      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Page Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div>
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
-                <ShieldAlert className="h-6 w-6" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                  Supervisor Clinical Triage &amp; Outbreak Response
-                </h1>
-                <p className="text-sm text-slate-500">
-                  Real-time decision workspace for municipal tree supervisors to review automated risk alerts, perform visual case comparison, and confirm clinical diagnoses.
-                </p>
-              </div>
-            </div>
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              Supervisor Triage
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Review automated risk alerts, compare visual cases, and confirm clinical diagnoses.
+            </p>
           </div>
 
-          {/* ACID Transaction Protocol Pill */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-700">
-              <Lock className="h-3.5 w-3.5 text-slate-700" />
-              <span className="font-mono text-slate-900 font-semibold">SELECT FOR UPDATE</span>
-              <span className="text-slate-400">|</span>
-              <span>ACID Repeatable Read</span>
-            </div>
             <Button
               variant="outline"
               size="sm"
               onClick={fetchTriageQueue}
               disabled={loading}
-              className="gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="gap-1.5 rounded-full px-4 text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh
+              Refresh Queue
             </Button>
           </div>
         </div>
 
-        {/* KPI Stat Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="bg-white border-slate-200 shadow-xs">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                Pending Triage Queue
-                <Clock className="h-4 w-4 text-amber-500" />
-              </CardDescription>
-              <CardTitle className="text-2xl font-bold text-amber-700">
-                {kpis.pending_count} Cases
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">Awaiting clinical confirmation</p>
-            </CardContent>
-          </Card>
+        {/* Flat Overview Summary Strip */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-5 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x md:divide-[#dce8eb]">
+          <div className="md:pr-5">
+            <div className="text-xs text-slate-500">Pending Triage</div>
+            <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+              {kpis.pending_count} Cases
+            </div>
+            <div className="text-xs text-slate-400 mt-0.5">Awaiting confirmation</div>
+          </div>
 
-          <Card className="bg-white border-slate-200 shadow-xs">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                Critical Risk Alerts
-                <AlertTriangle className="h-4 w-4 text-red-500" />
-              </CardDescription>
-              <CardTitle className="text-2xl font-bold text-red-700">
-                {kpis.critical_count} Urgent
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">High biosecurity hazard tier</p>
-            </CardContent>
-          </Card>
+          <div className="md:px-5">
+            <div className="text-xs text-slate-500">Critical Alerts</div>
+            <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+              {kpis.critical_count} Urgent
+            </div>
+            <div className="text-xs text-slate-400 mt-0.5">High hazard tier</div>
+          </div>
 
-          <Card className="bg-white border-slate-200 shadow-xs">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                Actioned / Dispatched
-                <CheckCircle2 className="h-4 w-4 text-slate-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl font-bold text-slate-900">
-                {kpis.actioned_count} Orders
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">Treatment staged to crews</p>
-            </CardContent>
-          </Card>
+          <div className="md:px-5">
+            <div className="text-xs text-slate-500">Actioned</div>
+            <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+              {kpis.actioned_count} Orders
+            </div>
+            <div className="text-xs text-slate-400 mt-0.5">Dispatched to crews</div>
+          </div>
 
-          <Card className="bg-white border-slate-200 shadow-xs">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                Mean Vector Similarity
-                <Sparkles className="h-4 w-4 text-blue-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl font-bold text-slate-900">
-                {kpis.avg_similarity}%
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">Cosine similarity vs reference</p>
-            </CardContent>
-          </Card>
+          <div className="md:pl-5">
+            <div className="text-xs text-slate-500">Mean Similarity</div>
+            <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
+              {kpis.avg_similarity}%
+            </div>
+            <div className="text-xs text-slate-400 mt-0.5">Cosine vs reference</div>
+          </div>
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white/80 backdrop-blur-sm p-2.5 rounded-2xl border border-white/90">
         <Tabs value={statusFilter} onValueChange={setStatusFilter} className="w-auto">
-          <TabsList className="bg-background/80">
+          <TabsList className="bg-[#f4f8f9]">
             <TabsTrigger value="PENDING" className="gap-1.5 text-xs">
-              <Clock className="h-3.5 w-3.5 text-amber-500" />
+              <Clock className="h-3.5 w-3.5 text-slate-500" />
               Pending ({kpis.pending_count})
             </TabsTrigger>
             <TabsTrigger value="ACTIONED" className="gap-1.5 text-xs">
-              <CheckCircle2 className="h-3.5 w-3.5 text-slate-600" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" />
               Actioned ({kpis.actioned_count})
             </TabsTrigger>
             <TabsTrigger value="DISMISSED" className="gap-1.5 text-xs">
@@ -302,10 +260,10 @@ export default function SupervisorTriagePage() {
           </TabsList>
         </Tabs>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground font-medium">Severity:</span>
+        <div className="flex items-center gap-2 pr-1">
+          <span className="text-xs text-slate-500 font-medium">Severity:</span>
           <Select value={severityFilter} onValueChange={setSeverityFilter}>
-            <SelectTrigger className="w-[130px] h-8 text-xs bg-background">
+            <SelectTrigger className="w-[140px] h-8 text-xs bg-white border-[#dce8eb] rounded-full">
               <SelectValue placeholder="All Severities" />
             </SelectTrigger>
             <SelectContent>
@@ -320,37 +278,35 @@ export default function SupervisorTriagePage() {
 
       {/* Main Workspace: Split Screen Triage Queue & Clinical Decision Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Alerts List Queue & Subsystems (4 Columns) */}
+        {/* Left Column: Alerts List Queue (4 Columns) */}
         <div className="lg:col-span-4 lg:sticky lg:top-4 space-y-4">
-          <Card className="border-border/60 shadow-xs overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border/40 py-3 px-4">
+          <Card className="bg-white/85 backdrop-blur-sm border-white/90 rounded-2xl overflow-hidden">
+            <CardHeader className="bg-[#f4f8f9]/80 border-b border-[#e5eef0] py-3 px-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-slate-600" />
-                  <CardTitle className="text-sm font-bold">Alert Queue</CardTitle>
-                  <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
-                    {alerts.length} Cases
-                  </Badge>
+                  <CardTitle className="text-sm font-semibold text-slate-900">Alert Queue</CardTitle>
+                  <span className="text-[11px] font-mono text-slate-500">
+                    ({alerts.length})
+                  </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground font-mono">
+                <span className="text-[11px] text-slate-500 font-mono">
                   {statusFilter}
                 </span>
               </div>
             </CardHeader>
             <CardContent className="p-3">
-              <div className="space-y-2.5 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+              <div className="space-y-2 max-h-[480px] overflow-y-auto custom-scrollbar pr-1">
                 {alerts.length === 0 ? (
-                  <Card className="p-8 text-center bg-card/30 border-dashed border-border/60">
-                    <CheckCircle2 className="h-8 w-8 text-slate-400 mx-auto mb-2 opacity-80" />
-                    <h4 className="text-sm font-semibold text-foreground">Queue Cleared</h4>
-                    <p className="text-xs text-muted-foreground mt-1">
+                  <div className="p-8 text-center rounded-xl border border-dashed border-[#dce8eb]">
+                    <CheckCircle2 className="h-7 w-7 text-slate-400 mx-auto mb-2" />
+                    <h4 className="text-sm font-semibold text-slate-900">Queue Cleared</h4>
+                    <p className="text-xs text-slate-500 mt-1">
                       No alerts matching the selected filter criteria.
                     </p>
-                  </Card>
+                  </div>
                 ) : (
                   alerts.map((alert) => {
                     const isSelected = selectedAlert?.alert_id === alert.alert_id;
-                    const isCritical = alert.severity === "CRITICAL";
                     const isActioned = alert.status === "ACTIONED";
                     const isDismissed = alert.status === "DISMISSED";
 
@@ -358,62 +314,52 @@ export default function SupervisorTriagePage() {
                       <div
                         key={alert.alert_id}
                         onClick={() => handleSelectAlert(alert)}
-                        className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                        className={`p-3 rounded-xl border cursor-pointer transition-colors ${
                           isSelected
-                            ? "bg-slate-100 border-slate-400 shadow-sm ring-1 ring-slate-400/20"
-                            : "bg-card/60 hover:bg-card border-border/50 hover:border-border"
+                            ? "bg-[#f4f8f9] border-slate-400"
+                            : "bg-white hover:bg-[#f4f8f9]/60 border-[#dce8eb]"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs font-semibold text-foreground">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
                                 {alert.alert_id}
                               </span>
-                              <Badge
-                                variant={
-                                  isCritical ? "destructive" : alert.severity === "HIGH" ? "default" : "outline"
-                                }
-                                className="text-[10px] px-1.5 py-0 h-4"
-                              >
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-[#dce8eb] bg-white text-slate-700 whitespace-nowrap">
                                 {alert.severity}
-                              </Badge>
+                              </span>
                               {isActioned && (
-                                <Badge className="bg-slate-100 text-slate-800 border-slate-200 text-[10px] px-1.5 py-0 h-4">
+                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#eef5f7] text-slate-700 whitespace-nowrap">
                                   ACTIONED
-                                </Badge>
+                                </span>
                               )}
                               {isDismissed && (
-                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 text-slate-400">
+                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 whitespace-nowrap">
                                   DISMISSED
-                                </Badge>
+                                </span>
                               )}
                             </div>
-                            <h4 className="text-sm font-medium text-foreground line-clamp-1">
+                            <h4 className="text-sm font-medium text-slate-900 truncate">
                               {alert.detected_disease}
                             </h4>
                           </div>
 
-                          {/* Cosine Similarity Pill */}
                           <div className="text-right shrink-0">
-                            <div className="text-xs font-bold text-slate-900 font-mono">
+                            <div className="text-xs font-semibold text-slate-900 font-mono tabular-nums">
                               {alert.similarity_percent}%
                             </div>
-                            <span className="text-[10px] text-muted-foreground">match</span>
+                            <span className="text-[10px] text-slate-400">match</span>
                           </div>
                         </div>
 
-                        <div className="mt-2 pt-2 border-t border-border/30 flex items-center justify-between text-xs text-muted-foreground">
-                          <div className="flex items-center gap-1.5">
-                            <TreeDeciduous className="h-3 w-3 text-slate-500" />
-                            <span className="font-mono text-[11px]">{alert.tree_tag}</span>
-                            <span>•</span>
-                            <span className="truncate max-w-[80px]">{alert.species_common}</span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3 text-slate-400" />
-                            <span className="truncate max-w-[80px]">{alert.ward_name}</span>
-                          </div>
+                        <div className="mt-2 pt-2 border-t border-[#eef5f7] flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="font-mono whitespace-nowrap shrink-0">
+                            {alert.tree_tag}
+                          </span>
+                          <span className="truncate text-right">
+                            {alert.ward_name}
+                          </span>
                         </div>
                       </div>
                     );
@@ -422,119 +368,60 @@ export default function SupervisorTriagePage() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Active Isolation & Biosecurity Subsystems Card */}
-          <Card className="border-border/60 shadow-xs bg-slate-50/50">
-            <CardHeader className="py-3 px-4 border-b border-border/40 bg-muted/20">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5 text-slate-700" />
-                  Isolation &amp; Concurrency Engine
-                </span>
-                <span className="text-[10px] font-mono text-slate-800 font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                  PostgreSQL 16
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent className="p-3.5 space-y-3 text-xs">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Transaction Level:</span>
-                  <span className="font-mono font-semibold text-foreground">REPEATABLE READ</span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Row Locking Mode:</span>
-                  <span className="font-mono font-semibold text-amber-700">SELECT FOR UPDATE</span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Vector Metric:</span>
-                  <span className="font-mono font-semibold text-slate-700">&lt;=&gt; Cosine Distance</span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Spatial Boundary:</span>
-                  <span className="font-mono font-semibold text-foreground">Ward 03 PostGIS GiST</span>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-border/50 text-[11px] text-muted-foreground leading-relaxed">
-                <span className="font-semibold text-foreground block mb-1">Supervisor Clinical Protocol:</span>
-                <p className="text-[10px] leading-relaxed">
-                  Review suspicious field conk or foliage against nearest validated precedent. Confirming dispatch executes an atomic stored procedure, writing an immutable audit log and assigning emergency arbor crews.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
         </div>
 
         {/* Right Column: Side-by-Side Clinical Viewer & Decision Workspace (8 Columns) */}
         <div className="lg:col-span-8">
           {selectedAlert ? (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Selected Alert Banner */}
-              <div className="p-4 rounded-xl bg-card border border-border/60 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-foreground">
+              <div className="p-4 sm:p-5 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-sm font-semibold text-slate-950 whitespace-nowrap">
                       Case File: {selectedAlert.alert_id}
                     </span>
-                    <Badge
-                      variant={
-                        selectedAlert.severity === "CRITICAL"
-                          ? "destructive"
-                          : selectedAlert.severity === "HIGH"
-                          ? "default"
-                          : "outline"
-                      }
-                      className="text-xs"
-                    >
-                      {selectedAlert.severity} PRIORITY
-                    </Badge>
-                    <Badge
-                      className={
-                        selectedAlert.status === "PENDING"
-                          ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
-                          : selectedAlert.status === "ACTIONED"
-                          ? "bg-slate-100 text-slate-800 border-slate-200"
-                          : "bg-slate-500/15 text-slate-400 border-slate-500/30"
-                      }
-                    >
+                    <span className="rounded-full border border-[#dce8eb] bg-[#f4f8f9] px-2.5 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
+                      {selectedAlert.severity} Priority
+                    </span>
+                    <span className="rounded-full border border-[#dce8eb] bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600 whitespace-nowrap">
                       {selectedAlert.status}
-                    </Badge>
+                    </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Flagged by automated HNSW cosine vector trigger on {new Date(selectedAlert.created_at).toLocaleDateString()} at {new Date(selectedAlert.created_at).toLocaleTimeString()}
+                  <p className="text-xs text-slate-500">
+                    Flagged on {new Date(selectedAlert.created_at).toLocaleDateString()} at {new Date(selectedAlert.created_at).toLocaleTimeString()}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs bg-muted/60 px-3.5 py-2 rounded-lg border border-border/40 font-mono">
-                  <div>
-                    <span className="text-muted-foreground">Tree: </span>
-                    <span className="font-bold text-foreground">{selectedAlert.tree_tag}</span>
-                  </div>
-                  <span className="text-slate-400">|</span>
-                  <div>
-                    <span className="text-muted-foreground">Ward: </span>
-                    <span className="text-foreground">{selectedAlert.ward_name}</span>
-                  </div>
+                <div className="flex items-center gap-3 text-xs bg-[#f4f8f9] px-3.5 py-2 rounded-xl border border-[#dce8eb] font-mono shrink-0">
+                  <span className="whitespace-nowrap">
+                    <span className="text-slate-500">Tree: </span>
+                    <span className="font-semibold text-slate-900">{selectedAlert.tree_tag}</span>
+                  </span>
+                  <span className="text-slate-300">|</span>
+                  <span className="truncate max-w-[180px]">
+                    <span className="text-slate-500">Ward: </span>
+                    <span className="text-slate-900">{selectedAlert.ward_name}</span>
+                  </span>
                 </div>
               </div>
 
               {/* Side-by-Side Visual Comparison Card */}
-              <Card className="border-border/60 shadow-sm overflow-hidden">
-                <CardHeader className="bg-muted/30 border-b border-border/40 py-3.5">
-                  <div className="flex items-center justify-between">
+              <Card className="bg-white/85 backdrop-blur-sm border-white/90 rounded-2xl overflow-hidden">
+                <CardHeader className="bg-[#f4f8f9]/80 border-b border-[#e5eef0] py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Microscope className="h-4 w-4 text-slate-700" />
-                      <CardTitle className="text-base font-semibold">
+                      <CardTitle className="text-base font-semibold text-slate-900">
                         Side-by-Side Specimen Comparison
                       </CardTitle>
                     </div>
-                    <Badge variant="outline" className="bg-background text-xs font-mono">
-                      pgvector Cosine Distance: {(1 - selectedAlert.similarity_score).toFixed(4)}
-                    </Badge>
+                    <span className="text-xs font-mono text-slate-600">
+                      Cosine Distance: {(1 - selectedAlert.similarity_score).toFixed(4)}
+                    </span>
                   </div>
-                  <CardDescription className="text-xs">
-                    Comparing current field specimen against top confirmed clinical precedent retrieved from 512-dimensional embedding database.
+                  <CardDescription className="text-xs text-slate-500">
+                    Comparing field specimen against nearest confirmed precedent from 512-d embedding index.
                   </CardDescription>
                 </CardHeader>
 

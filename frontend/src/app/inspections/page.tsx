@@ -45,70 +45,66 @@ export default function InspectionsDirectoryPage() {
 
   return (
     <DashboardShell>
-      <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
+      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-mono text-slate-700 mb-2">
-              <Stethoscope className="w-3.5 h-3.5 text-slate-500" />
-              <span>Field Pathology • 3NF Ingestion</span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
-              Field Health Inspections Log
+            <h1 className="font-serif text-3xl sm:text-4xl text-slate-950 tracking-tight">
+              Field Inspections
             </h1>
-            <p className="text-xs md:text-sm text-slate-500 mt-1 max-w-2xl">
-              Photographic symptom inventory, CLIP vectorization logs, and automated risk alert trigger history.
+            <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+              Photographic symptom inventory, CLIP vectorization logs, and risk alert history.
             </p>
           </div>
 
           <Link href="/inspections/new">
-            <Button className="bg-slate-950 hover:bg-slate-800 text-white font-medium h-9 text-xs shadow-xs px-4">
-              <Plus className="w-4 h-4 mr-1.5" />
+            <Button className="bg-[#1e3a42] hover:bg-[#162d33] text-white font-medium h-9 text-xs rounded-full px-5">
+              <Plus className="w-3.5 h-3.5 mr-1.5" />
               Log Field Inspection
             </Button>
           </Link>
         </div>
 
-        {/* Metric Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="p-4">
-            <div className="text-xs text-muted-foreground">Total Inspections</div>
-            <div className="text-2xl font-extrabold text-foreground mt-1">{inspections.length}</div>
-            <div className="text-[10px] text-slate-600 font-mono mt-1">3NF Ingestion</div>
-          </Card>
+        {/* Flat Overview Strip */}
+        <div className="rounded-2xl border border-slate-200/80 bg-[#fafafa] p-4 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-0 md:divide-x md:divide-slate-200/80">
+          <div className="md:pr-4">
+            <div className="text-xs text-slate-500">Total Inspections</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">{inspections.length}</div>
+            <div className="text-xs text-slate-400 mt-0.5">3NF ingestion</div>
+          </div>
 
-          <Card className="p-4">
-            <div className="text-xs text-muted-foreground">Outbreak Escalations</div>
-            <div className="text-2xl font-extrabold text-destructive mt-1">{totalCriticalAlerts}</div>
-            <div className="text-[10px] text-destructive font-mono mt-1">Similarity &gt;= 0.82</div>
-          </Card>
+          <div className="md:px-4">
+            <div className="text-xs text-slate-500">Outbreak Escalations</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">{totalCriticalAlerts}</div>
+            <div className="text-xs text-slate-400 mt-0.5">Similarity &gt;= 0.82</div>
+          </div>
 
-          <Card className="p-4">
-            <div className="text-xs text-muted-foreground">Vector Dimension</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-1">512-d</div>
-            <div className="text-[10px] text-muted-foreground font-mono mt-1">CLIP ViT-B/32</div>
-          </Card>
+          <div className="md:px-4">
+            <div className="text-xs text-slate-500">Vector Dimension</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">512-d</div>
+            <div className="text-xs text-slate-400 mt-0.5">CLIP ViT-B/32</div>
+          </div>
 
-          <Card className="p-4">
-            <div className="text-xs text-muted-foreground">Indexing Method</div>
-            <div className="text-2xl font-extrabold text-foreground mt-1">HNSW</div>
-            <div className="text-[10px] text-slate-600 font-mono mt-1">m=16, ef=64</div>
-          </Card>
+          <div className="md:pl-4">
+            <div className="text-xs text-slate-500">Indexing Method</div>
+            <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">HNSW</div>
+            <div className="text-xs text-slate-400 mt-0.5">m=16, ef=64</div>
+          </div>
         </div>
 
         {/* Filter Toolbar */}
-        <Card className="p-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Filter Condition Score:</span>
-            <div className="flex items-center gap-1.5">
+        <Card className="p-3.5 bg-white/80 backdrop-blur-sm border-white/90 rounded-2xl flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-slate-500">Filter Condition Score:</span>
+            <div className="flex flex-wrap items-center gap-1.5">
               {["all", "1", "2", "3", "4", "5"].map((score) => (
                 <button
                   key={score}
                   onClick={() => setFilterScore(score)}
-                  className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-colors ${
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                     filterScore === score
-                      ? "bg-slate-900 text-white"
-                      : "bg-muted text-muted-foreground hover:text-foreground"
+                      ? "bg-[#1e3a42] text-white"
+                      : "bg-[#f4f8f9] text-slate-600 hover:text-slate-950 border border-[#dce8eb]"
                   }`}
                 >
                   {score === "all" ? "All Scores" : `Score ${score}`}
@@ -119,7 +115,7 @@ export default function InspectionsDirectoryPage() {
         </Card>
 
         {/* Inspections Table */}
-        <Card>
+        <Card className="bg-white/85 backdrop-blur-sm border-white/90 rounded-2xl overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
@@ -180,41 +176,30 @@ export default function InspectionsDirectoryPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {insp.condition_score <= 2 ? (
-                        <Badge variant="critical">Score: {insp.condition_score} / 5</Badge>
-                      ) : insp.condition_score === 3 ? (
-                        <Badge variant="warning">Score: {insp.condition_score} / 5</Badge>
-                      ) : (
-                        <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-200">Score: {insp.condition_score} / 5</Badge>
-                      )}
+                      <span className="font-mono text-xs text-slate-700 whitespace-nowrap">
+                        {insp.condition_score} / 5
+                      </span>
                     </TableCell>
                     <TableCell>
-                      <div className="text-xs font-semibold text-foreground">
+                      <div className="text-xs font-medium text-slate-900">
                         {insp.matched_disease}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-800 font-bold">
+                      <div className="text-[11px] font-mono text-slate-500">
                         {insp.cosine_similarity != null
-                          ? `${(insp.cosine_similarity * 100).toFixed(1)}% Cosine Similarity`
+                          ? `${(insp.cosine_similarity * 100).toFixed(1)}% match`
                           : "N/A"}
                       </div>
                     </TableCell>
                     <TableCell>
-                      {insp.escalation_triggered ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-destructive">
-                          <ShieldAlert className="w-3.5 h-3.5 animate-pulse" />
-                          ALERT FIRED
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-mono text-muted-foreground">
-                          Logged (Normal)
-                        </span>
-                      )}
+                      <span className="text-xs font-mono text-slate-700 whitespace-nowrap">
+                        {insp.escalation_triggered ? "Escalated" : "Normal"}
+                      </span>
                     </TableCell>
                     <TableCell className="text-right">
                       <Link href={`/trees/${insp.tree_id}`}>
-                        <Button variant="outline" size="sm" className="h-8 text-xs font-semibold">
+                        <Button variant="outline" size="sm" className="h-8 text-xs font-medium rounded-full px-3.5">
                           View Tree
-                          <ArrowRight className="w-3.5 h-3.5 ml-1 text-slate-700" />
+                          <ArrowRight className="w-3.5 h-3.5 ml-1 text-slate-600" />
                         </Button>
                       </Link>
                     </TableCell>

@@ -169,23 +169,15 @@ export default function AdminAuditPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-28">
+      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Top Banner Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Badge variant="outline" className="text-slate-800 bg-slate-100 border-slate-200 font-mono text-xs">
-                MUNICIPAL GOVERNANCE &amp; AUDIT
-              </Badge>
-              <Badge variant="outline" className="text-slate-600 bg-slate-50 border-slate-200 font-mono text-xs">
-                PostgreSQL Triggers &amp; WAL PITR
-              </Badge>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
-              System Auditing, Compliance &amp; Backup Verification
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              System Audit &amp; PITR
             </h1>
             <p className="text-sm text-slate-500 mt-1 max-w-2xl">
-              Surveillance of all relational mutations, field inspection changes, and automated Point-in-Time Recovery (PITR) backup snapshots.
+              Relational mutation logs, field inspection changes, and Point-in-Time Recovery backup snapshots.
             </p>
           </div>
 

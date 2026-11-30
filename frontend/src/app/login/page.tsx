@@ -1,450 +1,261 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import {
-  ShieldCheck,
-  User,
-  Lock,
-  Key,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Layers,
-  Building2,
-  TreeDeciduous,
-  ArrowRight,
-  RefreshCw,
-  Terminal,
-  Sparkles,
-  Info
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@/components/ui/select";
-import {
-  SystemUser,
-  SessionContext,
-  RlsAuthorizationDecision,
-  SYSTEM_USERS
-} from "@/lib/auth-rbac";
-import { WARDS } from "@/lib/db";
-import { DashboardShell } from "@/components/DashboardShell";
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Trees, ArrowRight, User, ShieldCheck } from "lucide-react";
+import { SYSTEM_USERS } from "@/lib/auth-rbac";
+
+const AUTHORITY_USERS = SYSTEM_USERS.filter((u) => u.role !== "citizen_reporter");
+const CITIZEN_USER = SYSTEM_USERS.find((u) => u.role === "citizen_reporter")!;
 
 export default function LoginPage() {
-  const [activeSession, setActiveSession] = useState<SessionContext | null>(null);
-  const [allUsers, setAllUsers] = useState<SystemUser[]>(SYSTEM_USERS);
-  const [loading, setLoading] = useState(true);
-  const [switching, setSwitching] = useState(false);
+  const router = useRouter();
+  const [portal, setPortal] = useState<"citizen" | "authority">("citizen");
 
-  // RLS Sandbox Tester State
-  const [testAction, setTestAction] = useState<"INSERT" | "SELECT" | "UPDATE">("INSERT");
-  const [testResource, setTestResource] = useState<"trees" | "inspections" | "work_orders">("trees");
-  const [testWard, setTestWard] = useState("ward_03");
-  const [rlsDecision, setRlsDecision] = useState<RlsAuthorizationDecision | null>(null);
-  const [evaluating, setEvaluating] = useState(false);
+  // Citizen state
+  const [citizenName, setCitizenName] = useState("");
+  const [citizenEmail, setCitizenEmail] = useState("");
 
-  const fetchSession = async () => {
+  // Authority state
+  const [selectedAuthorityId, setSelectedAuthorityId] = useState(
+    AUTHORITY_USERS[0]?.user_id || ""
+  );
+  const [passcode, setPasscode] = useState("••••••••");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCitizenSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
     try {
-      setLoading(true);
-      const res = await fetch("/api/auth/session");
-      const data = await res.json();
-      if (data.success) {
-        setActiveSession(data.session);
-        setAllUsers(data.all_users);
-      }
-    } catch (err) {
-      console.error("Failed to fetch session:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchSession();
-  }, []);
-
-  const handleSwitchUser = async (userId: string) => {
-    try {
-      setSwitching(true);
       const res = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId })
+        body: JSON.stringify({ user_id: CITIZEN_USER.user_id }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setActiveSession(data.session);
-        // Automatically evaluate RLS for the new active user
-        handleEvaluateRls(data.session.user.user_id);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Unable to start citizen session.");
       }
-    } catch (err) {
-      console.error("Failed to switch session:", err);
+      router.push("/report");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Sign-in failed.");
     } finally {
-      setSwitching(false);
+      setSubmitting(false);
     }
   };
 
-  const handleEvaluateRls = async (userId?: string) => {
+  const handleAuthoritySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
     try {
-      setEvaluating(true);
-      const effectiveUserId = userId || activeSession?.user.user_id;
-      const res = await fetch("/api/auth/rls-test", {
+      const res = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: testAction,
-          resource: testResource,
-          target_ward: testWard,
-          user_id: effectiveUserId
-        })
+        body: JSON.stringify({ user_id: selectedAuthorityId }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setRlsDecision(data.decision);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Unable to authenticate authority account.");
       }
-    } catch (err) {
-      console.error("Failed to evaluate RLS:", err);
+      router.push("/analytics");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Sign-in failed.");
     } finally {
-      setEvaluating(false);
+      setSubmitting(false);
     }
   };
 
-  // Run initial RLS evaluation on session load
-  useEffect(() => {
-    if (activeSession) {
-      handleEvaluateRls();
-    }
-  }, [activeSession?.user.user_id, testAction, testResource, testWard]);
-
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case "admin":
-        return (
-          <Badge variant="outline" className="border-purple-200 bg-purple-50 text-purple-700 text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full">
-            ADMIN
-          </Badge>
-        );
-      case "supervisor":
-        return (
-          <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-800 text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full">
-            SUPERVISOR
-          </Badge>
-        );
-      case "field_inspector":
-        return (
-          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700 text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full">
-            INSPECTOR
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full">
-            CITIZEN
-          </Badge>
-        );
-    }
-  };
+  const selectedAuthority = AUTHORITY_USERS.find(
+    (u) => u.user_id === selectedAuthorityId
+  );
 
   return (
-    <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-8 pb-32">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
-                <ShieldCheck className="h-6 w-6" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                  Municipal Identity, RBAC &amp; Row-Level Security (RLS)
-                </h1>
-                <p className="text-sm text-slate-500">
-                  Role-based access control and tenant isolation sandbox simulating PostgreSQL RLS policies across 4 municipal authorization tiers.
-                </p>
-              </div>
-            </div>
+    <div className="min-h-screen bg-transparent flex flex-col font-sans text-slate-900 relative overflow-hidden">
+      {/* Minimal Floating Top Bar */}
+      <header className="relative z-10 h-16 px-5 sm:px-8 flex items-center justify-between max-w-6xl w-full mx-auto">
+        <Link
+          href="/"
+          className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+        >
+          <div className="w-6 h-6 rounded-md bg-[#84cc16] text-slate-950 flex items-center justify-center">
+            <Trees className="w-3.5 h-3.5" />
+          </div>
+          <span className="font-mono font-semibold text-sm tracking-tight text-slate-950">
+            everleafdb
+          </span>
+        </Link>
+
+        <Link
+          href="/"
+          className="inline-flex items-center justify-center rounded-full bg-white/95 hover:bg-white px-4 py-2 text-xs font-medium text-slate-900 border border-black/5 transition-colors"
+        >
+          Back to home
+        </Link>
+      </header>
+
+      {/* Centered Login Card */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-6">
+            <h1 className="font-serif text-4xl sm:text-[44px] leading-tight tracking-tight text-[#14171a]">
+              Sign in to <span className="italic">EverLeafDB</span>
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-[#4a5568]">
+              Choose your portal to continue to an independent workspace.
+            </p>
           </div>
 
-          {/* Status Pill */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-700">
-              <Lock className="h-3.5 w-3.5 text-slate-700" />
-              <span className="font-mono text-slate-800 font-semibold">ALTER TABLE ... ENABLE RLS</span>
-              <span className="text-slate-400">|</span>
-              <span>Tenant Ward Isolation</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Active Session Identity Card */}
-        {activeSession && (
-          <Card className="border border-slate-200 bg-white shadow-xs rounded-2xl overflow-hidden">
-            <div className="p-6 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-800 font-bold text-lg shadow-2xs">
-                    {activeSession.user.name.charAt(0)}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <h2 className="text-lg font-bold text-slate-900">
-                        {activeSession.user.name}
-                      </h2>
-                      {getRoleBadge(activeSession.user.role)}
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {activeSession.user.title} • <span className="font-mono text-slate-600">{activeSession.user.email}</span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="font-mono text-xs bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 text-left sm:text-right shrink-0">
-                  <span className="text-slate-400 block text-[10px] font-semibold uppercase tracking-wider">AUTHORIZED JURISDICTION:</span>
-                  <span className="font-bold text-slate-900 text-xs">
-                    {activeSession.user.assigned_ward_name}
-                  </span>
-                </div>
-              </div>
-
-              {/* PostgreSQL Session Injection */}
-              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-[11px] space-y-1.5 shadow-inner">
-                <div className="text-slate-400 text-[10px] font-bold tracking-wider uppercase mb-1">
-                  POSTGRESQL SESSION CONTEXT INJECTION (SET LOCAL):
-                </div>
-                <div className="text-slate-300">{activeSession.sql_session_context.set_user_id}</div>
-                <div className="text-slate-300">{activeSession.sql_session_context.set_user_role}</div>
-                <div className="text-slate-300">{activeSession.sql_session_context.set_user_ward}</div>
-              </div>
-            </div>
-          </Card>
-        )}
-
-        {/* Role Switcher Persona Cards */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <User className="h-4 w-4 text-slate-700" />
-              Switch Active User Persona (Test 4 RBAC Tiers)
-            </h3>
-            <span className="text-xs text-slate-500">Select user to test permissions</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-            {allUsers.map((user) => {
-              const isSelected = activeSession?.user.user_id === user.user_id;
-
-              return (
-                <div
-                  key={user.user_id}
-                  onClick={() => handleSwitchUser(user.user_id)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between min-h-[145px] ${
-                    isSelected
-                      ? "bg-slate-100 border-slate-400 shadow-sm ring-1 ring-slate-400/30"
-                      : "bg-white hover:bg-slate-50/80 border-slate-200 shadow-xs hover:border-slate-300"
-                  }`}
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      {getRoleBadge(user.role)}
-                      {isSelected && (
-                        <CheckCircle2 className="h-4 w-4 text-slate-800" />
-                      )}
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900 leading-snug">
-                        {user.name}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-relaxed">
-                        {user.title}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 text-[10px] font-mono text-slate-500">
-                    <span className="text-slate-400 font-semibold block uppercase text-[9px]">Scope:</span>
-                    <span className="font-medium text-slate-700 truncate block mt-0.5">{user.assigned_ward_name}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Interactive RLS Tenant Isolation Sandbox */}
-        <Card className="border border-slate-200 shadow-xs rounded-2xl overflow-hidden bg-white">
-          <CardHeader className="bg-slate-50/70 border-b border-slate-200 p-5 md:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Terminal className="h-4 w-4 text-slate-700" />
-                <CardTitle className="text-base font-semibold text-slate-900">
-                  Interactive PostgreSQL Row-Level Security (RLS) Sandbox
-                </CardTitle>
-              </div>
-              <Badge variant="outline" className="text-xs font-mono bg-white border-slate-200 text-slate-700 w-fit">
-                Simulating PostGIS Multi-Tenant Ward Isolation
-              </Badge>
-            </div>
-            <CardDescription className="text-xs text-slate-500 mt-1">
-              Test whether the active user persona is granted or denied permission to perform operations in specific municipal wards.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="p-6 md:p-8 space-y-6">
-            {/* Controls Bar */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* Action */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 block">
-                  Database Operation (Action)
-                </label>
-                <Select
-                  value={testAction}
-                  onValueChange={(val: any) => setTestAction(val)}
-                >
-                  <SelectTrigger className="h-10 text-xs bg-white border-slate-200 shadow-xs">
-                    <SelectValue placeholder="Select Action" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="INSERT" className="text-xs">
-                      INSERT (Register New Tree / Submit Inspection)
-                    </SelectItem>
-                    <SelectItem value="SELECT" className="text-xs">
-                      SELECT (Query Trees &amp; GIS Polygons)
-                    </SelectItem>
-                    <SelectItem value="UPDATE" className="text-xs">
-                      UPDATE (Change Health Status / Dispatch Crew)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Target Resource Table */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 block">
-                  Target Relational Table
-                </label>
-                <Select
-                  value={testResource}
-                  onValueChange={(val: any) => setTestResource(val)}
-                >
-                  <SelectTrigger className="h-10 text-xs bg-white border-slate-200 shadow-xs">
-                    <SelectValue placeholder="Select Table" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="trees" className="text-xs">
-                      trees (Urban Forest Registry)
-                    </SelectItem>
-                    <SelectItem value="inspections" className="text-xs">
-                      inspections (Clinical Transects)
-                    </SelectItem>
-                    <SelectItem value="work_orders" className="text-xs">
-                      work_orders (Crew Task Allocations)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Target Ward */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 block">
-                  Target Municipal Ward
-                </label>
-                <Select
-                  value={testWard}
-                  onValueChange={(val) => setTestWard(val)}
-                >
-                  <SelectTrigger className="h-10 text-xs bg-white border-slate-200 shadow-xs">
-                    <SelectValue placeholder="Select Ward" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {WARDS.map((w) => (
-                      <SelectItem key={w.ward_id} value={w.ward_id} className="text-xs">
-                        {w.name} ({w.ward_id})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Evaluation Result Panel */}
-            {rlsDecision && (
-              <div
-                className={`p-5 rounded-xl border transition-all ${
-                  rlsDecision.is_authorized
-                    ? "bg-slate-100 border-slate-300 text-slate-950"
-                    : "bg-red-50 border-red-200 text-red-950"
+          <div className="rounded-2xl border border-white/80 bg-white/98 shadow-[0_24px_70px_-20px_rgba(15,23,42,0.16)] p-6 sm:p-7">
+            {/* Portal Switcher */}
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#f5f5f3] p-1 border border-border mb-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setPortal("citizen");
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
+                  portal === "citizen"
+                    ? "bg-white text-slate-950 border border-border"
+                    : "text-slate-600 hover:text-slate-950"
                 }`}
               >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    {rlsDecision.is_authorized ? (
-                      <CheckCircle2 className="h-6 w-6 text-slate-800 shrink-0" />
-                    ) : (
-                      <XCircle className="h-6 w-6 text-red-600 shrink-0" />
-                    )}
-                    <div>
-                      <h4 className="text-sm font-bold tracking-tight">
-                        {rlsDecision.is_authorized
-                          ? "RLS POLICY PERMITTED: ACCESS GRANTED"
-                          : "RLS SECURITY VIOLATION: ACCESS DENIED"}
-                      </h4>
-                      <p className="text-xs opacity-90 mt-0.5">
-                        {rlsDecision.reason}
-                      </p>
+                <User className="w-3.5 h-3.5" />
+                Citizen Portal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPortal("authority");
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
+                  portal === "authority"
+                    ? "bg-white text-slate-950 border border-border"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Authority &amp; Admin
+              </button>
+            </div>
+
+            {error && (
+              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {error}
+              </div>
+            )}
+
+            {portal === "citizen" ? (
+              <form onSubmit={handleCitizenSubmit} className="space-y-4">
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  For residents and community stewards. Report hazardous trees or
+                  track existing municipal submissions.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Your Name
+                  </label>
+                  <input
+                    type="text"
+                    value={citizenName}
+                    onChange={(e) => setCitizenName(e.target.value)}
+                    placeholder="Ananya Sen"
+                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    value={citizenEmail}
+                    onChange={(e) => setCitizenEmail(e.target.value)}
+                    placeholder="resident@example.com"
+                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors disabled:opacity-50"
+                >
+                  {submitting ? "Opening Portal..." : "Continue to Citizen Portal"}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleAuthoritySubmit} className="space-y-4">
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  For municipal foresters, supervisors, inspectors, and system
+                  administrators.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Authority Account
+                  </label>
+                  <select
+                    value={selectedAuthorityId}
+                    onChange={(e) => setSelectedAuthorityId(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  >
+                    {AUTHORITY_USERS.map((u) => (
+                      <option key={u.user_id} value={u.user_id}>
+                        {u.name} ({u.role.replace("_", " ")})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedAuthority && (
+                  <div className="rounded-lg border border-border bg-[#fbfbfa] px-3 py-2.5 text-xs text-slate-600 space-y-0.5">
+                    <div className="font-medium text-slate-900">
+                      {selectedAuthority.title}
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-500">
+                      {selectedAuthority.email} ·{" "}
+                      {selectedAuthority.assigned_ward_name}
                     </div>
                   </div>
+                )}
 
-                  <Badge
-                    className={`text-xs font-mono uppercase px-2.5 py-1 ${
-                      rlsDecision.is_authorized
-                        ? "bg-slate-900 text-white"
-                        : "bg-red-600 text-white"
-                    }`}
-                  >
-                    {rlsDecision.is_authorized ? "AUTHORIZED" : "ISOLATION DENIED"}
-                  </Badge>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Passcode
+                  </label>
+                  <input
+                    type="password"
+                    value={passcode}
+                    onChange={(e) => setPasscode(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-current/20 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
-                  <div>
-                    <span className="opacity-70 font-sans font-medium text-[11px] block">Enforced Policy:</span>
-                    <span className="font-semibold">{rlsDecision.policy_enforced}</span>
-                  </div>
-                  <div>
-                    <span className="opacity-70 font-sans font-medium text-[11px] block">Evaluated Scope:</span>
-                    <span>
-                      Role: {rlsDecision.user_role} | User Ward: {rlsDecision.user_ward || "NONE (CITY-WIDE)"} | Target Ward: {rlsDecision.target_ward}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors disabled:opacity-50"
+                >
+                  {submitting
+                    ? "Signing in..."
+                    : "Enter Authority & Admin Console"}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </form>
             )}
-
-            {/* Executed SQL Statement */}
-            {rlsDecision && (
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <Terminal className="h-3.5 w-3.5 text-slate-700" />
-                  PostgreSQL SQL Session Injection Statement:
-                </span>
-                <pre className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto shadow-inner">
-                  {rlsDecision.sql_session_stmt}
-                  {"\n"}-- Attempting {testAction} ON {testResource} WHERE ward_id = '{testWard}';
-                </pre>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </DashboardShell>
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }

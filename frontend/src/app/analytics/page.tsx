@@ -112,23 +112,16 @@ export default function ExecutiveAnalyticsDashboard() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-28">
+      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div>
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
-                <BarChart3 className="h-6 w-6" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                  Municipal Executive Analytics &amp; Canopy Intelligence
-                </h1>
-                <p className="text-sm text-slate-500">
-                  City-wide forest health indices, species biodiversity distributions, and ward comparative analytics powered by sub-millisecond Materialized Views.
-                </p>
-              </div>
-            </div>
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              Canopy Analytics
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              City-wide forest health indices, species biodiversity, and ward comparative analytics.
+            </p>
           </div>
 
           {/* Action Controls */}
@@ -138,85 +131,65 @@ export default function ExecutiveAnalyticsDashboard() {
               size="sm"
               onClick={handleRefreshViews}
               disabled={refreshing || loading}
-              className="gap-1.5 text-xs border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="gap-1.5 text-xs rounded-full px-4"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              Refresh Materialized View
+              Refresh Views
             </Button>
 
             <Button
               size="sm"
               onClick={handleDownloadCsv}
-              className="gap-1.5 text-xs bg-slate-950 hover:bg-slate-800 text-white font-medium"
+              className="gap-1.5 text-xs bg-[#1e3a42] hover:bg-[#162d33] text-white font-medium rounded-full px-4"
             >
               <Download className="h-3.5 w-3.5" />
-              Export Municipal CSV
+              Export CSV
             </Button>
           </div>
         </div>
 
-        {/* 4 Hero KPI Cards */}
+        {/* Flat Overview Summary Strip */}
         {kpis && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="bg-white border-slate-200 shadow-xs">
-              <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                  Managed Canopy Trees
-                  <Trees className="h-4 w-4 text-slate-600" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-slate-900">
-                  {kpis.total_managed_trees.toLocaleString()} Trees
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-slate-500">Across {kpis.total_covered_wards} municipal wards</p>
-              </CardContent>
-            </Card>
+          <div className="rounded-2xl border border-slate-200/80 bg-[#fafafa] p-4 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-0 md:divide-x md:divide-slate-200/80">
+            <div className="md:pr-4">
+              <div className="text-xs text-slate-500">Managed Canopy</div>
+              <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
+                {kpis.total_managed_trees.toLocaleString()}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                Across {kpis.total_covered_wards} wards
+              </div>
+            </div>
 
-            <Card className="bg-white border-slate-200 shadow-xs">
-              <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                  Forest Health Index
-                  <Activity className="h-4 w-4 text-slate-600" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-slate-900">
-                  {kpis.forest_health_index_pct}%
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-slate-500">Avg condition: {kpis.city_avg_condition_score} / 5.0</p>
-              </CardContent>
-            </Card>
+            <div className="md:px-4">
+              <div className="text-xs text-slate-500">Forest Health Index</div>
+              <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
+                {kpis.forest_health_index_pct}%
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                Avg condition {kpis.city_avg_condition_score} / 5.0
+              </div>
+            </div>
 
-            <Card className="bg-white border-slate-200 shadow-xs">
-              <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                  Active Contagion Alerts
-                  <ShieldAlert className="h-4 w-4 text-red-600" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-red-700">
-                  {kpis.active_contagion_alerts} Outbreaks
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-slate-500">Flagged by HNSW vector trigger</p>
-              </CardContent>
-            </Card>
+            <div className="md:px-4">
+              <div className="text-xs text-slate-500">Active Contagion Alerts</div>
+              <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
+                {kpis.active_contagion_alerts}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                HNSW vector trigger
+              </div>
+            </div>
 
-            <Card className="bg-white border-slate-200 shadow-xs">
-              <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500 flex items-center justify-between">
-                  Overdue Inspections
-                  <Clock className="h-4 w-4 text-amber-500" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-amber-700">
-                  {kpis.overdue_inspections_count} Due
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-slate-500">&gt; 180 days since last transect</p>
-              </CardContent>
-            </Card>
+            <div className="md:pl-4">
+              <div className="text-xs text-slate-500">Overdue Inspections</div>
+              <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">
+                {kpis.overdue_inspections_count}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                &gt; 180 days since transect
+              </div>
+            </div>
           </div>
         )}
 
