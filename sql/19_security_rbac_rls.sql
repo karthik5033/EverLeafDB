@@ -30,7 +30,7 @@ RETURNS user_role AS $$
 BEGIN
     RETURN NULLIF(current_setting('app.current_user_role', true), '')::user_role;
 EXCEPTION WHEN OTHERS THEN
-    RETURN 'citizen_reporter'::user_role;
+    RETURN NULL;
 END;
 $$ LANGUAGE plpgsql STABLE;
 
@@ -44,7 +44,7 @@ END;
 $$ LANGUAGE plpgsql STABLE;
 
 -- ----------------------------------------------------------------------------
--- 2. Session Context Setter
+-- 2. Session Context Setter (Transaction-Local)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_set_app_session_context(
     IN p_user_id UUID,
@@ -54,13 +54,9 @@ CREATE OR REPLACE PROCEDURE sp_set_app_session_context(
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    PERFORM set_config('app.current_user_id', p_user_id::TEXT, false);
-    PERFORM set_config('app.current_user_role', p_role::TEXT, false);
-    IF p_ward_id IS NOT NULL THEN
-        PERFORM set_config('app.current_user_ward', p_ward_id, false);
-    ELSE
-        PERFORM set_config('app.current_user_ward', '', false);
-    END IF;
+    PERFORM set_config('app.current_user_id', COALESCE(p_user_id::TEXT, ''), true);
+    PERFORM set_config('app.current_user_role', COALESCE(p_role::TEXT, ''), true);
+    PERFORM set_config('app.current_user_ward', COALESCE(p_ward_id, ''), true);
 END;
 $$;
 
@@ -100,33 +96,27 @@ USING (
     fn_current_app_user_role() = 'field_inspector'
 );
 
--- 4c. Field Inspector: Can only register trees in their assigned ward
+-- 4c. Field Inspector: Can only register trees in their assigned ward (exact match, deny missing ward)
 CREATE POLICY policy_trees_field_inspector_insert ON trees
 FOR INSERT
 WITH CHECK (
     fn_current_app_user_role() = 'field_inspector'
-    AND (
-        fn_current_app_user_ward() IS NULL
-        OR ward_id::TEXT = fn_current_app_user_ward()
-    )
+    AND fn_current_app_user_ward() IS NOT NULL
+    AND ward_id::TEXT = fn_current_app_user_ward()
 );
 
--- 4d. Field Inspector: Can only update trees in their assigned ward
+-- 4d. Field Inspector: Can only update trees in their assigned ward (exact match, deny missing ward)
 CREATE POLICY policy_trees_field_inspector_update ON trees
 FOR UPDATE
 USING (
     fn_current_app_user_role() = 'field_inspector'
-    AND (
-        fn_current_app_user_ward() IS NULL
-        OR ward_id::TEXT = fn_current_app_user_ward()
-    )
+    AND fn_current_app_user_ward() IS NOT NULL
+    AND ward_id::TEXT = fn_current_app_user_ward()
 )
 WITH CHECK (
     fn_current_app_user_role() = 'field_inspector'
-    AND (
-        fn_current_app_user_ward() IS NULL
-        OR ward_id::TEXT = fn_current_app_user_ward()
-    )
+    AND fn_current_app_user_ward() IS NOT NULL
+    AND ward_id::TEXT = fn_current_app_user_ward()
 );
 
 -- 4e. Citizen Reporter: Read-only access to tree catalog
@@ -162,17 +152,13 @@ CREATE POLICY policy_inspections_inspector_insert ON inspections
 FOR INSERT
 WITH CHECK (
     fn_current_app_user_role() = 'field_inspector'
-    AND (
-        inspector_id = fn_current_app_user_id()
-        OR fn_current_app_user_id() IS NULL
-    )
+    AND fn_current_app_user_id() IS NOT NULL
+    AND inspector_id = fn_current_app_user_id()
+    AND fn_current_app_user_ward() IS NOT NULL
     AND EXISTS (
         SELECT 1 FROM trees t
         WHERE t.tree_id = inspections.tree_id
-        AND (
-            fn_current_app_user_ward() IS NULL
-            OR t.ward_id::TEXT = fn_current_app_user_ward()
-        )
+        AND t.ward_id::TEXT = fn_current_app_user_ward()
     )
 );
 
@@ -194,13 +180,20 @@ CREATE POLICY policy_work_orders_inspector ON work_orders
 FOR ALL
 USING (
     fn_current_app_user_role() = 'field_inspector'
+    AND fn_current_app_user_ward() IS NOT NULL
     AND EXISTS (
         SELECT 1 FROM trees t
         WHERE t.tree_id = work_orders.tree_id
-        AND (
-            fn_current_app_user_ward() IS NULL
-            OR t.ward_id::TEXT = fn_current_app_user_ward()
-        )
+        AND t.ward_id::TEXT = fn_current_app_user_ward()
+    )
+)
+WITH CHECK (
+    fn_current_app_user_role() = 'field_inspector'
+    AND fn_current_app_user_ward() IS NOT NULL
+    AND EXISTS (
+        SELECT 1 FROM trees t
+        WHERE t.tree_id = work_orders.tree_id
+        AND t.ward_id::TEXT = fn_current_app_user_ward()
     )
 );
 
@@ -232,12 +225,12 @@ BEGIN
         IF p_action = 'SELECT' THEN
             v_auth := TRUE;
             v_policy := 'policy_trees_field_inspector_select (Catalog Browse)';
-        ELSIF p_user_ward IS NULL OR p_user_ward = p_target_ward THEN
+        ELSIF p_user_ward IS NOT NULL AND p_user_ward <> '' AND p_user_ward = p_target_ward THEN
             v_auth := TRUE;
             v_policy := 'policy_trees_field_inspector_insert (Assigned Ward Match)';
         ELSE
             v_auth := FALSE;
-            v_policy := 'policy_trees_field_inspector_insert (DENIED: Cross-Ward Isolation)';
+            v_policy := 'policy_trees_field_inspector_insert (DENIED: Missing or Cross-Ward Context)';
         END IF;
     ELSIF p_role = 'citizen_reporter' THEN
         IF p_action = 'SELECT' THEN

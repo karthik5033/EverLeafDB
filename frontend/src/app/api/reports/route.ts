@@ -3,15 +3,17 @@ import {
   submitCitizenReport,
   lookupCitizenReport,
   listCitizenReports,
+  toPublicCitizenReport,
   CreateCitizenReportInput
 } from "@/lib/citizen-reporting";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const trackingCode = searchParams.get("code");
 
-    // Case 1: Public tracking lookup by code
+    // Case 1: Public tracking lookup by code (non-sensitive fields only)
     if (trackingCode) {
       const report = lookupCitizenReport(trackingCode);
       if (!report) {
@@ -25,11 +27,16 @@ export async function GET(request: NextRequest) {
       }
       return NextResponse.json({
         success: true,
-        report
+        report: toPublicCitizenReport(report)
       });
     }
 
-    // Case 2: Supervisor triage queue filter list
+    // Case 2: Supervisor triage queue filter list (authorized staff only)
+    const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const wardId = searchParams.get("ward_id") || undefined;
     const status = searchParams.get("status") || undefined;
     const urgency = searchParams.get("urgency") || undefined;
@@ -47,11 +54,12 @@ export async function GET(request: NextRequest) {
       count: reports.length,
       reports
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to process citizen reports request.";
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to process citizen reports request."
+        error: message
       },
       { status: 500 }
     );
@@ -78,15 +86,16 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         message: "Community tree hazard report submitted successfully.",
-        report
+        report: toPublicCitizenReport(report)
       },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to submit citizen report.";
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to submit citizen report."
+        error: message
       },
       { status: 400 }
     );

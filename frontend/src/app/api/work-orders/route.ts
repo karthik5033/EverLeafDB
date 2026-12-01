@@ -5,8 +5,12 @@ import {
   reassignWorkOrderCrew,
   WorkOrderFilterParams
 } from "@/lib/work-order-engine";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const assignedCrew = searchParams.get("assigned_crew") || undefined;
@@ -51,6 +55,9 @@ ORDER BY
 }
 
 export async function PATCH(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json().catch(() => ({}));
     const { order_id, new_status, new_crew, actor_id = "user_supervisor_01", notes } = body;

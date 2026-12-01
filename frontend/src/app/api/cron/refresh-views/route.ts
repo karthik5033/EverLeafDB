@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refreshWardHealthSummaryConcurrently } from "@/lib/materialized-views";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json().catch(() => ({}));
     const actorId = body.actor_id || "cron_background_worker";
@@ -24,6 +28,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const result = refreshWardHealthSummaryConcurrently("cron_scheduled_get");
     return NextResponse.json({

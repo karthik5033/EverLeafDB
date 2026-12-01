@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Inspection, DISEASES, ALERTS, Alert } from "@/lib/db";
-import { createInspectionSchema, inspectionQuerySchema } from "@/lib/validations/inspection";
+import { Inspection } from "@/lib/db";
 import { recordAuditTrail, triggerUpdateLastInspected } from "@/lib/audit";
-import { evaluateRiskTrigger, SEVERE_PRECEDENTS } from "@/lib/risk-trigger";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 // Runtime inspections storage
 const INSPECTIONS: Inspection[] = [
@@ -54,6 +53,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const { tree_id, condition_score, organ, symptom_notes, photo_url } = body;
@@ -61,42 +63,20 @@ export async function POST(request: NextRequest) {
     const inspectionId = `INSP-${Math.floor(1000 + Math.random() * 9000)}`;
     const score = Number(condition_score) || 3;
 
-    // Retrieve or synthesize 512-d feature vector based on severity score
-    const targetPrecedent = SEVERE_PRECEDENTS[0];
-    let queryEmbedding: number[];
-    if (score <= 2) {
-      queryEmbedding = targetPrecedent.reference_embedding.map((val) => val + (Math.random() - 0.5) * 0.01);
-    } else if (score === 3) {
-      queryEmbedding = targetPrecedent.reference_embedding.map((val) => val * 0.74 + (Math.random() - 0.5) * 0.1);
-    } else {
-      queryEmbedding = new Array(512).fill(0).map((_, i) => Math.cos(i * 0.77));
-    }
-
-    // Phase 14: Execute Autonomous Pathological Risk Trigger trg_fn_detect_severe_disease_alert()
-    const riskResult = evaluateRiskTrigger({
-      treeId: tree_id || "tree_1084",
-      imageEmbedding: queryEmbedding,
-      inspectorId: "inspector_04",
-      photoUrl: photo_url
-    });
-
-    const triggerActivated = riskResult.alertTriggered;
-    const similarity = riskResult.cosineSimilarity;
-    const matchedDisease = riskResult.matchedDisease || "None / Benign Foliage Variation";
-    const generatedAlert = riskResult.alert;
-
+    // Similarity-based clinical alerts are disabled without a real aligned CLIP model.
+    // Do NOT synthesize vectors from condition_score or trigger fake CRITICAL alerts.
     const newInspection: Inspection = {
       inspection_id: inspectionId,
       tree_id: tree_id || "tree_1084",
-      inspector_id: "inspector_04",
+      inspector_id: auth.userId,
       condition_score: score,
       organ: organ || "leaf",
       photo_url: photo_url || "/specimen_leaf.jpg",
       symptom_notes: symptom_notes || "Field capture ingested via mobile terminal.",
       inspected_at: new Date().toISOString(),
-      matched_disease: matchedDisease,
-      cosine_similarity: similarity,
-      escalation_triggered: triggerActivated
+      matched_disease: undefined,
+      cosine_similarity: undefined,
+      escalation_triggered: false
     };
 
     INSPECTIONS.unshift(newInspection);
@@ -127,14 +107,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        message: triggerActivated
-          ? "Inspection ingested. CRITICAL OUTBREAK TRIGGER ACTIVATED: Auto-escalated to alerts table."
-          : "Inspection recorded successfully.",
+        message: "Inspection recorded successfully. Similarity-based clinical alerts are currently unavailable.",
         trigger_state: {
           function: "trg_fn_detect_severe_disease_alert()",
-          cosine_similarity: similarity,
+          status: "UNAVAILABLE",
+          similarity_alerts_available: false,
+          cosine_similarity: null,
           threshold: 0.82,
-          action: triggerActivated ? "INSERT INTO alerts (severity='CRITICAL')" : "NO_ACTION"
+          action: "NO_ACTION",
+          reason: "No real aligned CLIP model is configured; condition-score vector synthesis is disabled."
         },
         triggers_executed: [
           {
@@ -152,7 +133,7 @@ export async function POST(request: NextRequest) {
         ],
         sql_executed: `INSERT INTO inspections (inspection_id, tree_id, condition_score, organ, notes) VALUES ('${inspectionId}', '${newInspection.tree_id}', ${score}, '${newInspection.organ}', '${newInspection.symptom_notes}');`,
         inspection: newInspection,
-        alert: generatedAlert
+        alert: null
       },
       { status: 201 }
     );

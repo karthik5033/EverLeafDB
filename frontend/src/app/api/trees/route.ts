@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TREES, WARDS, Tree } from "@/lib/db";
 import { stDistanceMeters, stContains, verifyTreeWithinWard, pointToWkt, LngLat } from "@/lib/gis";
-import { createTreeSchema, treeQuerySchema } from "@/lib/validations/tree";
-
-// In-memory runtime state
-const currentTrees: Tree[] = [...TREES];
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -15,7 +12,7 @@ export async function GET(request: NextRequest) {
   const nearLng = searchParams.get("near_lng") ? parseFloat(searchParams.get("near_lng")!) : null;
   const radiusMeters = searchParams.get("radius_m") ? parseFloat(searchParams.get("radius_m")!) : null;
 
-  let results = [...currentTrees];
+  let results = [...TREES];
 
   // 1. Relational filters
   if (wardId) {
@@ -60,6 +57,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const { species_common, species_scientific, latitude, longitude, height_m, dbh_cm, condition_score, ward_id } = body;
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       active_alerts_count: 0
     };
 
-    currentTrees.unshift(newTree);
+    TREES.unshift(newTree);
 
     return NextResponse.json(
       {

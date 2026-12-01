@@ -1093,27 +1093,32 @@ Calibrating cosine similarity alert cutoff against false-positive rate:
 
 ```
 EverLeafDB/
-├── README.md               <-- Master DBMS documentation, ER diagrams, queries
-├── PRD.md                  <-- Product Requirements Document (Scope, Personas, Features)
-├── TRD.md                  <-- Technical Requirements Document (DDL, Architecture, APIs)
-├── sql/
-│   ├── 01_schema.sql       <-- Extensions, 3NF tables, constraints
-│   ├── 02_spatial.sql      <-- PostGIS ward polygons and spatial indexes
-│   ├── 03_vector.sql       <-- pgvector columns, HNSW index definitions
-│   ├── 04_triggers.sql     <-- Risk detection, audit logging, last-inspected triggers
-│   ├── 05_procedures.sql   <-- Atomic stored procedures
-│   ├── 06_views.sql        <-- Materialized and dynamic dashboard views
-│   ├── 07_seed_data.sql    <-- Realistic synthetic trees, species, diseases, embeddings
-│   └── 08_sample_queries.sql <-- The 6 comprehensive hybrid queries
-├── server/
-│   ├── app/
-│   │   ├── main.py         <-- FastAPI Application Entrypoint
-│   │   ├── models/         <-- CLIP inference & vector generator
-│   │   ├── routers/        <-- Endpoints for trees, inspections, search
-│   │   └── security.py     <-- JWT Auth & RLS Context injector
+├── README.md                              <-- Master DBMS documentation, ER diagrams, queries
+├── PRD.md                                 <-- Product Requirements Document (Scope, Personas, Features)
+├── TRD.md                                 <-- Technical Requirements Document (DDL, Architecture, APIs)
+├── frontend/                              <-- Next.js App Router UI & API routes
+│   ├── package.json
+│   └── src/
+├── sql/                                   <-- PostgreSQL 16 + PostGIS + pgvector DDL, triggers, views, RLS
+│   ├── 01_schema.sql                      <-- Extensions, 3NF tables, constraints
+│   ├── 02_postgis_spatial.sql             <-- PostGIS ward polygons and spatial indexes
+│   ├── 03_pgvector_hnsw.sql               <-- pgvector columns, HNSW index definitions
+│   ├── 04_seed_taxonomy.sql               <-- Species, diseases, treatments seed data
+│   ├── 05_seed_wards.sql                  <-- Municipal ward boundaries seed data
+│   ├── 06_triggers_core.sql               <-- Core audit and inspection triggers
+│   ├── 07_trigger_risk_detection.sql      <-- Risk detection trigger
+│   ├── 08_case_based_reasoning.sql        <-- Case-based precedent functions
+│   ├── 09_hybrid_query_1_nearby_similar.sql .. 13_hybrid_queries_5_6_overdue_mortality.sql
+│   ├── 14_clinical_triage_views.sql .. 18_executive_analytics_dashboard.sql
+│   ├── 19_security_rbac_rls.sql           <-- RBAC & Row-Level Security policies
+│   ├── 20_citizen_reporting.sql           <-- Citizen hazard reporting schema
+│   └── 21_system_auditing_backup.sql      <-- Auditing & backup metadata
+├── embedding_worker/
+│   ├── app.py                             <-- FastAPI embedding service
 │   └── requirements.txt
+├── scripts/                               <-- TypeScript & Python verification/seed scripts
 └── tests/
-    └── benchmark_test.py   <-- Automated Precision@k and latency benchmarking
+    └── benchmark_suite.py                 <-- Automated Precision@k and latency benchmarking
 ```
 
 ### Quickstart Setup
@@ -1127,15 +1132,23 @@ docker run -d \
   -p 5432:5432 \
   pgvector/pgvector:pg16
 
-# 2. Connect and install PostGIS inside container
-docker exec -it everleafdb psql -U everleaf_admin -d everleafdb -c "CREATE EXTENSION postgis; CREATE EXTENSION vector;"
+# 2. Connect and install PostGIS & pgvector inside container
+docker exec -it everleafdb psql -U everleaf_admin -d everleafdb -c "CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS vector;"
 
-# 3. Apply EverLeafDB Schema Scripts
+# 3. Apply EverLeafDB Schema & Seed Scripts
 psql -h localhost -U everleaf_admin -d everleafdb -f sql/01_schema.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/04_triggers.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/05_procedures.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/06_views.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/07_seed_data.sql
+psql -h localhost -U everleaf_admin -d everleafdb -f sql/02_postgis_spatial.sql
+psql -h localhost -U everleaf_admin -d everleafdb -f sql/03_pgvector_hnsw.sql
+psql -h localhost -U everleaf_admin -d everleafdb -f sql/04_seed_taxonomy.sql
+psql -h localhost -U everleaf_admin -d everleafdb -f sql/05_seed_wards.sql
+psql -h localhost -U everleaf_admin -d everleafdb -f sql/06_triggers_core.sql
+psql -h localhost -U everleaf_admin -d everleafdb -f sql/19_security_rbac_rls.sql
+psql -h localhost -U everleaf_admin -d everleafdb -f sql/20_citizen_reporting.sql
+
+# 4. Start the Next.js Frontend
+cd frontend
+npm install
+npm run dev
 ```
 
 ---

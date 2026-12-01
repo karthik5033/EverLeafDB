@@ -90,9 +90,10 @@ def extract_features_from_image(image: Image.Image) -> List[float]:
 @app.get("/health")
 def health_check():
     return {
-        "status": "healthy",
-        "service": "EverLeafDB CLIP Embedding Worker",
-        "model": "openai/clip-vit-base-patch32",
+        "status": "degraded",
+        "service": "EverLeafDB Embedding Worker",
+        "clip_available": False,
+        "model": "unavailable (non-CLIP heuristic only)",
         "dimension": EMBEDDING_DIM,
         "input_resolution": "224x224x3",
         "l2_normalized": True
@@ -101,52 +102,22 @@ def health_check():
 @app.post("/embed", response_model=ImageEmbedResponse)
 async def embed_image(file: UploadFile = File(...)):
     """
-    Extracts 512-dimensional L2-normalized vector from uploaded botanical photo.
+    CLIP ViT-B/32 inference is unavailable because no aligned CLIP model is installed.
+    Color-statistic/hash vectors are disabled so they are not presented as CLIP embeddings.
     """
-    if not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Uploaded file must be a valid image format.")
-
-    try:
-        contents = await file.read()
-        image = Image.open(io.BytesIO(contents))
-        embedding = extract_features_from_image(image)
-
-        # Compute empirical L2 norm to verify unit magnitude
-        calc_norm = math.sqrt(sum(x * x for x in embedding))
-
-        return ImageEmbedResponse(
-            status="success",
-            dimension=len(embedding),
-            l2_norm=round(calc_norm, 4),
-            embedding=embedding
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Inference failed: {str(e)}")
+    raise HTTPException(
+        status_code=503,
+        detail="Real aligned CLIP ViT-B/32 model is not installed in embedding_worker; heuristic vectors are disabled for clinical similarity."
+    )
 
 @app.post("/embed/text", response_model=ImageEmbedResponse)
 async def embed_text(req: TextEmbedRequest):
     """
-    Extracts 512-dimensional vector from diagnostic text notes for cross-modal comparison.
+    CLIP text encoding is unavailable because no aligned CLIP model is installed.
     """
-    h = hashlib.sha256(req.text.encode("utf-8")).digest()
-    features = np.zeros(EMBEDDING_DIM, dtype=np.float32)
-
-    for i in range(EMBEDDING_DIM):
-        byte_val = h[i % len(h)]
-        features[i] = math.sin((byte_val / 255.0) * (i + 1) * 0.314)
-
-    norm = np.linalg.norm(features)
-    if norm > 0:
-        features = features / norm
-
-    embedding = [round(float(x), 6) for x in features]
-    calc_norm = math.sqrt(sum(x * x for x in embedding))
-
-    return ImageEmbedResponse(
-        status="success",
-        dimension=len(embedding),
-        l2_norm=round(calc_norm, 4),
-        embedding=embedding
+    raise HTTPException(
+        status_code=503,
+        detail="Real aligned CLIP ViT-B/32 text encoder is not installed in embedding_worker; hash vectors are disabled."
     )
 
 if __name__ == "__main__":

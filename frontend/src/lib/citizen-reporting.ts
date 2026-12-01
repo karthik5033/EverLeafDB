@@ -53,6 +53,51 @@ export interface CitizenReport {
   is_sla_breached: boolean;
 }
 
+export interface PublicCitizenReport {
+  report_id: string;
+  tracking_code: string;
+  latitude: number;
+  longitude: number;
+  ward_id: number;
+  ward_name: string;
+  ward_zone: string;
+  address_landmark: string;
+  hazard_category: CitizenHazardCategory;
+  urgency_level: CitizenUrgencyLevel;
+  description: string;
+  photo_url?: string;
+  status: CitizenReportStatus;
+  created_at: string;
+  resolved_at?: string | null;
+  elapsed_hours: number;
+  is_sla_breached: boolean;
+}
+
+/**
+ * Strips reporter PII and internal supervisor notes for public tracking responses.
+ */
+export function toPublicCitizenReport(report: CitizenReport): PublicCitizenReport {
+  return {
+    report_id: report.report_id,
+    tracking_code: report.tracking_code,
+    latitude: report.latitude,
+    longitude: report.longitude,
+    ward_id: report.ward_id,
+    ward_name: report.ward_name,
+    ward_zone: report.ward_zone,
+    address_landmark: report.address_landmark,
+    hazard_category: report.hazard_category,
+    urgency_level: report.urgency_level,
+    description: report.description,
+    photo_url: report.photo_url,
+    status: report.status,
+    created_at: report.created_at,
+    resolved_at: report.resolved_at,
+    elapsed_hours: report.elapsed_hours,
+    is_sla_breached: report.is_sla_breached
+  };
+}
+
 export interface CreateCitizenReportInput {
   reporter_name?: string;
   reporter_phone?: string;

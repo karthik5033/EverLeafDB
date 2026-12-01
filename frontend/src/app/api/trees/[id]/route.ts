@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TREES, WARDS, Tree, SPECIES_SEED } from "@/lib/db";
 import { pointToWkt, stDistanceMeters, verifyTreeWithinWard, stContains, LngLat } from "@/lib/gis";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(
   request: NextRequest,
@@ -42,6 +43,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const { id } = await params;
     const treeIndex = TREES.findIndex((t) => t.tree_id.toLowerCase() === id.toLowerCase());
@@ -110,6 +114,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  if (!auth.ok) return auth.response;
+
   const { id } = await params;
   const index = TREES.findIndex((t) => t.tree_id.toLowerCase() === id.toLowerCase());
 

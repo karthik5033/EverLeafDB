@@ -1,10 +1,73 @@
 import { NextRequest, NextResponse } from "next/server";
 import { saveUploadedImage, ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/storage";
-import { extractVisualEmbedding } from "@/lib/embedding";
+import { requireStaffAuth } from "@/lib/request-auth";
+
+// Allow up to 10MB image + 256KB multipart framing overhead
+export const MAX_MULTIPART_BODY_BYTES = MAX_FILE_SIZE_BYTES + 256 * 1024;
+
+export async function readBoundedBody(
+  request: NextRequest,
+  maxBytes: number
+): Promise<Buffer> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new PayloadTooLargeError(
+        `Request body (${(contentLength / (1024 * 1024)).toFixed(2)}MB) exceeds maximum allowed limit.`
+      );
+    }
+  }
+
+  if (!request.body) {
+    return Buffer.alloc(0);
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new PayloadTooLargeError(
+          `Request body exceeded maximum ${(maxBytes / (1024 * 1024)).toFixed(2)}MB limit during upload.`
+        );
+      }
+      chunks.push(Buffer.from(value));
+    }
+  }
+
+  return Buffer.concat(chunks, totalBytes);
+}
+
+class PayloadTooLargeError extends Error {}
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   try {
-    const formData = await request.formData();
+    const contentType = request.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("multipart/form-data")) {
+      return NextResponse.json(
+        { success: false, error: "Content-Type must be multipart/form-data." },
+        { status: 400 }
+      );
+    }
+
+    // Enforce hard request-body size limit before multipart parsing
+    const boundedBody = await readBoundedBody(request, MAX_MULTIPART_BODY_BYTES);
+    const boundedRequest = new Response(new Uint8Array(boundedBody), {
+      headers: { "content-type": contentType }
+    });
+    const formData = await boundedRequest.formData();
     const file = formData.get("file") as File | null;
 
     if (!file) {
@@ -14,7 +77,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Validate MIME type
     if (!ALLOWED_MIME_TYPES.has(file.type.toLowerCase())) {
       return NextResponse.json(
         {
@@ -25,7 +87,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Validate file size cap (10MB)
     if (file.size > MAX_FILE_SIZE_BYTES) {
       return NextResponse.json(
         {
@@ -36,19 +97,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Read buffer
-    const arrayBuffer = await file.arrayBuffer();
-    const rawBuffer = Buffer.from(arrayBuffer);
-
-    // 4. Save to persistent storage with Exif stripping and SHA-256 deduplication
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
     const storageResult = await saveUploadedImage(rawBuffer, file.name, file.type);
-
-    // 5. Extract 512-dimensional CLIP ViT-B/32 feature embedding
-    const embeddingResult = await extractVisualEmbedding(rawBuffer, file.name);
 
     return NextResponse.json({
       success: true,
-      message: "Inspection photograph securely ingested and vectorized.",
+      message: "Inspection photograph verified, re-encoded, and stored.",
       file: {
         public_url: storageResult.publicUrl,
         file_name: storageResult.fileName,
@@ -58,17 +112,27 @@ export async function POST(request: NextRequest) {
         exif_stripped: storageResult.exifStripped
       },
       vector: {
-        dimension: embeddingResult.dimension,
-        l2_norm: embeddingResult.l2_norm,
-        embedding_source: embeddingResult.source,
-        embedding: embeddingResult.embedding
+        available: false,
+        reason: "No real aligned CLIP embedding model is configured; visual similarity vectorization is unavailable."
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 413 }
+      );
+    }
+    const message = error instanceof Error ? error.message : "Failed to process image upload.";
+    const status =
+      message.includes("Invalid image") ||
+      message.includes("Unsupported") ||
+      message.includes("Malformed")
+        ? 400
+        : 500;
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to process image upload." },
-      { status: 500 }
+      { success: false, error: message },
+      { status }
     );
   }
 }
-

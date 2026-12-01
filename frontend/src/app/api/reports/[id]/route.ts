@@ -3,11 +3,17 @@ import {
   updateCitizenReportStatus,
   CitizenReportStatus
 } from "@/lib/citizen-reporting";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   try {
     const { id } = await params;
     const body = await request.json();
@@ -35,11 +41,12 @@ export async function PATCH(
       message: `Citizen report ${updated.tracking_code} updated to status '${status}'.`,
       report: updated
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to update citizen report.";
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to update citizen report."
+        error: message
       },
       { status: 400 }
     );

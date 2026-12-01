@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuditLogs, AUDIT_STORE, computeJsonbDiff } from "@/lib/audit";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const tableName = searchParams.get("table_name") || undefined;
   const recordId = searchParams.get("record_id") || undefined;

@@ -4,8 +4,12 @@ import {
   executeSupervisorTriageAction,
   SupervisorTriageActionParams
 } from "@/lib/triage-engine";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || undefined;
@@ -46,6 +50,9 @@ ORDER BY
 
 // Supervisor Clinical Triage & Stored Procedure Dispatch
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const {

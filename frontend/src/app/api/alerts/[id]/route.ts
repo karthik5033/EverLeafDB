@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTriageAlertById } from "@/lib/triage-engine";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const { id } = await params;
     const alert = getTriageAlertById(id);

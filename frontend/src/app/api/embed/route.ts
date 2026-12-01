@@ -1,34 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractVisualEmbedding, extractTextNotesEmbedding } from "@/lib/embedding";
-import { l2Norm } from "@/lib/vector";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const contentType = request.headers.get("content-type") || "";
 
-    // 1. JSON payload with text notes or image URL
     if (contentType.includes("application/json")) {
       const body = await request.json();
       const { text, notes, image_url } = body;
 
       if (text || notes) {
-        const textPayload = text || notes;
-        const embedding = extractTextNotesEmbedding(textPayload);
-        return NextResponse.json({
-          success: true,
-          type: "text_notes_embedding",
-          dimension: embedding.length,
-          l2_norm: Math.round(l2Norm(embedding) * 10000) / 10000,
-          model: "CLIP ViT-B/32 (Text Encoder)",
-          embedding
-        });
+        const res = extractTextNotesEmbedding(text || notes);
+        return NextResponse.json(
+          {
+            success: false,
+            available: false,
+            type: "text_notes_embedding",
+            error: res.reason
+          },
+          { status: 503 }
+        );
       }
 
       if (image_url) {
-        // Fetch remote or local image
         const imgRes = await fetch(image_url);
         const arrayBuf = await imgRes.arrayBuffer();
         const res = await extractVisualEmbedding(arrayBuf);
+        if (!res.available) {
+          return NextResponse.json(
+            {
+              success: false,
+              available: false,
+              type: "image_visual_embedding",
+              error: res.reason
+            },
+            { status: 503 }
+          );
+        }
         return NextResponse.json({
           success: true,
           type: "image_visual_embedding",
@@ -37,7 +49,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. Multipart form data with uploaded image file
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       const file = formData.get("file") as File | null;
@@ -51,6 +62,17 @@ export async function POST(request: NextRequest) {
 
       const buffer = await file.arrayBuffer();
       const res = await extractVisualEmbedding(buffer, file.name);
+      if (!res.available) {
+        return NextResponse.json(
+          {
+            success: false,
+            available: false,
+            type: "image_visual_embedding",
+            error: res.reason
+          },
+          { status: 503 }
+        );
+      }
 
       return NextResponse.json({
         success: true,
@@ -61,26 +83,15 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 3. Raw binary body
-    const arrayBuffer = await request.arrayBuffer();
-    if (arrayBuffer.byteLength > 0) {
-      const res = await extractVisualEmbedding(arrayBuffer);
-      return NextResponse.json({
-        success: true,
-        type: "binary_image_embedding",
-        ...res
-      });
-    }
-
     return NextResponse.json(
       { success: false, error: "Unsupported request format. Provide multipart image or JSON." },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Embedding generation failed";
     return NextResponse.json(
-      { success: false, error: error.message || "Embedding generation failed" },
+      { success: false, error: message },
       { status: 500 }
     );
   }
 }
-

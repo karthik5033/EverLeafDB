@@ -3,8 +3,12 @@ import {
   executeStoredProcedureDispatch,
   StoredProcedureDispatchParams
 } from "@/lib/stored-procedures";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json().catch(() => ({}));
     const {

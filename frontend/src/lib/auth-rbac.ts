@@ -274,8 +274,8 @@ SET LOCAL app.current_user_ward = '${user.assigned_ward_id || ""}';
       };
     }
 
-    // Mutations (INSERT, UPDATE) strictly require target_ward === assigned_ward_id
-    if (user.assigned_ward_id === target_ward) {
+    // Mutations (INSERT, UPDATE) strictly require non-empty assigned_ward_id === target_ward
+    if (Boolean(user.assigned_ward_id) && Boolean(target_ward) && user.assigned_ward_id === target_ward) {
       return {
         is_authorized: true,
         policy_enforced: `policy_${resource}_field_inspector_insert (Assigned Ward Match)`,

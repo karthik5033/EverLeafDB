@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeAutomatedBackup, BackupManifest } from "@/lib/backup-engine";
 import { AUDIT_STORE } from "@/lib/audit";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const manifest = executeAutomatedBackup("backups");
 
@@ -28,7 +32,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const recentBackupLogs = AUDIT_STORE.filter(
       (log) => log.table_name === "system_backups"

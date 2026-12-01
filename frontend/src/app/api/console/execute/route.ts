@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeSql } from "@/lib/query-engine";
+import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const { query } = await request.json();
     const cleanQuery = (query || "").trim();
