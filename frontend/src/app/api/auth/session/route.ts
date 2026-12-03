@@ -1,68 +1,27 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { SYSTEM_USERS } from "@/lib/auth-rbac";
 import {
-  SESSION_COOKIE_NAME,
-  getRequestSession,
   isRealAuthConfigured,
+  requireStaffAuth,
+  SESSION_COOKIE_NAME,
   signSessionToken,
+  verifyStaffPassword
 } from "@/lib/request-auth";
 
-function verifyStaffPasscode(provided: string): boolean {
-  const expected = process.env.EVERLEAF_STAFF_PASSCODE || "everleaf2026";
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
 export async function GET(request: NextRequest) {
-  if (!isRealAuthConfigured()) {
-    return NextResponse.json(
-      {
-        success: false,
-        authenticated: false,
-        auth_configured: false,
-        session: null,
-        error: "No real per-request authentication mechanism is configured.",
-      },
-      { status: 401 }
-    );
-  }
-
-  const verified = getRequestSession(request);
-  if (!verified) {
-    return NextResponse.json(
-      {
-        success: false,
-        authenticated: false,
-        auth_configured: true,
-        session: null,
-        error: "Not signed in.",
-      },
-      { status: 401 }
-    );
-  }
-
-  const user = SYSTEM_USERS.find((u) => u.user_id === verified.userId);
-  if (!user) {
-    return NextResponse.json(
-      {
-        success: false,
-        authenticated: false,
-        auth_configured: true,
-        session: null,
-        error: "Session user not found.",
-      },
-      { status: 401 }
-    );
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) {
+    return auth.response;
   }
 
   return NextResponse.json({
     success: true,
     authenticated: true,
     auth_configured: true,
-    session: { user },
+    session: {
+      user: auth.user,
+      expires_at: auth.expiresAt
+    }
   });
 }
 
@@ -74,77 +33,99 @@ export async function POST(request: NextRequest) {
         authenticated: false,
         auth_configured: false,
         error:
-          "Authentication is not configured: EVERLEAF_AUTH_SECRET is missing.",
+          "Authentication is not configured on the server (AUTH_SECRET / EVERLEAF_STAFF_PASSWORD_HASH missing)."
       },
       { status: 401 }
     );
   }
 
-  const body = await request.json().catch(() => ({}));
-  const portal = body.portal === "citizen" ? "citizen" : "authority";
+  try {
+    const body = await request.json().catch(() => ({}));
+    const userIdentifier = typeof body.user_id === "string" ? body.user_id.trim() : "";
+    const emailIdentifier = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password =
+      typeof body.password === "string"
+        ? body.password
+        : typeof body.passcode === "string"
+        ? body.passcode
+        : "";
 
-  let targetUser = SYSTEM_USERS.find((u) => u.role === "citizen_reporter");
-
-  if (portal === "authority") {
-    const userId = typeof body.user_id === "string" ? body.user_id : "";
-    const passcode = typeof body.passcode === "string" ? body.passcode : "";
-
-    if (!verifyStaffPasscode(passcode)) {
+    if ((!userIdentifier && !emailIdentifier) || !password) {
       return NextResponse.json(
-        { success: false, error: "Invalid authority passcode." },
+        {
+          success: false,
+          error: "Staff user_id (or email) and password are required."
+        },
+        { status: 400 }
+      );
+    }
+
+    const user = SYSTEM_USERS.find(
+      (u) =>
+        (userIdentifier && (u.user_id === userIdentifier || u.username === userIdentifier)) ||
+        (emailIdentifier && u.email.toLowerCase() === emailIdentifier)
+    );
+
+    if (!user || user.role === "citizen_reporter") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid staff credentials."
+        },
         { status: 401 }
       );
     }
 
-    const found = SYSTEM_USERS.find(
-      (u) => u.user_id === userId && u.role !== "citizen_reporter"
-    );
-    if (!found) {
+    if (!verifyStaffPassword(password)) {
       return NextResponse.json(
-        { success: false, error: "Selected authority account was not found." },
-        { status: 404 }
+        {
+          success: false,
+          error: "Invalid staff credentials."
+        },
+        { status: 401 }
       );
     }
-    targetUser = found;
+
+    const token = signSessionToken(user);
+    const response = NextResponse.json({
+      success: true,
+      authenticated: true,
+      auth_configured: true,
+      session: {
+        user,
+        expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString()
+      }
+    });
+
+    response.cookies.set({
+      name: SESSION_COOKIE_NAME,
+      value: token,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 8 * 3600
+    });
+
+    return response;
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Authentication failed.";
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
-
-  if (!targetUser) {
-    return NextResponse.json(
-      { success: false, error: "No matching account found." },
-      { status: 404 }
-    );
-  }
-
-  const token = signSessionToken({
-    userId: targetUser.user_id,
-    role: targetUser.role,
-    wardId: targetUser.assigned_ward_id,
-  });
-
-  const response = NextResponse.json({
-    success: true,
-    authenticated: true,
-    session: { user: targetUser },
-  });
-
-  response.cookies.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 12,
-    secure: process.env.NODE_ENV === "production",
-  });
-
-  return response;
 }
 
 export async function DELETE() {
-  const response = NextResponse.json({ success: true, authenticated: false });
-  response.cookies.set(SESSION_COOKIE_NAME, "", {
+  const response = NextResponse.json({
+    success: true,
+    authenticated: false
+  });
+  response.cookies.set({
+    name: SESSION_COOKIE_NAME,
+    value: "",
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 0,
+    maxAge: 0
   });
   return response;
 }

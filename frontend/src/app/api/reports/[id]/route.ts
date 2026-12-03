@@ -38,7 +38,8 @@ export async function PATCH(
     const updated = updateCitizenReportStatus(
       id,
       status as CitizenReportStatus,
-      supervisor_notes
+      supervisor_notes,
+      auth.userId
     );
     persistCitizenReports();
 

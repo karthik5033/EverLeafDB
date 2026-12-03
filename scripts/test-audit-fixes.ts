@@ -2,10 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { NextRequest } from "next/server";
 
-import { requireStaffAuth, isRealAuthConfigured } from "../frontend/src/lib/request-auth.ts";
+import {
+  requireStaffAuth,
+  isRealAuthConfigured,
+  signSessionToken,
+  verifySessionToken,
+  SESSION_COOKIE_NAME
+} from "../frontend/src/lib/request-auth.ts";
 import { evaluateRlsAccess, SYSTEM_USERS } from "../frontend/src/lib/auth-rbac.ts";
 import {
   saveUploadedImage,
@@ -16,6 +23,7 @@ import { extractVisualEmbedding, extractTextNotesEmbedding } from "../frontend/s
 import { evaluateRiskTrigger } from "../frontend/src/lib/risk-trigger.ts";
 import { TREES } from "../frontend/src/lib/db.ts";
 
+import { POST as postSession, GET as getSession } from "../frontend/src/app/api/auth/session/route.ts";
 import { GET as getReports, POST as postReport } from "../frontend/src/app/api/reports/route.ts";
 import { PATCH as patchReport } from "../frontend/src/app/api/reports/[id]/route.ts";
 import { POST as postUpload, readBoundedBody, MAX_MULTIPART_BODY_BYTES } from "../frontend/src/app/api/upload/route.ts";
@@ -25,6 +33,25 @@ import { POST as postSimilarity } from "../frontend/src/app/api/similarity/route
 import { GET as getPrecedents } from "../frontend/src/app/api/precedents/search/route.ts";
 import { GET as getAudit } from "../frontend/src/app/api/audit/route.ts";
 import { POST as postBackup } from "../frontend/src/app/api/admin/backup/route.ts";
+
+function withTempAuthEnv<T>(fn: (password: string) => Promise<T> | T): Promise<T> {
+  const prevSecret = process.env.AUTH_SECRET;
+  const prevHash = process.env.EVERLEAF_STAFF_PASSWORD_HASH;
+  const password = "test-staff-password-123";
+  const salt = "0123456789abcdef0123456789abcdef";
+  const hash = crypto.scryptSync(password, salt, 32).toString("hex");
+  process.env.AUTH_SECRET = "0123456789abcdef0123456789abcdef";
+  process.env.EVERLEAF_STAFF_PASSWORD_HASH = `${salt}:${hash}`;
+
+  return Promise.resolve()
+    .then(() => fn(password))
+    .finally(() => {
+      if (prevSecret === undefined) delete process.env.AUTH_SECRET;
+      else process.env.AUTH_SECRET = prevSecret;
+      if (prevHash === undefined) delete process.env.EVERLEAF_STAFF_PASSWORD_HASH;
+      else process.env.EVERLEAF_STAFF_PASSWORD_HASH = prevHash;
+    });
+}
 
 function makeValidPngWithTextChunk(): Buffer {
   const script = [
@@ -52,31 +79,92 @@ function makeValidJpeg(): Buffer {
   return execFileSync("python3", ["-c", script]);
 }
 
-test("Priority 1: fail-closed per-request auth rejects unauthenticated and mock-token requests", async () => {
-  assert.equal(isRealAuthConfigured(), false);
+test("Priority 1: fail-closed when unconfigured, verifies signed cookies & roles when configured", async () => {
+  // Without env secrets, auth must fail closed
+  const prevSecret = process.env.AUTH_SECRET;
+  const prevHash = process.env.EVERLEAF_STAFF_PASSWORD_HASH;
+  delete process.env.AUTH_SECRET;
+  delete process.env.EVERLEAF_STAFF_PASSWORD_HASH;
 
-  const req = new NextRequest("http://localhost/api/audit", {
-    headers: { authorization: "Bearer jwt_mock_admin_0001" }
-  });
-  const auth = requireStaffAuth(req, ["admin"]);
-  assert.equal(auth.ok, false);
-  if (!auth.ok) {
-    assert.equal(auth.response.status, 401);
+  try {
+    assert.equal(isRealAuthConfigured(), false);
+    const req = new NextRequest("http://localhost/api/audit", {
+      headers: { authorization: "Bearer jwt_mock_admin_0001" }
+    });
+    const auth = requireStaffAuth(req, ["admin"]);
+    assert.equal(auth.ok, false);
+    if (!auth.ok) assert.equal(auth.response.status, 401);
+    assert.equal((await getAudit(req)).status, 401);
+    assert.equal((await postBackup(new NextRequest("http://localhost/api/admin/backup", { method: "POST" }))).status, 401);
+  } finally {
+    if (prevSecret !== undefined) process.env.AUTH_SECRET = prevSecret;
+    if (prevHash !== undefined) process.env.EVERLEAF_STAFF_PASSWORD_HASH = prevHash;
   }
 
-  const auditRes = await getAudit(req);
-  assert.equal(auditRes.status, 401);
+  // With configured auth, test real login, signature verification, tampering, and role checks
+  await withTempAuthEnv(async (password) => {
+    assert.equal(isRealAuthConfigured(), true);
 
-  const backupRes = await postBackup(new NextRequest("http://localhost/api/admin/backup", { method: "POST" }));
-  assert.equal(backupRes.status, 401);
+    // Wrong password rejected
+    const badLogin = await postSession(
+      new NextRequest("http://localhost/api/auth/session", {
+        method: "POST",
+        body: JSON.stringify({ user_id: SYSTEM_USERS[0].user_id, password: "wrong-password" })
+      })
+    );
+    assert.equal(badLogin.status, 401);
+
+    // Citizen account rejected for staff login
+    const citizenLogin = await postSession(
+      new NextRequest("http://localhost/api/auth/session", {
+        method: "POST",
+        body: JSON.stringify({ user_id: SYSTEM_USERS[4].user_id, password })
+      })
+    );
+    assert.equal(citizenLogin.status, 401);
+
+    // Valid admin login issues signed HttpOnly cookie
+    const goodLogin = await postSession(
+      new NextRequest("http://localhost/api/auth/session", {
+        method: "POST",
+        body: JSON.stringify({ user_id: SYSTEM_USERS[0].user_id, password })
+      })
+    );
+    assert.equal(goodLogin.status, 200);
+    const cookieVal = goodLogin.cookies.get(SESSION_COOKIE_NAME)?.value;
+    assert.ok(cookieVal);
+
+    // Tampered token rejected
+    assert.equal(verifySessionToken(`${cookieVal}tamper`), null);
+    // Mock token rejected
+    assert.equal(verifySessionToken("jwt_mock_admin_0001"), null);
+
+    // Valid cookie succeeds on GET /api/auth/session & admin backup
+    const sessionCheck = await getSession(
+      new NextRequest("http://localhost/api/auth/session", {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${cookieVal}` }
+      })
+    );
+    assert.equal(sessionCheck.status, 200);
+
+    // Field inspector gets 403 on admin-only endpoint
+    const inspectorToken = signSessionToken(SYSTEM_USERS[2]);
+    const forbiddenRes = await postBackup(
+      new NextRequest("http://localhost/api/admin/backup", {
+        method: "POST",
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${inspectorToken}` }
+      })
+    );
+    assert.equal(forbiddenRes.status, 403);
+  });
 });
 
-test("Priority 2: citizen-report triage list restricted; public tracking strips PII and supervisor notes", async () => {
-  // Triage list without ?code= must fail closed
+test("Priority 2: citizen-report triage list restricted; submitted reports appear for signed-in staff; public tracking strips PII", async () => {
+  // Triage list without auth must fail closed
   const listRes = await getReports(new NextRequest("http://localhost/api/reports"));
   assert.equal(listRes.status, 401);
 
-  // Triage PATCH must fail closed
+  // Triage PATCH without auth must fail closed
   const patchRes = await patchReport(
     new NextRequest("http://localhost/api/reports/cr-8001-a1b2", {
       method: "PATCH",
@@ -97,7 +185,7 @@ test("Priority 2: citizen-report triage list restricted; public tracking strips 
   assert.equal("reporter_email" in trackJson.report, false);
   assert.equal("supervisor_notes" in trackJson.report, false);
 
-  // Public submission also returns non-sensitive receipt
+  // Public submission returns non-sensitive receipt AND appears in admin/supervisor report history
   const createRes = await postReport(
     new NextRequest("http://localhost/api/reports", {
       method: "POST",
@@ -118,6 +206,31 @@ test("Priority 2: citizen-report triage list restricted; public tracking strips 
   assert.equal("reporter_phone" in createJson.report, false);
   assert.equal("reporter_email" in createJson.report, false);
   assert.equal("reporter_name" in createJson.report, false);
+
+  await withTempAuthEnv(async () => {
+    const adminToken = signSessionToken(SYSTEM_USERS[0]);
+    const adminListRes = await getReports(
+      new NextRequest("http://localhost/api/reports", {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${adminToken}` }
+      })
+    );
+    assert.equal(adminListRes.status, 200);
+    const adminListJson = await adminListRes.json();
+    const found = adminListJson.reports.find(
+      (r: { tracking_code: string }) => r.tracking_code === createJson.report.tracking_code
+    );
+    assert.ok(found, "Submitted citizen report must appear in admin report history");
+    assert.equal(found.reporter_name, "Private Name");
+  });
+
+  // Clean up test report from in-memory store and persisted JSON file
+  const { CITIZEN_REPORTS_STORE } = await import("../frontend/src/lib/citizen-reporting.ts");
+  const { persistCitizenReports } = await import("../frontend/src/lib/citizen-reports-persistence.ts");
+  const testIdx = CITIZEN_REPORTS_STORE.findIndex((r) => r.tracking_code === createJson.report.tracking_code);
+  if (testIdx !== -1) {
+    CITIZEN_REPORTS_STORE.splice(testIdx, 1);
+    persistCitizenReports();
+  }
 });
 
 test("Priority 3: upload verifies content, re-encodes to fixed safe ext, strips PNG metadata, bounds body", async () => {

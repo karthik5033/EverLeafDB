@@ -103,6 +103,11 @@ const NAV_SECTIONS: NavSection[] = [
         icon: ClipboardList
       },
       {
+        title: "Citizen Reports",
+        href: "/admin/reports",
+        icon: Megaphone
+      },
+      {
         title: "System Audit",
         href: "/admin/audit",
         icon: ShieldCheck

@@ -7,50 +7,23 @@ import { Trees, ArrowRight, User, ShieldCheck } from "lucide-react";
 import { SYSTEM_USERS } from "@/lib/auth-rbac";
 
 const AUTHORITY_USERS = SYSTEM_USERS.filter((u) => u.role !== "citizen_reporter");
-const CITIZEN_USER = SYSTEM_USERS.find((u) => u.role === "citizen_reporter")!;
 
 export default function LoginPage() {
   const router = useRouter();
   const [portal, setPortal] = useState<"citizen" | "authority">("citizen");
 
-  // Citizen state
-  const [citizenName, setCitizenName] = useState("");
-  const [citizenEmail, setCitizenEmail] = useState("");
-
   // Authority state
   const [selectedAuthorityId, setSelectedAuthorityId] = useState(
     AUTHORITY_USERS[0]?.user_id || ""
   );
-  const [passcode, setPasscode] = useState("everleaf2026");
+  const [passcode, setPasscode] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleCitizenSubmit = async (e: React.FormEvent) => {
+  const handleCitizenSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          portal: "citizen",
-          user_id: CITIZEN_USER.user_id,
-          name: citizenName,
-          email: citizenEmail,
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Unable to start citizen session.");
-      }
-      router.push("/report");
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Sign-in failed.");
-    } finally {
-      setSubmitting(false);
-    }
+    router.push("/report");
   };
 
   const handleAuthoritySubmit = async (e: React.FormEvent) => {
@@ -163,42 +136,15 @@ export default function LoginPage() {
             {portal === "citizen" ? (
               <form onSubmit={handleCitizenSubmit} className="space-y-4">
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  For residents and community stewards. Report hazardous trees or
-                  track existing municipal submissions.
+                  For residents and community stewards. Public hazard reporting and tracking
+                  do not require an account.
                 </p>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-slate-700">
-                    Your Name
-                  </label>
-                  <input
-                    type="text"
-                    value={citizenName}
-                    onChange={(e) => setCitizenName(e.target.value)}
-                    placeholder="Ananya Sen"
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-slate-700">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={citizenEmail}
-                    onChange={(e) => setCitizenEmail(e.target.value)}
-                    placeholder="resident@example.com"
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900"
-                  />
-                </div>
 
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors disabled:opacity-50"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors"
                 >
-                  {submitting ? "Opening Portal..." : "Continue to Citizen Portal"}
+                  Continue to Citizen Portal
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </form>
@@ -240,18 +186,16 @@ export default function LoginPage() {
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-slate-700">
-                    Passcode
+                    Staff Password
                   </label>
                   <input
                     type="password"
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
-                    placeholder="everleaf2026"
+                    placeholder="Enter staff password"
+                    required
                     className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   />
-                  <p className="text-[11px] text-slate-400">
-                    Demo passcode: <span className="font-mono text-slate-600">everleaf2026</span>
-                  </p>
                 </div>
 
                 <button

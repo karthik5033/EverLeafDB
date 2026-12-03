@@ -112,9 +112,9 @@ export interface CreateCitizenReportInput {
 }
 
 // ----------------------------------------------------------------------------
-// Seed Data: Realistic Community Tree Hazard Reports
+// Seed Data: Realistic Community Tree Hazard Reports (shared via globalThis in single process)
 // ----------------------------------------------------------------------------
-export const CITIZEN_REPORTS_STORE: CitizenReport[] = [
+const SEEDED_CITIZEN_REPORTS: CitizenReport[] = [
   {
     report_id: "cr-8001-a1b2",
     tracking_code: "CR-2025-7841",
@@ -208,6 +208,14 @@ export const CITIZEN_REPORTS_STORE: CitizenReport[] = [
     is_sla_breached: false
   }
 ];
+
+const globalForReports = globalThis as unknown as {
+  __everleafCitizenReportsStore?: CitizenReport[];
+};
+
+export const CITIZEN_REPORTS_STORE: CitizenReport[] =
+  globalForReports.__everleafCitizenReportsStore ??
+  (globalForReports.__everleafCitizenReportsStore = SEEDED_CITIZEN_REPORTS);
 
 /**
  * Assigns municipal ward using PostGIS ST_Contains point-in-polygon algorithm.
@@ -425,7 +433,8 @@ export function listCitizenReports(filters?: {
 export function updateCitizenReportStatus(
   reportId: string,
   newStatus: CitizenReportStatus,
-  supervisorNotes?: string
+  supervisorNotes?: string,
+  actorUserId = "00000000-0000-0000-0000-000000000002"
 ): CitizenReport {
   const index = CITIZEN_REPORTS_STORE.findIndex(r => r.report_id === reportId);
   if (index === -1) {
@@ -449,7 +458,7 @@ export function updateCitizenReportStatus(
 
   // Audit trail
   recordAuditTrail({
-    user_id: "00000000-0000-0000-0000-000000000002", // Municipal Tree Supervisor
+    user_id: actorUserId,
     action: "UPDATE",
     table_name: "citizen_reports",
     record_id: reportId,

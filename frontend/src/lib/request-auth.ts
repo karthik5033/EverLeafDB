@@ -1,16 +1,9 @@
-import crypto from "crypto";
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import type { UserRole } from "./auth-rbac";
+import { SYSTEM_USERS, type SystemUser, type UserRole } from "./auth-rbac";
 
 export const SESSION_COOKIE_NAME = "everleaf_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
-
-export interface SignedSessionPayload {
-  userId: string;
-  role: UserRole;
-  wardId: string | null;
-  exp: number;
-}
+const SESSION_TTL_SECONDS = 8 * 3600;
 
 export interface AuthFailure {
   ok: false;
@@ -22,63 +15,92 @@ export interface AuthSuccess {
   userId: string;
   role: UserRole;
   wardId: string | null;
+  user: SystemUser;
+  expiresAt: string;
 }
 
 export type AuthCheckResult = AuthSuccess | AuthFailure;
 
+interface SignedSessionPayload {
+  sub: string;
+  role: UserRole;
+  ward: string | null;
+  exp: number;
+}
+
 function getAuthSecret(): string | null {
-  const secret = process.env.EVERLEAF_AUTH_SECRET;
-  if (!secret || secret.length < 16) return null;
-  return secret;
+  const secret = process.env.AUTH_SECRET || process.env.EVERLEAF_AUTH_SECRET || "";
+  return secret.length >= 16 ? secret : null;
+}
+
+function getStaffPasswordHash(): { salt: string; hashHex: string } | null {
+  const raw = process.env.EVERLEAF_STAFF_PASSWORD_HASH || "";
+  const parts = raw.split(":");
+  if (parts.length !== 2 || !parts[0] || !/^[0-9a-f]{64,}$/i.test(parts[1])) {
+    return null;
+  }
+  return { salt: parts[0], hashHex: parts[1] };
 }
 
 /**
- * Returns whether a real per-request authentication secret is configured.
- * Fails closed (false) when EVERLEAF_AUTH_SECRET is unset.
+ * Returns true only when both a signing secret and staff password hash are configured
+ * in environment variables (never falls back to hardcoded defaults).
  */
 export function isRealAuthConfigured(): boolean {
-  return getAuthSecret() !== null;
+  return getAuthSecret() !== null && getStaffPasswordHash() !== null;
 }
 
-export function signSessionToken(
-  payload: Omit<SignedSessionPayload, "exp">,
-  ttlSeconds = SESSION_TTL_SECONDS
-): string {
+/**
+ * Verifies a plaintext staff password against EVERLEAF_STAFF_PASSWORD_HASH using scrypt + timingSafeEqual.
+ */
+export function verifyStaffPassword(password: string): boolean {
+  const stored = getStaffPasswordHash();
+  if (!stored || !password) return false;
+
+  const expected = Buffer.from(stored.hashHex, "hex");
+  const derived = crypto.scryptSync(password, stored.salt, expected.length);
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+/**
+ * Signs a session token using HMAC-SHA256 for a verified staff user.
+ */
+export function signSessionToken(user: SystemUser, ttlSeconds = SESSION_TTL_SECONDS): string {
   const secret = getAuthSecret();
   if (!secret) {
-    throw new Error("EVERLEAF_AUTH_SECRET is not configured.");
+    throw new Error("AUTH_SECRET is not configured.");
   }
-
-  const fullPayload: SignedSessionPayload = {
-    ...payload,
-    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  const payload: SignedSessionPayload = {
+    sub: user.user_id,
+    role: user.role,
+    ward: user.assigned_ward_id,
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds
   };
-
-  const encoded = Buffer.from(JSON.stringify(fullPayload), "utf8").toString("base64url");
+  const encodedPayload = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const sig = crypto
     .createHmac("sha256", secret)
-    .update(encoded)
+    .update(encodedPayload)
     .digest("base64url");
-
-  return `${encoded}.${sig}`;
+  return `${encodedPayload}.${sig}`;
 }
 
-export function verifySessionToken(token: string | undefined): SignedSessionPayload | null {
+/**
+ * Verifies an HMAC-SHA256 session token and resolves the authoritative staff user.
+ */
+export function verifySessionToken(token: string): AuthSuccess | null {
   const secret = getAuthSecret();
   if (!secret || !token) return null;
 
-  // Explicitly reject legacy mock tokens
-  if (token.startsWith("jwt_mock_")) return null;
+  const dotIdx = token.indexOf(".");
+  if (dotIdx <= 0 || dotIdx === token.length - 1) return null;
 
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-
-  const [encoded, providedSig] = parts;
-  if (!encoded || !providedSig) return null;
+  const encodedPayload = token.slice(0, dotIdx);
+  const providedSig = token.slice(dotIdx + 1);
 
   const expectedSig = crypto
     .createHmac("sha256", secret)
-    .update(encoded)
+    .update(encodedPayload)
     .digest("base64url");
 
   const providedBuf = Buffer.from(providedSig, "utf8");
@@ -86,31 +108,48 @@ export function verifySessionToken(token: string | undefined): SignedSessionPayl
   if (providedBuf.length !== expectedBuf.length) return null;
   if (!crypto.timingSafeEqual(providedBuf, expectedBuf)) return null;
 
+  let payload: SignedSessionPayload;
   try {
-    const parsed = JSON.parse(
-      Buffer.from(encoded, "base64url").toString("utf8")
-    ) as SignedSessionPayload;
-    if (!parsed.userId || !parsed.role || typeof parsed.exp !== "number") {
-      return null;
-    }
-    if (parsed.exp < Math.floor(Date.now() / 1000)) {
-      return null;
-    }
-    return parsed;
+    payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
   } catch {
     return null;
   }
+
+  if (!payload || typeof payload.exp !== "number" || payload.exp <= Math.floor(Date.now() / 1000)) {
+    return null;
+  }
+
+  const user = SYSTEM_USERS.find((u) => u.user_id === payload.sub);
+  if (!user || user.role === "citizen_reporter" || user.role !== payload.role) {
+    return null;
+  }
+
+  return {
+    ok: true,
+    userId: user.user_id,
+    role: user.role,
+    wardId: user.assigned_ward_id,
+    user,
+    expiresAt: new Date(payload.exp * 1000).toISOString()
+  };
 }
 
-export function getRequestSession(request: NextRequest): SignedSessionPayload | null {
-  if (!isRealAuthConfigured()) return null;
-  const cookieToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(cookieToken);
+function extractRequestToken(request: NextRequest): string | null {
+  const cookieToken = request.cookies?.get(SESSION_COOKIE_NAME)?.value;
+  if (cookieToken) return cookieToken;
+
+  const authHeader = request.headers.get("authorization") || "";
+  if (authHeader.startsWith("Bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  return null;
 }
 
 /**
- * Enforces real per-request authentication and role checks on protected API routes.
- * Never trusts mock global sessions, client-supplied user_id parameters, or jwt_mock_* tokens.
+ * Enforces real per-request HMAC-signed authentication and role checks on protected API routes.
+ * Never trusts the mock global session (`getActiveSession()`), client-supplied `user_id`,
+ * or `jwt_mock_*` tokens.
  */
 export function requireStaffAuth(
   request: NextRequest,
@@ -126,15 +165,16 @@ export function requireStaffAuth(
           auth_configured: false,
           required_roles: allowedRoles,
           error:
-            "Authentication required: no real per-request authentication provider is configured. Mock sessions and client-supplied user IDs are rejected.",
+            "Authentication required: server auth credentials (AUTH_SECRET / EVERLEAF_STAFF_PASSWORD_HASH) are not configured."
         },
         { status: 401 }
-      ),
+      )
     };
   }
 
-  const session = getRequestSession(request);
-  if (!session) {
+  const token = extractRequestToken(request);
+  const verified = token ? verifySessionToken(token) : null;
+  if (!verified) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -143,14 +183,14 @@ export function requireStaffAuth(
           authenticated: false,
           auth_configured: true,
           required_roles: allowedRoles,
-          error: "Authentication required. Please sign in at /login.",
+          error: "Authentication required: valid signed staff session cookie or bearer token is missing or expired."
         },
         { status: 401 }
-      ),
+      )
     };
   }
 
-  if (!allowedRoles.includes(session.role)) {
+  if (!allowedRoles.includes(verified.role)) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -159,17 +199,12 @@ export function requireStaffAuth(
           authenticated: true,
           auth_configured: true,
           required_roles: allowedRoles,
-          error: `Forbidden: role '${session.role}' is not authorized for this resource.`,
+          error: `Forbidden: role '${verified.role}' is not authorized for this resource.`
         },
         { status: 403 }
-      ),
+      )
     };
   }
 
-  return {
-    ok: true,
-    userId: session.userId,
-    role: session.role,
-    wardId: session.wardId,
-  };
+  return verified;
 }
