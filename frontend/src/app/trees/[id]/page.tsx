@@ -227,7 +227,14 @@ export default function TreeDetailPage() {
                 <CardDescription>Field health records and condition scoring timeline</CardDescription>
               </div>
               <Badge variant="outline" className="font-mono text-xs">
-                Last Inspected: {new Date(tree.last_inspected_at).toLocaleDateString()}
+                {/* Fixed locale + timezone so server and browser render identical text (avoids hydration mismatch). */}
+                Last Inspected:{" "}
+                {new Date(tree.last_inspected_at).toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                  timeZone: "Asia/Kolkata",
+                })}
               </Badge>
             </div>
           </CardHeader>
