@@ -81,17 +81,19 @@ export default function AdminReportsHistoryPage() {
 
   return (
     <DashboardShell>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <div className="p-6 md:p-8 max-w-[1500px] w-full min-w-0 mx-auto space-y-5 pb-20">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">Citizen Report History</h1>
-            <p className="text-xs text-slate-600">
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              Citizen Reports
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
               Submitted community hazard reports and triage status.
             </p>
           </div>
           <Link
             href="/report"
-            className="text-xs text-slate-700 underline underline-offset-4 hover:text-slate-950"
+            className="text-xs font-medium text-slate-700 underline underline-offset-4 hover:text-slate-950"
           >
             Open Citizen Portal
           </Link>
@@ -150,72 +152,69 @@ export default function AdminReportsHistoryPage() {
           </div>
         )}
 
-        <div className="overflow-x-auto rounded border border-border bg-white">
+        <div className="w-full overflow-x-auto rounded-2xl border border-white/90 bg-white/85">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-border bg-slate-50 text-slate-600">
-                <th className="px-3 py-2 font-medium">Tracking Code</th>
-                <th className="px-3 py-2 font-medium">Submitted</th>
-                <th className="px-3 py-2 font-medium">Ward</th>
-                <th className="px-3 py-2 font-medium">Landmark &amp; Description</th>
-                <th className="px-3 py-2 font-medium">Category</th>
-                <th className="px-3 py-2 font-medium">Urgency</th>
-                <th className="px-3 py-2 font-medium">Reporter</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 font-medium">Update</th>
+              <tr className="border-b border-[#e5eef0] bg-[#f4f8f9] text-slate-600">
+                <th className="px-3 py-2.5 font-medium whitespace-nowrap">Tracking &amp; Time</th>
+                <th className="px-3 py-2.5 font-medium whitespace-nowrap">Ward</th>
+                <th className="px-3 py-2.5 font-medium min-w-[220px]">Landmark &amp; Description</th>
+                <th className="px-3 py-2.5 font-medium whitespace-nowrap">Category &amp; Urgency</th>
+                <th className="px-3 py-2.5 font-medium whitespace-nowrap">Reporter</th>
+                <th className="px-3 py-2.5 font-medium whitespace-nowrap">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-[#eef5f7]">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-3 py-6 text-center text-slate-500">
+                  <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
                     Loading citizen reports...
                   </td>
                 </tr>
               ) : reports.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-3 py-6 text-center text-slate-500">
+                  <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
                     No citizen reports found.
                   </td>
                 </tr>
               ) : (
                 reports.map((report) => (
-                  <tr key={report.report_id} className="align-top">
-                    <td className="px-3 py-2.5 font-mono text-slate-900 whitespace-nowrap">
+                  <tr key={report.report_id} className="align-top hover:bg-[#f4f8f9]/60">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <Link
                         href={`/report/track?code=${encodeURIComponent(report.tracking_code)}`}
-                        className="underline underline-offset-2 hover:text-slate-700"
+                        className="font-mono font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700"
                       >
                         {report.tracking_code}
                       </Link>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {new Date(report.created_at).toLocaleString()}
+                      </div>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">
-                      {new Date(report.created_at).toLocaleString()}
+                    <td className="px-3 py-2.5 text-slate-700 max-w-[160px]">
+                      <div className="font-medium text-slate-900">Ward {report.ward_id}</div>
+                      <div className="text-[11px] text-slate-500">{report.ward_name}</div>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
-                      Ward {report.ward_id} ({report.ward_name})
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-800 max-w-xs">
-                      <div className="font-medium">{report.address_landmark}</div>
-                      <div className="text-slate-600 mt-0.5">{report.description}</div>
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
-                      {report.hazard_category}
+                    <td className="px-3 py-2.5 text-slate-800 max-w-sm">
+                      <div className="font-medium text-slate-900">{report.address_landmark}</div>
+                      <div className="text-slate-600 mt-0.5 leading-relaxed">{report.description}</div>
                     </td>
                     <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
-                      {report.urgency_level}
+                      <div className="font-mono text-[11px] text-slate-900">{report.hazard_category}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{report.urgency_level}</div>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
-                      <div>{report.reporter_name}</div>
+                    <td className="px-3 py-2.5 text-slate-700 max-w-[180px]">
+                      <div className="font-medium text-slate-900 truncate">{report.reporter_name}</div>
                       {report.reporter_email && (
-                        <div className="text-slate-500">{report.reporter_email}</div>
+                        <div className="text-[11px] text-slate-500 truncate" title={report.reporter_email}>
+                          {report.reporter_email}
+                        </div>
                       )}
                       {report.reporter_phone && (
-                        <div className="text-slate-500">{report.reporter_phone}</div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {report.reporter_phone}
+                        </div>
                       )}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-slate-900 whitespace-nowrap">
-                      {report.status}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       <select
@@ -224,7 +223,7 @@ export default function AdminReportsHistoryPage() {
                         onChange={(e) =>
                           handleStatusChange(report.report_id, e.target.value as CitizenReportStatus)
                         }
-                        className="rounded border border-border bg-white px-2 py-1 text-xs text-slate-900 disabled:opacity-50"
+                        className="rounded-lg border border-[#dce8eb] bg-white px-2 py-1 font-mono text-[11px] text-slate-900 disabled:opacity-50"
                       >
                         {STATUS_OPTIONS.filter((s) => s !== "ALL").map((statusOpt) => (
                           <option key={statusOpt} value={statusOpt}>

@@ -481,7 +481,7 @@ export function listCitizenReports(filters?: {
     );
   }
 
-  // Sort by priority urgency and creation time
+  // Sort by newest submission timestamp first, then urgency priority
   const urgencyWeight: Record<CitizenUrgencyLevel, number> = {
     EMERGENCY: 1,
     HIGH: 2,
@@ -490,9 +490,9 @@ export function listCitizenReports(filters?: {
   };
 
   return list.sort((a, b) => {
-    const weightDiff = urgencyWeight[a.urgency_level] - urgencyWeight[b.urgency_level];
-    if (weightDiff !== 0) return weightDiff;
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    const timeDiff = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    if (timeDiff !== 0) return timeDiff;
+    return urgencyWeight[a.urgency_level] - urgencyWeight[b.urgency_level];
   });
 }
 
