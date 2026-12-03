@@ -37,16 +37,27 @@ export function PrecedentMatchCard({
       {/* Header Banner */}
       <div className="bg-muted/40 px-4 py-2.5 border-b border-border flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <Badge
-            variant="secondary"
-            className="font-mono text-xs font-bold"
-          >
-            <Sparkles className="w-3.5 h-3.5 mr-1 inline text-slate-500" />
-            {precedent.similarity_percent.toFixed(1)}% Visual Match
-          </Badge>
-          <span className="text-xs text-muted-foreground font-mono">
-            Cosine Dist: {precedent.cosine_distance.toFixed(3)}
-          </span>
+          {precedent.similarity_percent > 0 ? (
+            <>
+              <Badge
+                variant="secondary"
+                className="font-mono text-xs font-bold"
+              >
+                <Sparkles className="w-3.5 h-3.5 mr-1 inline text-slate-500" />
+                {precedent.similarity_percent.toFixed(1)}% Visual Match
+              </Badge>
+              <span className="text-xs text-muted-foreground font-mono">
+                Cosine Dist: {precedent.cosine_distance.toFixed(3)}
+              </span>
+            </>
+          ) : (
+            <Badge
+              variant="secondary"
+              className="font-mono text-xs font-medium capitalize"
+            >
+              3NF Organ Match · {precedent.body_part}
+            </Badge>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -85,7 +96,7 @@ export function PrecedentMatchCard({
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
               Inquiry Specimen
             </span>
-            <div className="relative aspect-4/3 rounded-md overflow-hidden border border-border bg-black/5 flex items-center justify-center">
+            <div className="relative h-36 rounded-md overflow-hidden border border-border bg-black/5 flex items-center justify-center">
               <img
                 src={queryImageUrl}
                 alt="Inquiry Specimen"
@@ -99,7 +110,7 @@ export function PrecedentMatchCard({
             <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider block">
               Historical Cured Case
             </span>
-            <div className="relative aspect-4/3 rounded-md overflow-hidden border border-slate-300 bg-slate-50 flex items-center justify-center">
+            <div className="relative h-36 rounded-md overflow-hidden border border-slate-300 bg-slate-50 flex items-center justify-center">
               <img
                 src={precedent.photo_url}
                 alt={precedent.disease_name}

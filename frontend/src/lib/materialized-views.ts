@@ -8,7 +8,7 @@
  * 4. Automated audit logging of refresh runs for operational telemetry
  */
 
-import { WARDS, TREES, ALERTS, WORK_ORDERS, Tree } from "./db";
+import { executeSql } from "./query-engine";
 import { AUDIT_STORE } from "./audit";
 import { AuditLog } from "../types/database";
 
@@ -47,29 +47,40 @@ function computeWardSummaryLive(): WardHealthSummaryRecord[] {
   const thresholdDays = 180;
   const thresholdDate = new Date(now.getTime() - thresholdDays * 24 * 3600 * 1000);
 
-  return WARDS.map((ward) => {
-    const wardTrees = TREES.filter((t) => t.ward_id === ward.ward_id);
+  const wards = executeSql("SELECT * FROM wards;").rows as any[];
+  const trees = executeSql("SELECT * FROM trees;").rows as any[];
+  const alerts = executeSql("SELECT * FROM alerts;").rows as any[];
+  const workOrders = executeSql("SELECT * FROM work_orders;").rows as any[];
+  const treeWardMap = new Map(trees.map((t) => [t.tree_id, t.ward_id]));
+
+  return wards.map((ward) => {
+    const wardTrees = trees.filter((t) => t.ward_id === ward.ward_id);
     const totalTrees = wardTrees.length;
 
     const healthyTrees = wardTrees.filter(
-      (t) => t.health_status.toUpperCase() === "HEALTHY" || t.health_status.toUpperCase() === "EXCELLENT"
+      (t) => String(t.health_status).toUpperCase() === "HEALTHY" || String(t.health_status).toUpperCase() === "EXCELLENT"
     ).length;
 
     const criticalTrees = wardTrees.filter(
-      (t) => t.health_status.toUpperCase() === "CRITICAL" || t.health_status.toUpperCase() === "POOR"
+      (t) => {
+        const s = String(t.health_status).toUpperCase();
+        return s === "CRITICAL" || s === "POOR" || s === "DISEASED";
+      }
     ).length;
 
     const deadTrees = wardTrees.filter(
-      (t) => t.health_status.toUpperCase() === "DEAD"
+      (t) => String(t.health_status).toUpperCase() === "DEAD"
     ).length;
 
-    const conditionSum = wardTrees.reduce((sum, t) => sum + (t.condition_score || 3), 0);
+    const conditionSum = wardTrees.reduce((sum, t) => sum + (Number(t.condition_score) || 3), 0);
     const avgCondition = totalTrees > 0 ? Math.round((conditionSum / totalTrees) * 100) / 100 : 0;
     const healthIndex = totalTrees > 0 ? Math.round((healthyTrees / totalTrees) * 1000) / 10 : 0;
 
-    // Active pending alerts in this ward
-    const activeAlerts = ALERTS.filter(
-      (a) => a.ward_id === ward.ward_id && a.status === "PENDING"
+    // Active pending/open alerts in this ward
+    const activeAlerts = alerts.filter(
+      (a) =>
+        a.ward_id === ward.ward_id &&
+        (a.triage_status === "OPEN" || a.status === "PENDING" || a.status === "OPEN")
     ).length;
 
     // Overdue inspections (> 180 days)
@@ -79,19 +90,20 @@ function computeWardSummaryLive(): WardHealthSummaryRecord[] {
     }).length;
 
     // Open work orders
-    const openOrders = WORK_ORDERS.filter((wo) => {
-      const tree = TREES.find((t) => t.tree_id === wo.tree_id);
-      return tree?.ward_id === ward.ward_id && (wo.status === "PENDING" || wo.status === "IN_PROGRESS" || wo.status === "DISPATCHED");
+    const openOrders = workOrders.filter((wo) => {
+      const woWard = wo.ward_id || treeWardMap.get(wo.tree_id);
+      const st = String(wo.status || "").toUpperCase();
+      return woWard === ward.ward_id && (st === "PENDING" || st === "IN_PROGRESS" || st === "DISPATCHED" || st === "SCHEDULED");
     }).length;
 
     // Biomass metrics
-    const totalDbh = Math.round(wardTrees.reduce((sum, t) => sum + (t.dbh_cm || 0), 0) * 10) / 10;
-    const avgHeight = totalTrees > 0 ? Math.round((wardTrees.reduce((sum, t) => sum + (t.height_m || 0), 0) / totalTrees) * 10) / 10 : 0;
+    const totalDbh = Math.round(wardTrees.reduce((sum, t) => sum + (Number(t.dbh_cm) || 0), 0) * 10) / 10;
+    const avgHeight = totalTrees > 0 ? Math.round((wardTrees.reduce((sum, t) => sum + (Number(t.height_m) || 0), 0) / totalTrees) * 10) / 10 : 0;
 
     return {
       ward_id: ward.ward_id,
       ward_name: ward.name,
-      ward_zone: "Zone Central",
+      ward_zone: ward.zone || "Zone Central",
       total_trees: totalTrees,
       healthy_trees: healthyTrees,
       critical_trees: criticalTrees,

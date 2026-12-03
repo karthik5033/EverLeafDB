@@ -94,7 +94,7 @@ export default function SimilarityPage() {
         {/* 2-Column Studio Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
           {/* Left Column: Query Specimen Ingestion (5 cols) */}
-          <div className="lg:col-span-5 flex flex-col gap-4">
+          <div className="lg:col-span-5 lg:sticky lg:top-6 flex flex-col gap-4">
             <div className="bg-white/85 backdrop-blur-sm p-5 rounded-2xl border border-white/90 space-y-4">
               <div className="flex items-center justify-between border-b border-[#e5eef0] pb-3">
                 <span className="text-xs font-medium text-slate-500">
@@ -211,7 +211,7 @@ export default function SimilarityPage() {
 
           {/* Right Column: Precedent Retrieval Matches (7 cols) */}
           <div className="lg:col-span-7 flex flex-col gap-3">
-            <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-xs flex-1 flex flex-col justify-between">
+            <div className="bg-white/85 backdrop-blur-sm p-5 rounded-2xl border border-white/90 flex-1 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#e5eef0]">
                   <div className="flex items-center gap-2">

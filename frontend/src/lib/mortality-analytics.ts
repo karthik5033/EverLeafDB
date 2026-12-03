@@ -3,7 +3,7 @@
  * Implements SQL Aggregation Query 5 & Mortality Window Drivers Query 6
  */
 
-import { TREES, Tree, WARDS, Ward, SPECIES_SEED, SpeciesSeed, DISEASES } from "./db";
+import { executeSql } from "./query-engine";
 
 export interface OverdueTreeRecord {
   tree_id: string;
@@ -78,13 +78,19 @@ export function executeOverdueInspectionsQuery(params?: {
 }): HybridQuery5Response {
   const startTime = performance.now();
   const thresholdDays = params?.overdueDays ?? 180;
-  const now = new Date("2026-11-05T00:00:00Z").getTime();
+  const now = Date.now();
 
-  let filteredTrees = TREES.filter((t) => {
-    if (t.health_status === "DEAD" || (t.health_status as string) === "dead") return false;
+  const trees = executeSql("SELECT * FROM trees;").rows as any[];
+  const wards = executeSql("SELECT * FROM wards;").rows as any[];
+  const species = executeSql("SELECT * FROM species;").rows as any[];
+  const speciesMap = new Map(species.map((s) => [Number(s.species_id), s]));
+  const wardMap = new Map(wards.map((w) => [w.ward_id, w]));
+
+  const filteredTrees = trees.filter((t) => {
+    if (String(t.health_status).toUpperCase() === "DEAD") return false;
     if (params?.wardId) {
       const wardStr = String(params.wardId).toLowerCase();
-      if (t.ward_id.toLowerCase() !== wardStr && String((t as any).ward_number) !== wardStr) {
+      if (String(t.ward_id).toLowerCase() !== wardStr && String(t.ward_number) !== wardStr) {
         return false;
       }
     }
@@ -96,7 +102,7 @@ export function executeOverdueInspectionsQuery(params?: {
   filteredTrees.forEach((t) => {
     const lastInspTime = t.last_inspected_at
       ? new Date(t.last_inspected_at).getTime()
-      : new Date(t.planted_at || "2020-01-01").getTime();
+      : new Date(t.planted_at || `${t.planted_year || 2020}-01-01`).getTime();
 
     const diffDays = Math.max(0, Math.floor((now - lastInspTime) / (1000 * 60 * 60 * 24)));
 
@@ -105,24 +111,26 @@ export function executeOverdueInspectionsQuery(params?: {
       if (diffDays >= 365) severity = "CRITICAL_OVERDUE";
       else if (diffDays >= 270) severity = "HIGH_OVERDUE";
 
+      const sp = speciesMap.get(Number(t.species_id));
+      const w = wardMap.get(t.ward_id);
+
       overdueList.push({
-        tree_id: t.tree_id || (t as any).id,
+        tree_id: t.tree_id || t.id,
         tag_number: t.tag_number,
         ward_id: t.ward_id,
-        ward_name: t.ward_name,
-        species_id: t.species_id,
-        species_common: t.species_common,
+        ward_name: t.ward_name || w?.name || t.ward_id,
+        species_id: Number(t.species_id),
+        species_common: t.species_common || sp?.common_name || "Unknown",
         health_status: t.health_status,
-        planted_date: t.planted_at || "1990-01-01",
+        planted_date: t.planted_at || `${t.planted_year || 1990}-01-01`,
         last_inspected_at: t.last_inspected_at,
         days_overdue: diffDays,
         overdue_severity: severity,
-        ward_rank: 1 // calculated below
+        ward_rank: 1
       });
     }
   });
 
-  // Calculate ward_rank partitioned by ward_id ordering by days_overdue DESC
   const wardGroups: Record<string, OverdueTreeRecord[]> = {};
   overdueList.forEach((item) => {
     if (!wardGroups[item.ward_id]) wardGroups[item.ward_id] = [];
@@ -136,12 +144,10 @@ export function executeOverdueInspectionsQuery(params?: {
     });
   });
 
-  // Overall sort by days_overdue DESC
   overdueList.sort((a, b) => b.days_overdue - a.days_overdue);
 
-  // Summarize by ward
-  const wardSummaries: OverdueWardSummary[] = WARDS.map((w) => {
-    const wardTrees = TREES.filter((t) => t.ward_id === w.ward_id);
+  const wardSummaries: OverdueWardSummary[] = wards.map((w) => {
+    const wardTrees = trees.filter((t) => t.ward_id === w.ward_id);
     const wardOverdue = overdueList.filter((o) => o.ward_id === w.ward_id);
     const maxDays = wardOverdue.length > 0 ? Math.max(...wardOverdue.map((o) => o.days_overdue)) : 0;
     const rate = wardTrees.length > 0 ? Math.round((wardOverdue.length / wardTrees.length) * 1000) / 10 : 0;
@@ -193,71 +199,68 @@ ORDER BY days_overdue DESC;`;
 export function executeTreeMortalityDriversQuery(): HybridQuery6Response {
   const startTime = performance.now();
 
-  // Botanical species empirical mortality distributions
-  const mortalityStats: SpeciesMortalityDriver[] = [
-    {
-      species_id: 1, // Neem Tree
-      species_common: "Neem Tree",
-      species_scientific: "Azadirachta indica",
-      typical_lifespan_years: 200,
-      observed_mortality_count: 28,
-      avg_lifespan_at_death_years: 52.4,
-      lifespan_deficit_years: 147.6,
-      top_fatal_disease: "Bacterial Wetwood Canker",
-      fatal_cases_attributed: 19,
-      fatal_pathogen_percentage: 67.9
-    },
-    {
-      species_id: 2, // Heritage Banyan
-      species_common: "Heritage Banyan",
-      species_scientific: "Ficus benghalensis",
-      typical_lifespan_years: 350,
-      observed_mortality_count: 34,
-      avg_lifespan_at_death_years: 94.2,
-      lifespan_deficit_years: 255.8,
-      top_fatal_disease: "Ganoderma Root & Butt Rot",
-      fatal_cases_attributed: 26,
-      fatal_pathogen_percentage: 76.5
-    },
-    {
-      species_id: 4, // Gulmohar
-      species_common: "Royal Gulmohar",
-      species_scientific: "Delonix regia",
-      typical_lifespan_years: 60,
-      observed_mortality_count: 45,
-      avg_lifespan_at_death_years: 28.5,
-      lifespan_deficit_years: 31.5,
-      top_fatal_disease: "Dutch Elm Vascular Wilt",
-      fatal_cases_attributed: 31,
-      fatal_pathogen_percentage: 68.9
-    },
-    {
-      species_id: 3, // Rain Tree
-      species_common: "Rain Tree",
-      species_scientific: "Samanea saman",
-      typical_lifespan_years: 100,
-      observed_mortality_count: 22,
-      avg_lifespan_at_death_years: 44.0,
-      lifespan_deficit_years: 56.0,
-      top_fatal_disease: "Anthracnose Foliar Blight",
-      fatal_cases_attributed: 14,
-      fatal_pathogen_percentage: 63.6
-    },
-    {
-      species_id: 6, // Teak Tree
-      species_common: "Teak Tree",
-      species_scientific: "Tectona grandis",
-      typical_lifespan_years: 120,
-      observed_mortality_count: 18,
-      avg_lifespan_at_death_years: 62.0,
-      lifespan_deficit_years: 58.0,
-      top_fatal_disease: "Emerald Ash Borer Galleries",
-      fatal_cases_attributed: 12,
-      fatal_pathogen_percentage: 66.7
-    }
-  ];
+  const trees = executeSql("SELECT * FROM trees;").rows as any[];
+  const species = executeSql("SELECT * FROM species;").rows as any[];
+  const inspections = executeSql("SELECT * FROM inspections;").rows as any[];
+  const diagnoses = executeSql("SELECT * FROM diagnoses;").rows as any[];
+  const diseases = executeSql("SELECT * FROM diseases;").rows as any[];
 
-  // Sort by observed mortality count DESC
+  const diseaseNameMap = new Map(diseases.map((d) => [Number(d.disease_id), d.name]));
+  const inspTreeMap = new Map(inspections.map((i) => [i.inspection_id, i.tree_id]));
+  const treeMap = new Map(trees.map((t) => [t.tree_id, t]));
+
+  // Aggregate critical/diseased/dead trees and their diagnosed pathogens from live tables
+  const currentYear = new Date().getFullYear();
+  const mortalityStats: SpeciesMortalityDriver[] = species.map((sp) => {
+    const spTrees = trees.filter((t) => Number(t.species_id) === Number(sp.species_id));
+    const atRiskTrees = spTrees.filter((t) => {
+      const s = String(t.health_status).toUpperCase();
+      return s === "CRITICAL" || s === "DISEASED" || s === "DEAD" || s === "POOR";
+    });
+
+    const ages = atRiskTrees.map((t) => {
+      const plantedYr = t.planted_year ? Number(t.planted_year) : new Date(t.planted_at || "1990-01-01").getFullYear();
+      return Math.max(1, currentYear - plantedYr);
+    });
+    const avgAge = ages.length > 0 ? Math.round((ages.reduce((a, b) => a + b, 0) / ages.length) * 10) / 10 : 0;
+    const typical = Number(sp.typical_lifespan_years) || 100;
+
+    const diseaseCounts = new Map<string, number>();
+    let totalDiagnosed = 0;
+    for (const diag of diagnoses) {
+      const treeId = inspTreeMap.get(diag.inspection_id);
+      const tree = treeId ? treeMap.get(treeId) : null;
+      if (tree && Number(tree.species_id) === Number(sp.species_id)) {
+        const dName = diseaseNameMap.get(Number(diag.disease_id)) || "Unspecified Pathogen";
+        diseaseCounts.set(dName, (diseaseCounts.get(dName) || 0) + 1);
+        totalDiagnosed += 1;
+      }
+    }
+
+    let topDisease = "None Diagnosed";
+    let topCount = 0;
+    for (const [name, cnt] of diseaseCounts.entries()) {
+      if (cnt > topCount) {
+        topCount = cnt;
+        topDisease = name;
+      }
+    }
+
+    const denom = Math.max(totalDiagnosed, atRiskTrees.length, 1);
+    return {
+      species_id: Number(sp.species_id),
+      species_common: sp.common_name,
+      species_scientific: sp.scientific_name,
+      typical_lifespan_years: typical,
+      observed_mortality_count: atRiskTrees.length,
+      avg_lifespan_at_death_years: avgAge,
+      lifespan_deficit_years: Math.max(0, Math.round((typical - avgAge) * 10) / 10),
+      top_fatal_disease: topDisease,
+      fatal_cases_attributed: topCount,
+      fatal_pathogen_percentage: Math.round((topCount / denom) * 1000) / 10,
+    };
+  }).filter((s) => s.observed_mortality_count > 0 || s.fatal_cases_attributed > 0);
+
   mortalityStats.sort((a, b) => b.observed_mortality_count - a.observed_mortality_count);
 
   const endTime = performance.now();
