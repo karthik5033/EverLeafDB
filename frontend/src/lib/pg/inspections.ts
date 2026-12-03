@@ -3,6 +3,7 @@
 import type { Inspection } from "@/lib/db";
 import { query, withAppSession, type AppSessionContext } from "./pool";
 import { isUuid, tagFromTreeRef, treeCodeFromTag, wardIdFromCode } from "./ids";
+import { blobIdFromUrl, imageUrl, importBundledImage } from "./images";
 
 const ORGANS = new Set(["leaf", "bark", "trunk", "root", "canopy"]);
 
@@ -101,9 +102,9 @@ export interface NewInspectionInput {
   photoUrl?: string | null;
 }
 
-/** Only paths the app itself serves: uploads from /api/upload and the bundled sample images. */
-function validPhotoPath(p: string) {
-  return p.length <= 512 && /^\/(uploads\/inspections\/|images\/|specimen_)[\w\-./]+$/.test(p) && !p.includes("..");
+/** Bundled sample photos (form presets, demo images) that get copied into image_blobs. */
+function isBundledPhotoPath(p: string) {
+  return p.length <= 512 && /^\/(images\/|specimen_)[\w\-./]+\.(jpe?g|png|webp)$/i.test(p) && !p.includes("..");
 }
 
 /**
@@ -122,8 +123,9 @@ export async function createInspection(input: NewInspectionInput, session: AppSe
     throw new InspectionInputError(`organ must be one of: ${[...ORGANS].join(", ")}.`);
   }
   const photo = input.photoUrl?.trim() || null;
-  if (photo && !validPhotoPath(photo)) {
-    throw new InspectionInputError("photo_url must be a path returned by /api/upload or a bundled sample image.");
+  const uploadedBlobId = photo ? blobIdFromUrl(photo) : null;
+  if (photo && !uploadedBlobId && !isBundledPhotoPath(photo)) {
+    throw new InspectionInputError("photo_url must be an /api/images/<id> URL returned by /api/upload, or a bundled sample image.");
   }
   if (!session.userId || !isUuid(session.userId)) {
     throw new InspectionInputError("Signed-in user is not a database user.", 403);
@@ -153,10 +155,22 @@ export async function createInspection(input: NewInspectionInput, session: AppSe
     const inspectionId = ins.rows[0].inspection_id;
 
     if (photo) {
+      // The photo's bytes must already be (or now be put) in image_blobs.
+      let blobId = uploadedBlobId;
+      if (blobId) {
+        const exists = await client.query("SELECT 1 FROM image_blobs WHERE blob_id = $1", [blobId]);
+        if (!exists.rowCount) throw new InspectionInputError("Uploaded photo not found; upload it again.", 404);
+      } else {
+        try {
+          blobId = (await importBundledImage(photo, session.userId ?? null, client)).blobId;
+        } catch {
+          throw new InspectionInputError(`Sample photo '${photo}' does not exist.`, 404);
+        }
+      }
       await client.query(
-        `INSERT INTO inspection_images (inspection_id, file_path, body_part, image_embedding)
-         VALUES ($1, $2, $3::organ_body_part, NULL)`,
-        [inspectionId, photo, organ]
+        `INSERT INTO inspection_images (inspection_id, file_path, body_part, image_embedding, blob_id)
+         VALUES ($1, $2, $3::organ_body_part, NULL, $4)`,
+        [inspectionId, imageUrl(blobId), organ, blobId]
       );
     }
 

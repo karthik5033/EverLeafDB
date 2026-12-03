@@ -10,6 +10,7 @@
     "db:migrate": "node scripts/db/migrate.mjs",
     "db:reset": "node scripts/db/migrate.mjs --reset --yes",
     "db:seed": "node --experimental-strip-types --no-warnings scripts/db/seed.mjs",
+    "db:import-photos": "node scripts/db/import-photos.mjs",
     "db:setup": "npm run db:migrate && npm run db:seed"
   },
   "dependencies": {

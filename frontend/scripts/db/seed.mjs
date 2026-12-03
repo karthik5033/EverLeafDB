@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { FRONTEND_DIR, connect, checkExtensions } from "./env.mjs";
+import { importPhotos } from "./import-photos.mjs";
 import { WARDS as MOCK_WARDS, TREES as MOCK_TREES, INSPECTIONS as MOCK_INSPECTIONS, ALERTS as MOCK_ALERTS, WORK_ORDERS as MOCK_WORK_ORDERS } from "../../src/lib/db.ts";
 import { EXTENDED_BBMP_WARDS } from "../../src/lib/extended-wards.ts";
 import { SYSTEM_USERS } from "../../src/lib/auth-rbac.ts";
@@ -70,7 +71,7 @@ try {
 
   await client.query("BEGIN");
   await client.query(`TRUNCATE audit_log, alerts, work_orders, treatment_records, diagnoses, inspection_images,
-                      inspections, citizen_reports, trees, users RESTART IDENTITY CASCADE`);
+                      image_blobs, inspections, citizen_reports, trees, users RESTART IDENTITY CASCADE`);
 
   // -------------------------------------------------------------------------
   // Wards: zones for the core 10, synthesized boundaries for dataset-only wards, outer BBMP wards
@@ -247,6 +248,11 @@ try {
     );
     count("inspection_images");
   }
+
+  // Photo bytes live in PostgreSQL: copy each referenced file from public/ into image_blobs.
+  const photos = await importPhotos(client);
+  stats["image_blobs (photo bytes in PostgreSQL)"] = photos.distinctFiles;
+  if (photos.missing.length) console.warn(`Photo files not found under public/: ${photos.missing.join(", ")}`);
 
   const diagnosisMap = new Map();
   for (const d of dataset.diagnoses) {

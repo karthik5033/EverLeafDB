@@ -290,6 +290,42 @@ async function verifyAndReencodeImage(
  * Securely verifies, re-encodes, strips metadata, and writes image to persistent storage
  * using a safe fixed extension derived from verified image content.
  */
+export interface PreparedImage {
+  cleanBuffer: Buffer;
+  mimeType: string;
+  ext: string;
+  sha256Hash: string;
+  exifStripped: boolean;
+}
+
+/**
+ * Verifies the bytes really are a JPEG/PNG/WebP, re-encodes them (rejecting polyglots and
+ * corrupt files) and strips metadata. Callers then store the clean bytes on disk or in PostgreSQL.
+ */
+export async function prepareUploadedImage(rawBuffer: Buffer, declaredMimeType: string): Promise<PreparedImage> {
+  if (rawBuffer.length > MAX_FILE_SIZE_BYTES) {
+    throw new Error(`File size cap exceeded: ${(rawBuffer.length / (1024 * 1024)).toFixed(2)}MB exceeds 10MB limit.`);
+  }
+  if (!validateImageMimeType(declaredMimeType)) {
+    throw new Error(`Unsupported MIME type: '${declaredMimeType}'. Permitted types: image/jpeg, image/png, image/webp.`);
+  }
+  const detectedFormat = detectImageFormat(rawBuffer);
+  if (!detectedFormat) {
+    throw new Error("Invalid image content: file signature does not match JPEG, PNG, or WebP.");
+  }
+  const reencodedBuffer = await verifyAndReencodeImage(rawBuffer, detectedFormat);
+  const { ext, mimeType } = FORMAT_METADATA[detectedFormat];
+  const { cleanBuffer, stripped } = stripExifMetadata(reencodedBuffer, mimeType);
+  return {
+    cleanBuffer,
+    mimeType,
+    ext,
+    sha256Hash: computeSha256(cleanBuffer),
+    exifStripped: stripped || reencodedBuffer.length !== rawBuffer.length,
+  };
+}
+
+/** Disk storage under public/uploads, used when the app runs without PostgreSQL. */
 export async function saveUploadedImage(
   rawBuffer: Buffer,
   _originalFileName: string,

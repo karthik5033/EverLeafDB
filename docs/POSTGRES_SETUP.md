@@ -90,7 +90,7 @@ npm run db:setup
 
 | Script | What it does |
 |--------|--------------|
-| `npm run db:migrate` | Applies `sql/01_…` → `sql/22_…` in order. Each file runs in its own transaction and is recorded in `schema_migrations` with a SHA-256 checksum. Files already applied are skipped, and an edited file prints a warning instead of being re-run. |
+| `npm run db:migrate` | Applies `sql/01_…` → `sql/23_…` in order. Each file runs in its own transaction and is recorded in `schema_migrations` with a SHA-256 checksum. Files already applied are skipped, and an edited file prints a warning instead of being re-run. |
 | `npm run db:seed` | Truncates the operational tables and loads the demo dataset: 125 trees, inspections, images with embeddings, diagnoses, treatments, work orders, alerts, citizen reports and the five system users. Wards, species, diseases and treatments come from the mock data and `public/data/everleaf_database.json`. |
 | `npm run db:setup` | Runs migrate, then seed. |
 | `npm run db:reset` | **Drops and recreates the `public` schema** (all data is lost), then migrates. Run `db:seed` afterwards. |
@@ -126,7 +126,8 @@ These routes use the database when Postgres mode is on, and fall back to mock da
 | `/api/queries/nearby-similar` | `fn_query1_nearby_visually_similar` (sql/09) |
 | `/api/queries/ward-disease-search` | `fn_query2_ward_disease_search` (sql/10) |
 | `/api/queries/contagion-clusters` | `fn_query3_contagion_clusters` (sql/11) |
-| `GET/POST /api/inspections` | `inspections` + `inspection_images`. A new inspection fires `trg_inspections_update_last_inspected` (tree score, status, last-inspected date). An attached photo (uploaded through `/api/upload` to `public/uploads/inspections/`) is stored with `image_embedding = NULL`, meaning *embedding pending* (sql/22), until a real CLIP model fills it in. Field inspectors can only inspect trees in their own ward. |
+| `POST /api/upload`, `GET /api/images/<id>` | Photo bytes are stored **in PostgreSQL** (`image_blobs.content`, BYTEA, sql/23), deduplicated by SHA-256, and served back from `/api/images/<blob_id>` with long-lived cache headers. `inspection_images.blob_id` points at the bytes, and `file_path` holds that URL. `npm run db:import-photos` moves any photo rows that still reference files under `public/` into the database; the seed does this automatically. |
+| `GET/POST /api/inspections` | `inspections` + `inspection_images`. A new inspection fires `trg_inspections_update_last_inspected` (tree score, status, last-inspected date). An attached photo is stored with `image_embedding = NULL`, meaning *embedding pending* (sql/22), until a real CLIP model fills it in. Field inspectors can only inspect trees in their own ward. |
 | `POST /api/console/execute` | Read-only SQL with an EXPLAIN plan |
 | `/api/cron/refresh-views` | `sp_refresh_ward_health_summary_concurrently` (sql/17) |
 | `GET /api/db/status` | Connection and extension status |

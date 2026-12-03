@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { saveUploadedImage, ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/storage";
+import { saveUploadedImage, prepareUploadedImage, ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/storage";
 import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { storeImageBlob, imageUrl } from "@/lib/pg/images";
+
+const NO_VECTOR = {
+  available: false,
+  reason: "No real aligned CLIP embedding model is configured; visual similarity vectorization is unavailable."
+};
 
 // Allow up to 10MB image + 256KB multipart framing overhead
 export const MAX_MULTIPART_BODY_BYTES = MAX_FILE_SIZE_BYTES + 256 * 1024;
@@ -98,6 +105,31 @@ export async function POST(request: NextRequest) {
     }
 
     const rawBuffer = Buffer.from(await file.arrayBuffer());
+
+    if (isPostgresEnabled()) {
+      // Bytes go into PostgreSQL (image_blobs); the app serves them back from /api/images/<blob_id>.
+      const img = await prepareUploadedImage(rawBuffer, file.type);
+      const { blobId, deduplicated } = await storeImageBlob(img.cleanBuffer, img.mimeType, img.sha256Hash, auth.userId);
+      return NextResponse.json({
+        success: true,
+        data_source: "postgres",
+        message: deduplicated
+          ? "Identical photograph already stored in PostgreSQL; reusing it."
+          : "Inspection photograph verified, re-encoded, and stored in PostgreSQL.",
+        file: {
+          public_url: imageUrl(blobId),
+          blob_id: blobId,
+          storage: "postgres:image_blobs",
+          file_size_bytes: img.cleanBuffer.length,
+          mime_type: img.mimeType,
+          sha256_hash: img.sha256Hash,
+          exif_stripped: img.exifStripped,
+          deduplicated
+        },
+        vector: NO_VECTOR
+      });
+    }
+
     const storageResult = await saveUploadedImage(rawBuffer, file.name, file.type);
 
     return NextResponse.json({
@@ -111,10 +143,7 @@ export async function POST(request: NextRequest) {
         sha256_hash: storageResult.sha256Hash,
         exif_stripped: storageResult.exifStripped
       },
-      vector: {
-        available: false,
-        reason: "No real aligned CLIP embedding model is configured; visual similarity vectorization is unavailable."
-      }
+      vector: NO_VECTOR
     });
   } catch (error: unknown) {
     if (error instanceof PayloadTooLargeError) {
