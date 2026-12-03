@@ -24,15 +24,15 @@ SELECT
     
     -- Tree Canopy Inventory Counts
     COUNT(t.tree_id)::INT AS total_trees,
-    COUNT(CASE WHEN t.health_status IN ('HEALTHY', 'EXCELLENT') THEN 1 END)::INT AS healthy_trees,
-    COUNT(CASE WHEN t.health_status IN ('CRITICAL', 'POOR') THEN 1 END)::INT AS critical_trees,
-    COUNT(CASE WHEN t.health_status = 'DEAD' THEN 1 END)::INT AS dead_trees,
+    COUNT(CASE WHEN t.health_status IN ('healthy') THEN 1 END)::INT AS healthy_trees,
+    COUNT(CASE WHEN t.health_status IN ('critical', 'diseased') THEN 1 END)::INT AS critical_trees,
+    COUNT(CASE WHEN t.health_status = 'dead' THEN 1 END)::INT AS dead_trees,
     
     -- Condition Metrics & Health Index
     COALESCE(ROUND(AVG(t.condition_score)::NUMERIC, 2), 0.00) AS avg_condition_score,
     COALESCE(
         ROUND(
-            (COUNT(CASE WHEN t.health_status IN ('HEALTHY', 'EXCELLENT') THEN 1 END)::NUMERIC / 
+            (COUNT(CASE WHEN t.health_status IN ('healthy') THEN 1 END)::NUMERIC / 
              NULLIF(COUNT(t.tree_id), 0)) * 100,
             1
         ),
@@ -59,8 +59,8 @@ SELECT
     )::INT AS open_work_orders_count,
     
     -- Total Ecological Biomass Aggregate
-    COALESCE(ROUND(SUM(t.dbh_cm)::NUMERIC, 1), 0.0) AS total_dbh_biomass_cm,
-    COALESCE(ROUND(AVG(t.height_m)::NUMERIC, 1), 0.0) AS avg_height_m,
+    COALESCE(ROUND(SUM(t.girth_cm / pi())::NUMERIC, 1), 0.0) AS total_dbh_biomass_cm,
+    COALESCE(ROUND(AVG(t.height_meters)::NUMERIC, 1), 0.0) AS avg_height_m,
     
     -- Timestamp of Materialized Cache Generation
     CURRENT_TIMESTAMP AS refreshed_at
@@ -90,9 +90,9 @@ CREATE INDEX idx_mv_ward_outbreaks ON mv_ward_health_summary(active_outbreak_fla
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_refresh_ward_health_summary_concurrently(
     IN p_actor_id UUID DEFAULT NULL,
-    OUT p_execution_status VARCHAR(50),
-    OUT p_rows_refreshed INT,
-    OUT p_duration_ms NUMERIC(10, 3)
+    INOUT p_execution_status VARCHAR(50) DEFAULT NULL,
+    INOUT p_rows_refreshed INT DEFAULT NULL,
+    INOUT p_duration_ms NUMERIC(10, 3) DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
@@ -127,7 +127,7 @@ BEGIN
         p_actor_id,
         'UPDATE',
         'mv_ward_health_summary',
-        'cron_refresh',
+        '00000000-0000-0000-0000-000000000000'::UUID, -- not a row-level change: nil UUID marks a maintenance event
         NULL,
         jsonb_build_object(
             'refresh_type', 'CONCURRENT',
@@ -174,7 +174,7 @@ BEGIN
         PERFORM
             w.ward_id,
             COUNT(t.tree_id),
-            COUNT(CASE WHEN t.health_status IN ('HEALTHY', 'EXCELLENT') THEN 1 END),
+            COUNT(CASE WHEN t.health_status IN ('healthy') THEN 1 END),
             COUNT(DISTINCT a.alert_id) FILTER (WHERE a.status = 'PENDING')
         FROM wards w
         LEFT JOIN trees t ON w.ward_id = t.ward_id

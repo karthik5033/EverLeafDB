@@ -279,7 +279,6 @@ console.log("\n--- Group 7: Prohibited Terminology Audit ---");
 
 const filesToCheck = [
   "sql/20_citizen_reporting.sql",
-  "frontend/sql/20_citizen_reporting.sql",
   "frontend/src/lib/citizen-reporting.ts",
   "frontend/src/app/api/reports/route.ts",
   "frontend/src/app/api/reports/[id]/route.ts",

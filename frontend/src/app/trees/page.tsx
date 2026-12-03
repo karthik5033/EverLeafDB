@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
 import { TREES, WARDS, Tree } from "@/lib/db";
@@ -27,6 +27,21 @@ export default function TreesDirectoryPage() {
   const [search, setSearch] = useState("");
   const [selectedWard, setSelectedWard] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
+
+  // Load the registry from the API (PostgreSQL when DATABASE_URL is set); the bundled
+  // demo records render until the response arrives.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/trees")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.success && Array.isArray(data.trees)) setTrees(data.trees);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredTrees = trees.filter((tree) => {
     const matchesSearch =

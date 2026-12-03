@@ -25,8 +25,8 @@ SELECT
     -- Tree & Botanical Specs
     t.tree_id,
     t.tag_number AS tree_tag,
-    t.dbh_cm,
-    t.height_m,
+    ROUND((t.girth_cm / pi())::numeric, 1) AS dbh_cm,
+    t.height_meters,
     t.health_status AS tree_health_status,
     t.condition_score,
     s.species_id,
@@ -37,21 +37,21 @@ SELECT
     w.ward_id,
     w.name AS ward_name,
     w.zone AS ward_zone,
-    ST_Y(t.location::geometry) AS latitude,
-    ST_X(t.location::geometry) AS longitude,
+    ST_Y(t.location_geom) AS latitude,
+    ST_X(t.location_geom) AS longitude,
     
     -- Field Inspection Context
     i.inspection_id,
     i.inspected_at,
     u.username AS inspector_name,
     u.email AS inspector_email,
-    i.notes AS inspector_notes,
+    i.field_notes AS inspector_notes,
     
     -- Primary Suspicious Specimen Image
     img.image_id AS suspicious_image_id,
-    img.image_url AS suspicious_image_url,
+    img.file_path AS suspicious_image_url,
     img.body_part AS suspicious_body_part,
-    img.created_at AS image_captured_at
+    img.captured_at AS image_captured_at
 FROM alerts a
 JOIN trees t ON a.tree_id = t.tree_id
 JOIN species s ON t.species_id = s.species_id
@@ -61,19 +61,19 @@ JOIN users u ON i.inspector_id = u.user_id
 LEFT JOIN LATERAL (
     SELECT
         ii.image_id,
-        ii.image_url,
+        ii.file_path,
         ii.body_part,
-        ii.created_at
+        ii.captured_at
     FROM inspection_images ii
     WHERE ii.inspection_id = i.inspection_id
-    ORDER BY ii.created_at ASC
+    ORDER BY ii.captured_at ASC
     LIMIT 1
 ) img ON TRUE
 ORDER BY
     CASE a.severity
         WHEN 'CRITICAL' THEN 1
         WHEN 'HIGH' THEN 2
-        WHEN 'WARNING' THEN 3
+        WHEN 'MEDIUM' THEN 3
         WHEN 'MODERATE' THEN 4
         WHEN 'LOW' THEN 5
         ELSE 6
@@ -140,10 +140,10 @@ BEGIN
             s.common_name AS t_species_name,
             w.name AS t_ward_name,
             u.username AS t_inspector_name,
-            i.notes AS t_inspector_notes,
-            img.image_url AS t_specimen_image_url,
-            img.body_part AS t_specimen_body_part,
-            img.embedding AS t_embedding
+            i.field_notes AS t_inspector_notes,
+            img.file_path::TEXT AS t_specimen_image_url,
+            img.body_part::VARCHAR AS t_specimen_body_part,
+            img.image_embedding AS t_embedding
         FROM alerts a
         JOIN trees t ON a.tree_id = t.tree_id
         JOIN species s ON t.species_id = s.species_id
@@ -151,10 +151,10 @@ BEGIN
         JOIN inspections i ON a.inspection_id = i.inspection_id
         JOIN users u ON i.inspector_id = u.user_id
         LEFT JOIN LATERAL (
-            SELECT ii.image_url, ii.body_part, ii.embedding
+            SELECT ii.file_path, ii.body_part, ii.image_embedding
             FROM inspection_images ii
             WHERE ii.inspection_id = i.inspection_id
-            ORDER BY ii.created_at ASC
+            ORDER BY ii.captured_at ASC
             LIMIT 1
         ) img ON TRUE
         WHERE a.alert_id = p_alert_id
@@ -162,14 +162,14 @@ BEGIN
     top_precedent AS (
         SELECT
             ref_img.image_id AS p_img_id,
-            ref_img.image_url AS p_img_url,
-            ref_img.body_part AS p_body_part,
+            ref_img.file_path::TEXT AS p_img_url,
+            ref_img.body_part::VARCHAR AS p_body_part,
             ref_t.tag_number AS p_tree_tag,
             d.disease_id AS p_disease_id,
-            d.common_name AS p_disease_name,
-            d.pathogen_type AS p_pathogen_type,
-            ROUND(((1 - (ref_img.embedding <=> ta.t_embedding)) * 100)::NUMERIC, 1) AS p_sim_percent,
-            ref_i.notes AS p_notes,
+            d.name AS p_disease_name,
+            d.category AS p_pathogen_type,
+            ROUND(((1 - (ref_img.image_embedding <=> ta.t_embedding)) * 100)::NUMERIC, 1) AS p_sim_percent,
+            ref_i.field_notes AS p_notes,
             trt.name AS p_trt_name,
             trt.treatment_type AS p_trt_type,
             tr.outcome_status AS p_outcome,
@@ -183,9 +183,9 @@ BEGIN
         JOIN diseases d ON diag.disease_id = d.disease_id
         LEFT JOIN treatment_records tr ON tr.diagnosis_id = diag.diagnosis_id
         LEFT JOIN treatments trt ON tr.treatment_id = trt.treatment_id
-        WHERE ref_img.embedding IS NOT NULL
+        WHERE ref_img.image_embedding IS NOT NULL
           AND ta.t_embedding IS NOT NULL
-        ORDER BY ref_img.embedding <=> ta.t_embedding ASC
+        ORDER BY ref_img.image_embedding <=> ta.t_embedding ASC
         LIMIT 1
     )
     SELECT

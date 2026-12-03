@@ -172,7 +172,7 @@ BEGIN
         p_supervisor_id,
         'DISPATCH',
         'alerts',
-        p_alert_id::TEXT,
+        p_alert_id,
         jsonb_build_object(
             'status', 'PENDING',
             'severity', (SELECT severity FROM alerts WHERE alert_id = p_alert_id)

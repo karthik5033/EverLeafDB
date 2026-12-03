@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { executeNearbySimilarQuery } from "@/lib/hybrid-queries";
 import { HISTORICAL_PRECEDENTS } from "@/lib/precedent-engine";
 import { TREES } from "@/lib/db";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { nearbySimilar } from "@/lib/pg/hybrid";
+
+function databaseError(error: unknown, label: string) {
+  console.error(label, error);
+  return NextResponse.json({ success: false, error: "Database query failed" }, { status: 500 });
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -11,6 +18,16 @@ export async function GET(request: NextRequest) {
   let speciesId = searchParams.get("species_id") ? parseInt(searchParams.get("species_id")!, 10) : 1;
   const radius = searchParams.get("radius") ? parseFloat(searchParams.get("radius")!) : 500;
   const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : 5;
+
+  if (isPostgresEnabled()) {
+    try {
+      return NextResponse.json(
+        await nearbySimilar({ treeRef: treeId, lat, lng, speciesId, radiusMeters: Math.max(100, Math.min(2000, radius)), limit })
+      );
+    } catch (error) {
+      return databaseError(error, "GET /api/queries/nearby-similar failed");
+    }
+  }
 
   if (treeId) {
     const targetTree = TREES.find((t) => t.tree_id === treeId || (t as any).id === treeId || t.tag_number === treeId);
@@ -46,6 +63,20 @@ export async function POST(request: NextRequest) {
       embedding,
       limit = 5
     } = body;
+
+    if (isPostgresEnabled()) {
+      return NextResponse.json(
+        await nearbySimilar({
+          treeRef: tree_id,
+          lat: lat != null ? Number(lat) : 12.9716,
+          lng: lng != null ? Number(lng) : 77.5946,
+          speciesId: species_id != null ? Number(species_id) : 1,
+          radiusMeters: Math.max(100, Math.min(2000, Number(radius_meters))),
+          limit: Number(limit),
+          embedding
+        })
+      );
+    }
 
     let targetLat = lat != null ? Number(lat) : 12.9716;
     let targetLng = lng != null ? Number(lng) : 77.5946;

@@ -65,7 +65,7 @@ BEGIN
     -- Query ward polygon containing report coordinate
     SELECT w.ward_id INTO v_ward_id
     FROM wards w
-    WHERE ST_Contains(w.boundary, NEW.location)
+    WHERE ST_Contains(w.boundary_geom, NEW.location)
     LIMIT 1;
 
     IF v_ward_id IS NOT NULL THEN

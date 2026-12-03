@@ -1,11 +1,45 @@
 import { NextRequest, NextResponse } from "next/server";
 import { WARDS } from "@/lib/db";
 import { stContains, stDistanceMeters, stEnvelope, stAreaSqKm, polygonToWkt, LngLat } from "@/lib/gis";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { findWardForPoint, listWardsGeoJson } from "@/lib/pg/catalog";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const latStr = searchParams.get("lat");
   const lngStr = searchParams.get("lng");
+
+  if (isPostgresEnabled()) {
+    try {
+      if (latStr && lngStr) {
+        const lat = parseFloat(latStr);
+        const lng = parseFloat(lngStr);
+        const match = await findWardForPoint(lat, lng);
+        if (!match) {
+          return NextResponse.json({ success: false, error: "No wards are loaded in the database." }, { status: 404 });
+        }
+        return NextResponse.json({
+          success: true,
+          data_source: "postgres",
+          coordinate: { latitude: lat, longitude: lng },
+          matched_ward: match.ward,
+          sql_executed: match.sql
+        });
+      }
+      const { count, data, sql } = await listWardsGeoJson();
+      return NextResponse.json({
+        success: true,
+        data_source: "postgres",
+        count,
+        crs: { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::4326" } },
+        sql_executed: sql,
+        data
+      });
+    } catch (error) {
+      console.error("GET /api/wards failed", error);
+      return NextResponse.json({ success: false, error: "Database query failed" }, { status: 500 });
+    }
+  }
 
   // Query: Resolve containing ward for coordinate point via PostGIS ST_Contains()
   if (latStr && lngStr) {

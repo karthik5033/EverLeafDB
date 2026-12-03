@@ -5,13 +5,13 @@
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
--- 01. QUERY FUNCTION: fn_match_disease_precedents()
+-- 01. QUERY FUNCTION: fn_retrieve_case_precedents()
 -- Description: Given a 512-d CLIP symptom embedding vector, identifies the top-k
 --              nearest historical cases using HNSW cosine distance (<=>).
 --              Joins across diagnoses, diseases, treatments, and treatment_records
 --              to return clinical outcome history, inspector notes, and costs.
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION fn_match_disease_precedents(
+CREATE OR REPLACE FUNCTION fn_retrieve_case_precedents(
     p_query_vector VECTOR(512),
     p_species_id INT DEFAULT NULL,
     p_limit INT DEFAULT 5
@@ -29,7 +29,7 @@ RETURNS TABLE (
     cosine_distance FLOAT8,
     inspector_notes TEXT,
     treatment_name VARCHAR(150),
-    outcome_status outcome_status,
+    outcome_status treatment_outcome,
     typical_cost NUMERIC
 ) AS $$
     SELECT 
@@ -45,7 +45,7 @@ RETURNS TABLE (
         (img.image_embedding <=> p_query_vector) AS cosine_distance,
         COALESCE(d.notes, i.field_notes, 'Standard clinical inspection record.') AS inspector_notes,
         COALESCE(trt.name, 'Empirical Monitoring Protocol') AS treatment_name,
-        COALESCE(rec.outcome_status, 'SUCCESSFUL'::outcome_status) AS outcome_status,
+        COALESCE(rec.outcome_status, 'SUCCESSFUL'::treatment_outcome) AS outcome_status,
         COALESCE(trt.standard_cost, 120.00) AS typical_cost
     FROM inspection_images img
     JOIN inspections i ON i.inspection_id = img.inspection_id
@@ -73,10 +73,10 @@ SELECT
     dis.severity_level,
     trt.name AS prescribed_treatment,
     rec.outcome_status,
-    rec.duration_days,
+    (rec.end_date - rec.start_date) AS duration_days,
     rec.actual_cost,
-    ROUND(AVG(d.confidence_score)::numeric, 3) AS avg_confidence,
-    COUNT(rec.record_id) AS historical_case_count
+    ROUND(AVG(d.similarity_score)::numeric, 3) AS avg_confidence,
+    COUNT(rec.treatment_record_id) AS historical_case_count
 FROM diagnoses d
 JOIN diseases dis ON dis.disease_id = d.disease_id
 JOIN treatment_records rec ON rec.diagnosis_id = d.diagnosis_id
@@ -87,6 +87,7 @@ GROUP BY
     dis.severity_level,
     trt.name,
     rec.outcome_status,
-    rec.duration_days,
+    rec.end_date,
+    rec.start_date,
     rec.actual_cost;
 

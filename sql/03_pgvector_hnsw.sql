@@ -36,17 +36,17 @@ DROP INDEX IF EXISTS idx_inspection_images_vector_hnsw;
 DROP INDEX IF EXISTS idx_inspections_notes_vector_hnsw;
 
 -- Visual symptom photos HNSW index
-CREATE INDEX idx_inspection_images_vector_hnsw 
+CREATE INDEX IF NOT EXISTS idx_inspection_images_vector_hnsw 
 ON inspection_images 
 USING hnsw (image_embedding vector_cosine_ops)
 WITH (m = 16, ef_construction = 64);
 
 -- Clinical notes text embedding HNSW index
-CREATE INDEX idx_inspections_notes_vector_hnsw 
+CREATE INDEX IF NOT EXISTS idx_inspections_notes_vector_hnsw 
 ON inspections 
 USING hnsw (notes_embedding vector_cosine_ops)
-WHERE notes_embedding IS NOT NULL
-WITH (m = 16, ef_construction = 64);
+WITH (m = 16, ef_construction = 64)
+WHERE notes_embedding IS NOT NULL;
 
 -- ----------------------------------------------------------------------------
 -- 03. QUERY EXECUTION PARAMETERS (SESSION / TRANSACTION LEVEL)

@@ -1,12 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refreshWardHealthSummaryConcurrently } from "@/lib/materialized-views";
 import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { refreshWardHealthSummary } from "@/lib/pg/ops";
 
 export async function POST(request: NextRequest) {
   const auth = requireStaffAuth(request, ["admin", "supervisor"]);
   if (!auth.ok) return auth.response;
 
   try {
+    if (isPostgresEnabled()) {
+      const result = await refreshWardHealthSummary({ userId: auth.userId, role: auth.role, wardId: auth.wardId });
+      return NextResponse.json({
+        ...result,
+        data_source: "postgres",
+        sql_executed: `CALL sp_refresh_ward_health_summary_concurrently('${auth.userId}');`,
+        message: "Materialized view mv_ward_health_summary refreshed concurrently."
+      });
+    }
+
     const body = await request.json().catch(() => ({}));
     const actorId = body.actor_id || "cron_background_worker";
 
@@ -32,6 +44,15 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
+    if (isPostgresEnabled()) {
+      const result = await refreshWardHealthSummary({ userId: auth.userId, role: auth.role, wardId: auth.wardId });
+      return NextResponse.json({
+        ...result,
+        data_source: "postgres",
+        sql_executed: `CALL sp_refresh_ward_health_summary_concurrently('${auth.userId}');`
+      });
+    }
+
     const result = refreshWardHealthSummaryConcurrently("cron_scheduled_get");
     return NextResponse.json({
       ...result,

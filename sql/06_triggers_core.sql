@@ -12,15 +12,19 @@
 CREATE OR REPLACE FUNCTION trg_fn_update_last_inspected()
 RETURNS TRIGGER AS $$
 BEGIN
+    -- Only the most recent inspection updates the cached tree state, so back-dated
+    -- inspections (e.g. bulk imports) never overwrite newer field data.
     UPDATE trees
     SET 
         last_inspected_at = NEW.inspected_at,
+        condition_score = NEW.condition_score,
         -- If condition score is critical (1), set health_status to under_treatment
         health_status = CASE 
             WHEN NEW.condition_score = 1 AND health_status NOT IN ('dead', 'removed') THEN 'under_treatment'::tree_health_status
             ELSE health_status
         END
-    WHERE tree_id = NEW.tree_id;
+    WHERE tree_id = NEW.tree_id
+      AND (last_inspected_at IS NULL OR last_inspected_at <= NEW.inspected_at);
 
     RETURN NEW;
 END;

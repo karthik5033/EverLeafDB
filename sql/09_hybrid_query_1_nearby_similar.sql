@@ -50,7 +50,7 @@ RETURNS TABLE (
         ST_Y(t.location_geom::geometry) AS latitude,
         ST_X(t.location_geom::geometry) AS longitude,
         ROUND(ST_Distance(
-            t.location_geom, 
+            t.location_geom::geography, 
             ST_SetSRID(ST_MakePoint(p_target_lng, p_target_lat), 4326)::geography
         )::numeric, 1) AS distance_meters,
         img.image_id,
@@ -68,7 +68,7 @@ RETURNS TABLE (
     WHERE 
         t.species_id = p_target_species_id
         AND ST_DWithin(
-            t.location_geom, 
+            t.location_geom::geography, 
             ST_SetSRID(ST_MakePoint(p_target_lng, p_target_lat), 4326)::geography, 
             p_radius_meters
         )

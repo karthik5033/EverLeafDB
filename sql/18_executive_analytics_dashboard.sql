@@ -19,7 +19,7 @@ SELECT
     COUNT(DISTINCT t.ward_id)::INT AS total_covered_wards,
     COALESCE(
         ROUND(
-            (COUNT(CASE WHEN t.health_status IN ('HEALTHY', 'EXCELLENT') THEN 1 END)::NUMERIC / 
+            (COUNT(CASE WHEN t.health_status IN ('healthy') THEN 1 END)::NUMERIC / 
              NULLIF(COUNT(t.tree_id), 0)) * 100,
             1
         ),
@@ -33,7 +33,7 @@ SELECT
         COUNT(CASE WHEN t.last_inspected_at IS NULL OR t.last_inspected_at < (CURRENT_DATE - INTERVAL '180 days') THEN 1 END)::INT,
         0
     ) AS overdue_inspections_count,
-    COALESCE(ROUND(SUM(t.dbh_cm)::NUMERIC, 1), 0.0) AS total_canopy_biomass_dbh_cm,
+    COALESCE(ROUND(SUM(t.girth_cm / pi())::NUMERIC, 1), 0.0) AS total_canopy_biomass_dbh_cm,
     COALESCE(ROUND(AVG(t.condition_score)::NUMERIC, 2), 0.00) AS city_avg_condition_score,
     COALESCE(
         (SELECT COUNT(*)::INT FROM work_orders WHERE status IN ('PENDING', 'IN_PROGRESS', 'DISPATCHED')),
@@ -67,23 +67,23 @@ SELECT
     tree_count,
     percentage_share,
     CASE health_status
-        WHEN 'HEALTHY' THEN '#10b981'   -- Emerald
-        WHEN 'EXCELLENT' THEN '#059669' -- Dark Emerald
-        WHEN 'WARNING' THEN '#f59e0b'   -- Amber
-        WHEN 'CRITICAL' THEN '#ef4444'  -- Red
-        WHEN 'POOR' THEN '#f97316'      -- Orange
-        WHEN 'DEAD' THEN '#64748b'      -- Slate
+        WHEN 'healthy' THEN '#10b981'          -- Emerald
+        WHEN 'monitor' THEN '#f59e0b'          -- Amber
+        WHEN 'under_treatment' THEN '#3b82f6'  -- Blue
+        WHEN 'diseased' THEN '#f97316'         -- Orange
+        WHEN 'critical' THEN '#ef4444'         -- Red
+        WHEN 'dead' THEN '#64748b'             -- Slate
         ELSE '#94a3b8'
     END AS status_color_hex
 FROM status_counts
 ORDER BY
     CASE health_status
-        WHEN 'HEALTHY' THEN 1
-        WHEN 'EXCELLENT' THEN 2
-        WHEN 'WARNING' THEN 3
-        WHEN 'CRITICAL' THEN 4
-        WHEN 'POOR' THEN 5
-        WHEN 'DEAD' THEN 6
+        WHEN 'healthy' THEN 1
+        WHEN 'monitor' THEN 2
+        WHEN 'under_treatment' THEN 3
+        WHEN 'diseased' THEN 4
+        WHEN 'critical' THEN 5
+        WHEN 'dead' THEN 6
         ELSE 7
     END ASC;
 
@@ -104,9 +104,9 @@ SELECT
         (COUNT(t.tree_id)::NUMERIC / NULLIF((SELECT COUNT(*) FROM trees), 0)) * 100,
         1
     ) AS biodiversity_percentage,
-    COALESCE(ROUND(AVG(t.dbh_cm)::NUMERIC, 1), 0.0) AS avg_dbh_cm,
-    COALESCE(ROUND(AVG(t.height_m)::NUMERIC, 1), 0.0) AS avg_height_m,
-    COUNT(CASE WHEN t.health_status IN ('CRITICAL', 'POOR') THEN 1 END)::INT AS diseased_count
+    COALESCE(ROUND(AVG(t.girth_cm / pi())::NUMERIC, 1), 0.0) AS avg_dbh_cm,
+    COALESCE(ROUND(AVG(t.height_meters)::NUMERIC, 1), 0.0) AS avg_height_m,
+    COUNT(CASE WHEN t.health_status IN ('critical', 'diseased') THEN 1 END)::INT AS diseased_count
 FROM species s
 LEFT JOIN trees t ON s.species_id = t.species_id
 GROUP BY s.species_id, s.common_name, s.scientific_name

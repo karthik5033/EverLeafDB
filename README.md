@@ -1099,7 +1099,7 @@ EverLeafDB/
 ├── frontend/                              <-- Next.js App Router UI & API routes
 │   ├── package.json
 │   └── src/
-├── sql/                                   <-- PostgreSQL 16 + PostGIS + pgvector DDL, triggers, views, RLS
+├── sql/                                   <-- PostgreSQL 18 + PostGIS + pgvector DDL, triggers, views, RLS
 │   ├── 01_schema.sql                      <-- Extensions, 3NF tables, constraints
 │   ├── 02_postgis_spatial.sql             <-- PostGIS ward polygons and spatial indexes
 │   ├── 03_pgvector_hnsw.sql               <-- pgvector columns, HNSW index definitions
@@ -1122,34 +1122,24 @@ EverLeafDB/
 ```
 
 ### Quickstart Setup
-```bash
-# 1. Start PostgreSQL with PostGIS and pgvector (Docker)
-docker run -d \
-  --name everleafdb \
-  -e POSTGRES_DB=everleafdb \
-  -e POSTGRES_USER=everleaf_admin \
-  -e POSTGRES_PASSWORD=leafsecret \
-  -p 5432:5432 \
-  pgvector/pgvector:pg16
 
-# 2. Connect and install PostGIS & pgvector inside container
-docker exec -it everleafdb psql -U everleaf_admin -d everleafdb -c "CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS vector;"
+The UI runs straight away on the built-in demo engine:
 
-# 3. Apply EverLeafDB Schema & Seed Scripts
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/01_schema.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/02_postgis_spatial.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/03_pgvector_hnsw.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/04_seed_taxonomy.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/05_seed_wards.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/06_triggers_core.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/19_security_rbac_rls.sql
-psql -h localhost -U everleaf_admin -d everleafdb -f sql/20_citizen_reporting.sql
-
-# 4. Start the Next.js Frontend
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
+
+To run it on a real **PostgreSQL 18 + PostGIS + pgvector** database, install the two extensions, set `DATABASE_URL` in `frontend/.env.local`, and then:
+
+```powershell
+cd frontend
+npm run db:setup   # applies sql/01..21 (tracked in schema_migrations) and seeds the demo dataset
+npm run dev        # API responses now carry "data_source": "postgres"
+```
+
+Full steps (Stack Builder, building pgvector on Windows, env variables, which routes read from Postgres): [docs/POSTGRES_SETUP.md](docs/POSTGRES_SETUP.md). Set `EVERLEAF_DATA_SOURCE=mock` to force the demo engine.
 
 ---
 

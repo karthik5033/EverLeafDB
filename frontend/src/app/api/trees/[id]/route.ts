@@ -2,12 +2,40 @@ import { NextRequest, NextResponse } from "next/server";
 import { TREES, WARDS, Tree, SPECIES_SEED } from "@/lib/db";
 import { pointToWkt, stDistanceMeters, verifyTreeWithinWard, stContains, LngLat } from "@/lib/gis";
 import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { getTree, updateTree, removeTree, SpatialConstraintError } from "@/lib/pg/catalog";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+
+  if (isPostgresEnabled()) {
+    try {
+      const found = await getTree(id);
+      if (!found) {
+        return NextResponse.json({ success: false, error: `Tree with ID '${id}' not found.` }, { status: 404 });
+      }
+      const { tree, species, ward, sql } = found;
+      return NextResponse.json({
+        success: true,
+        data_source: "postgres",
+        tree: {
+          ...tree,
+          species,
+          ward,
+          wkt: pointToWkt(tree.longitude, tree.latitude),
+          estimated_age_years: Math.max(1, new Date().getFullYear() - new Date(tree.planted_at).getFullYear())
+        },
+        sql_executed: sql
+      });
+    } catch (error) {
+      console.error("GET /api/trees/[id] failed", error);
+      return NextResponse.json({ success: false, error: "Database query failed" }, { status: 500 });
+    }
+  }
+
   const tree = TREES.find((t) => t.tree_id.toLowerCase() === id.toLowerCase());
 
   if (!tree) {
@@ -48,6 +76,45 @@ export async function PUT(
 
   try {
     const { id } = await params;
+
+    if (isPostgresEnabled()) {
+      const body = await request.json();
+      const num = (v: unknown) => (v !== undefined && v !== null && v !== "" ? Number(v) : undefined);
+      try {
+        const updated = await updateTree(
+          id,
+          {
+            height_m: num(body.height_m),
+            dbh_cm: num(body.dbh_cm),
+            health_status: body.health_status,
+            condition_score: num(body.condition_score),
+            latitude: num(body.latitude),
+            longitude: num(body.longitude),
+            ward_id: body.ward_id
+          },
+          { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+        );
+        if (!updated) {
+          return NextResponse.json({ success: false, error: `Tree with ID '${id}' not found.` }, { status: 404 });
+        }
+        return NextResponse.json({
+          success: true,
+          data_source: "postgres",
+          message: "Tree updated; spatial constraint re-verified by trg_verify_tree_within_ward.",
+          tree: updated.tree,
+          sql_executed: updated.sql
+        });
+      } catch (error) {
+        if (error instanceof SpatialConstraintError) {
+          return NextResponse.json(
+            { success: false, error: error.message, constraint: "chk_tree_within_ward", sqlstate: "23514" },
+            { status: 422 }
+          );
+        }
+        throw error;
+      }
+    }
+
     const treeIndex = TREES.findIndex((t) => t.tree_id.toLowerCase() === id.toLowerCase());
 
     if (treeIndex === -1) {
@@ -118,6 +185,20 @@ export async function DELETE(
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
+
+  if (isPostgresEnabled()) {
+    try {
+      const { removed, sql } = await removeTree(id, { userId: auth.userId, role: auth.role, wardId: auth.wardId });
+      if (!removed) {
+        return NextResponse.json({ success: false, error: `Tree with ID '${id}' not found.` }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, message: `Tree '${id}' removed from active inventory.`, sql_executed: sql });
+    } catch (error) {
+      console.error("DELETE /api/trees/[id] failed", error);
+      return NextResponse.json({ success: false, error: "Database update failed" }, { status: 500 });
+    }
+  }
+
   const index = TREES.findIndex((t) => t.tree_id.toLowerCase() === id.toLowerCase());
 
   if (index === -1) {

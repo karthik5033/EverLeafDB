@@ -131,8 +131,10 @@ CREATE TABLE IF NOT EXISTS wards (
     ward_id SERIAL PRIMARY KEY,
     ward_number VARCHAR(20) NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
+    zone VARCHAR(60),
     boundary_geom GEOMETRY(Polygon, 4326) NOT NULL,
     area_sq_km NUMERIC(8, 3) CHECK (area_sq_km > 0),
+    canopy_cover_percent NUMERIC(5, 2) CHECK (canopy_cover_percent BETWEEN 0 AND 100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -151,13 +153,16 @@ CREATE TABLE IF NOT EXISTS users (
 -- Table 4: Registered Urban Trees
 CREATE TABLE IF NOT EXISTS trees (
     tree_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tag_number VARCHAR(30) NOT NULL UNIQUE,
     species_id INT NOT NULL REFERENCES species(species_id) ON DELETE RESTRICT,
     ward_id INT NOT NULL REFERENCES wards(ward_id) ON DELETE RESTRICT,
     location_geom GEOMETRY(Point, 4326) NOT NULL,
     planted_date DATE NOT NULL CHECK (planted_date <= CURRENT_DATE),
     height_meters NUMERIC(5, 2) NOT NULL CHECK (height_meters > 0),
     girth_cm NUMERIC(6, 2) NOT NULL CHECK (girth_cm > 0),
+    canopy_spread_m NUMERIC(5, 2) CHECK (canopy_spread_m >= 0),
     health_status tree_health_status NOT NULL DEFAULT 'healthy',
+    condition_score SMALLINT CHECK (condition_score BETWEEN 1 AND 5), -- cached from latest inspection (trg_inspections_update_last_inspected)
     last_inspected_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -211,6 +216,7 @@ CREATE TABLE IF NOT EXISTS diagnoses (
     confirmed_by_id UUID NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
     confidence_source VARCHAR(30) DEFAULT 'manual' CHECK (confidence_source IN ('manual', 'vector_suggested')),
     similarity_score NUMERIC(5, 4),
+    notes TEXT,
     diagnosed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -232,6 +238,7 @@ CREATE TABLE IF NOT EXISTS treatment_records (
     start_date DATE NOT NULL DEFAULT CURRENT_DATE,
     end_date DATE CHECK (end_date >= start_date),
     outcome_status treatment_outcome NOT NULL DEFAULT 'ONGOING',
+    actual_cost NUMERIC(10, 2) CHECK (actual_cost >= 0),
     inspector_remarks TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -245,6 +252,8 @@ CREATE TABLE IF NOT EXISTS work_orders (
     priority work_order_priority NOT NULL DEFAULT 'MEDIUM',
     status work_order_status NOT NULL DEFAULT 'PENDING',
     due_date DATE NOT NULL,
+    assigned_crew VARCHAR(120),
+    cost_estimate_usd NUMERIC(10, 2) CHECK (cost_estimate_usd >= 0),
     closed_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );

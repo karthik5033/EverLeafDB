@@ -42,8 +42,8 @@ SELECT
     -- Tree & Botanical Specs
     t.tree_id,
     t.tag_number AS tree_tag,
-    t.dbh_cm,
-    t.height_m,
+    ROUND((t.girth_cm / pi())::numeric, 1) AS dbh_cm,
+    t.height_meters,
     t.health_status AS tree_health_status,
     t.condition_score,
     s.species_id,
@@ -54,14 +54,14 @@ SELECT
     w.ward_id,
     w.name AS ward_name,
     w.zone AS ward_zone,
-    ST_Y(t.location::geometry) AS latitude,
-    ST_X(t.location::geometry) AS longitude,
+    ST_Y(t.location_geom) AS latitude,
+    ST_X(t.location_geom) AS longitude,
     
     -- Diagnostic & Pathological Attribution
     diag.diagnosis_id,
     dis.disease_id,
-    dis.common_name AS disease_name,
-    dis.severity AS disease_severity,
+    dis.name AS disease_name,
+    dis.severity_level AS disease_severity,
     diag.confidence_source,
     diag.similarity_score,
     ROUND((diag.similarity_score * 100)::NUMERIC, 1) AS similarity_percent
@@ -145,7 +145,7 @@ BEGIN
         p_actor_id,
         'UPDATE',
         'work_orders',
-        p_order_id::TEXT,
+        p_order_id,
         jsonb_build_object('status', v_old_status),
         jsonb_build_object('status', p_new_status, 'closed_at', v_closed_at, 'notes', p_notes),
         CURRENT_TIMESTAMP

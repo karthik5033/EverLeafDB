@@ -85,13 +85,17 @@ BEGIN
         -- 1. Insert high-priority outbreak alert
         INSERT INTO alerts (
             tree_id,
-            ward_id,
+            inspection_id,
+            reason,
+            similarity_score,
             severity,
             status,
             created_at
         ) VALUES (
             v_tree_id,
-            v_ward_id,
+            NEW.inspection_id,
+            'Vector match: ' || v_matched_disease_name,
+            ROUND(v_similarity::numeric, 4),
             'CRITICAL',
             'PENDING',
             CURRENT_TIMESTAMP

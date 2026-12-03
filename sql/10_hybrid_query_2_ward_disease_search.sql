@@ -35,11 +35,12 @@ RETURNS TABLE (
     cosine_distance FLOAT8,
     treatment_id INT,
     treatment_name VARCHAR(150),
-    treatment_type treatment_type,
-    outcome_status outcome_status,
+    treatment_type VARCHAR(50),
+    outcome_status treatment_outcome,
     cure_duration_days INT,
     actual_cost NUMERIC,
-    inspector_notes TEXT
+    inspector_notes TEXT,
+    photo_url VARCHAR(512)
 ) AS $$
     SELECT 
         t.tree_id,
@@ -57,9 +58,10 @@ RETURNS TABLE (
         trt.name AS treatment_name,
         trt.treatment_type,
         rec.outcome_status,
-        COALESCE(rec.duration_days, trt.typical_duration_days) AS cure_duration_days,
+        COALESCE((rec.end_date - rec.start_date), trt.typical_duration_days) AS cure_duration_days,
         COALESCE(rec.actual_cost, trt.standard_cost) AS actual_cost,
-        COALESCE(d.notes, i.field_notes, 'Successful therapeutic resolution.') AS inspector_notes
+        COALESCE(d.notes, i.field_notes, 'Successful therapeutic resolution.') AS inspector_notes,
+        img.file_path AS photo_url
     FROM trees t
     JOIN wards w ON w.ward_id = t.ward_id
     JOIN species sp ON sp.species_id = t.species_id
@@ -72,7 +74,7 @@ RETURNS TABLE (
     WHERE 
         t.ward_id = p_ward_id
         AND t.species_id = p_species_id
-        AND rec.outcome_status = 'SUCCESSFUL'::outcome_status
+        AND rec.outcome_status = 'SUCCESSFUL'::treatment_outcome
         AND img.image_embedding IS NOT NULL
     ORDER BY 
         img.image_embedding <=> p_query_vector ASC
@@ -89,9 +91,9 @@ SELECT
     dis.disease_id,
     dis.name AS disease_name,
     trt.name AS effective_treatment,
-    COUNT(rec.record_id) AS successful_cases_count,
+    COUNT(rec.treatment_record_id) AS successful_cases_count,
     ROUND(AVG(rec.actual_cost)::numeric, 2) AS avg_cost,
-    ROUND(AVG(rec.duration_days)::numeric, 1) AS avg_cure_days
+    ROUND(AVG((rec.end_date - rec.start_date))::numeric, 1) AS avg_cure_days
 FROM treatment_records rec
 JOIN treatments trt ON trt.treatment_id = rec.treatment_id
 JOIN diagnoses d ON d.diagnosis_id = rec.diagnosis_id

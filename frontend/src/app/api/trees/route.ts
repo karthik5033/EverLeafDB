@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { TREES, WARDS, SPECIES_SEED, Tree } from "@/lib/db";
 import { stDistanceMeters, stContains, verifyTreeWithinWard, pointToWkt, LngLat } from "@/lib/gis";
 import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { listTrees, createTree, SpatialConstraintError } from "@/lib/pg/catalog";
 
 let jsonHydrated = false;
 
@@ -39,7 +41,6 @@ function hydrateTreesFromJson() {
 }
 
 export async function GET(request: NextRequest) {
-  hydrateTreesFromJson();
   const { searchParams } = new URL(request.url);
   const wardId = searchParams.get("ward_id");
   const status = searchParams.get("status");
@@ -47,6 +48,30 @@ export async function GET(request: NextRequest) {
   const nearLat = searchParams.get("near_lat") ? parseFloat(searchParams.get("near_lat")!) : null;
   const nearLng = searchParams.get("near_lng") ? parseFloat(searchParams.get("near_lng")!) : null;
   const radiusMeters = searchParams.get("radius_m") ? parseFloat(searchParams.get("radius_m")!) : null;
+
+  if (isPostgresEnabled()) {
+    try {
+      const near = nearLat !== null && nearLng !== null && radiusMeters !== null
+        ? { lat: nearLat, lng: nearLng, radiusMeters }
+        : null;
+      const { trees, sql, latencyMs } = await listTrees({ wardId, status, species, near });
+      return NextResponse.json({
+        success: true,
+        data_source: "postgres",
+        count: trees.length,
+        crs: "EPSG:4326",
+        spatial_index: near ? "idx_trees_location_geog_gist" : "idx_trees_ward_id",
+        latency_ms: latencyMs,
+        sql_executed: sql,
+        trees
+      });
+    } catch (error) {
+      console.error("GET /api/trees failed", error);
+      return NextResponse.json({ success: false, error: "Database query failed" }, { status: 500 });
+    }
+  }
+
+  hydrateTreesFromJson();
 
   let results = [...TREES];
 
@@ -105,6 +130,35 @@ export async function POST(request: NextRequest) {
         { success: false, error: "Spatial coordinates (latitude, longitude) are required." },
         { status: 400 }
       );
+    }
+
+    if (isPostgresEnabled()) {
+      try {
+        const { tree, sql } = await createTree(
+          { species_id: body.species_id, species_common, latitude, longitude, height_m, dbh_cm, condition_score, ward_id },
+          { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+        );
+        return NextResponse.json(
+          {
+            success: true,
+            data_source: "postgres",
+            message: "Tree registered; trg_verify_tree_within_ward confirmed the point lies inside its ward polygon.",
+            wkt: pointToWkt(longitude, latitude),
+            sql_executed: sql,
+            tree
+          },
+          { status: 201 }
+        );
+      } catch (error) {
+        if (error instanceof SpatialConstraintError) {
+          return NextResponse.json(
+            { success: false, error: error.message, constraint: "chk_tree_within_ward", sqlstate: "23514" },
+            { status: 422 }
+          );
+        }
+        console.error("POST /api/trees failed", error);
+        return NextResponse.json({ success: false, error: "Database insert failed" }, { status: 500 });
+      }
     }
 
     const point: LngLat = [longitude, latitude];

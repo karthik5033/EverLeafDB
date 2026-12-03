@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:migrate": "node scripts/db/migrate.mjs",
+    "db:reset": "node scripts/db/migrate.mjs --reset --yes",
+    "db:seed": "node --experimental-strip-types --no-warnings scripts/db/seed.mjs",
+    "db:setup": "npm run db:migrate && npm run db:seed"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",
@@ -22,6 +26,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^1.68.0",
     "next": "16.3.0",
+    "pg": "8.23.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "tailwind-merge": "^3.7.0",
@@ -31,6 +36,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/pg": "8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

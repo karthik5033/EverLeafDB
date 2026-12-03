@@ -1,12 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeWardDiseaseSearchQuery } from "@/lib/hybrid-queries";
 import { HISTORICAL_PRECEDENTS } from "@/lib/precedent-engine";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { wardDiseaseSearch } from "@/lib/pg/hybrid";
+
+function databaseError(error: unknown, label: string) {
+  console.error(label, error);
+  return NextResponse.json({ success: false, error: "Database query failed" }, { status: 500 });
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const wardId = searchParams.get("ward_id") || "ward_03";
   const speciesId = searchParams.get("species_id") ? parseInt(searchParams.get("species_id")!, 10) : 1;
   const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : 5;
+
+  if (isPostgresEnabled()) {
+    try {
+      return NextResponse.json(await wardDiseaseSearch({ wardId, speciesId, limit }));
+    } catch (error) {
+      return databaseError(error, "GET /api/queries/ward-disease-search failed");
+    }
+  }
 
   const defaultVector = HISTORICAL_PRECEDENTS[0].embedding;
   const data = executeWardDiseaseSearchQuery({
@@ -23,6 +38,12 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const { ward_id = "ward_03", species_id = 1, embedding, limit = 5 } = body;
+
+    if (isPostgresEnabled()) {
+      return NextResponse.json(
+        await wardDiseaseSearch({ wardId: ward_id, speciesId: Number(species_id), limit: Number(limit), embedding })
+      );
+    }
 
     let queryVector: number[];
     if (embedding && Array.isArray(embedding) && embedding.length === 512) {

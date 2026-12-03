@@ -169,7 +169,6 @@ console.log("\n--- Group 5: Prohibited Terminology Audit ---");
 
 const filesToCheck = [
   "sql/21_system_auditing_backup.sql",
-  "frontend/sql/21_system_auditing_backup.sql",
   "scripts/backup-database.ts",
   "frontend/src/app/api/admin/backup/route.ts",
   "frontend/src/app/admin/audit/page.tsx",

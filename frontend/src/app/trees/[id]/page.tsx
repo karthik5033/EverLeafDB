@@ -24,14 +24,39 @@ import {
   ChevronRight
 } from "lucide-react";
 
+interface RemoteTree extends Tree {
+  species?: (typeof SPECIES_SEED)[number];
+  ward?: { ward_id: string; name: string; zone: string | null; area_sq_km: number; canopy_cover_percent: number | null };
+}
+
 export default function TreeDetailPage() {
   const params = useParams();
   const router = useRouter();
   const treeId = typeof params?.id === "string" ? params.id : "";
 
-  const tree = TREES.find((t) => t.tree_id.toLowerCase() === treeId.toLowerCase()) || TREES[0];
-  const ward = WARDS.find((w) => w.ward_id.toLowerCase() === tree.ward_id.toLowerCase()) || WARDS[0];
-  const species = SPECIES_SEED.find((s) => s.species_id === tree.species_id) || SPECIES_SEED[0];
+  // Fetch the record from the API (PostgreSQL when DATABASE_URL is set); bundled demo
+  // data renders until the response arrives.
+  const [remote, setRemote] = useState<RemoteTree | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/trees/${encodeURIComponent(treeId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.success) setRemote(data.tree);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [treeId]);
+
+  const mockTree = TREES.find((t) => t.tree_id.toLowerCase() === treeId.toLowerCase()) || TREES[0];
+  const tree: Tree = remote ?? mockTree;
+  const mockWard = WARDS.find((w) => w.ward_id.toLowerCase() === tree.ward_id.toLowerCase()) || WARDS[0];
+  const ward = remote?.ward
+    ? { ...mockWard, ...remote.ward, ward_number: Number(remote.ward.ward_id.match(/\d+/)?.[0] ?? mockWard.ward_number) }
+    : mockWard;
+  const species = remote?.species ?? SPECIES_SEED.find((s) => s.species_id === tree.species_id) ?? SPECIES_SEED[0];
 
   const estimatedAgeYears = Math.max(1, new Date().getFullYear() - new Date(tree.planted_at).getFullYear());
   const wktGeometry = `SRID=4326;POINT(${tree.longitude.toFixed(6)} ${tree.latitude.toFixed(6)})`;

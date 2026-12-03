@@ -36,12 +36,11 @@ const PRESETS: QueryPreset[] = [
     category: "HYBRID",
     description: "Finds nearest visually similar diseased trees within a 1500m radius around Cubbon Park.",
     query: `SELECT 
-  t.tree_id,
   t.tag_number,
   s.common_name AS species,
   w.name AS ward,
-  ROUND(ST_Distance(t.location_geom, ST_SetSRID(ST_Point(77.5946, 12.9716), 4326)::geography)) AS distance_m,
-  ROUND((1 - (img.image_embedding <=> $query_vector))::numeric * 100, 1) || '% (' || d.common_name || ')' AS similarity,
+  ROUND(ST_Distance(t.location_geom::geography, ST_SetSRID(ST_Point(77.5946, 12.9716), 4326)::geography)) AS distance_m,
+  ROUND(((1 - (img.image_embedding <=> $query_vector)) * 100)::numeric, 1) || '% (' || d.name || ')' AS similarity,
   t.health_status
 FROM trees t
 JOIN species s ON t.species_id = s.species_id
@@ -50,7 +49,7 @@ JOIN inspections i ON t.tree_id = i.tree_id
 JOIN inspection_images img ON i.inspection_id = img.inspection_id
 JOIN diagnoses diag ON i.inspection_id = diag.inspection_id
 JOIN diseases d ON diag.disease_id = d.disease_id
-WHERE ST_DWithin(t.location_geom, ST_SetSRID(ST_Point(77.5946, 12.9716), 4326), 1500)
+WHERE ST_DWithin(t.location_geom::geography, ST_SetSRID(ST_Point(77.5946, 12.9716), 4326)::geography, 1500)
 ORDER BY img.image_embedding <=> $query_vector ASC
 LIMIT 5;`
   },
@@ -61,10 +60,10 @@ LIMIT 5;`
     description: "Identifies historically cured cases within a specific municipal ward boundary.",
     query: `SELECT 
   w.name AS ward_name,
-  d.common_name AS matched_disease,
-  tr.protocol_name,
+  d.name AS matched_disease,
+  trt.name AS protocol_name,
   tr.outcome_status,
-  ROUND((1 - (img.image_embedding <=> $specimen_vector))::numeric * 100, 1) AS cosine_match_pct
+  ROUND(((1 - (img.image_embedding <=> $specimen_vector)) * 100)::numeric, 1) AS cosine_match_pct
 FROM wards w
 JOIN trees t ON ST_Contains(w.boundary_geom, t.location_geom)
 JOIN inspections i ON t.tree_id = i.tree_id
@@ -72,7 +71,8 @@ JOIN inspection_images img ON i.inspection_id = img.inspection_id
 JOIN diagnoses diag ON i.inspection_id = diag.inspection_id
 JOIN diseases d ON diag.disease_id = d.disease_id
 JOIN treatment_records tr ON diag.diagnosis_id = tr.diagnosis_id
-WHERE w.ward_id = 'ward_03'
+JOIN treatments trt ON tr.treatment_id = trt.treatment_id
+WHERE w.ward_id = 3
   AND tr.outcome_status = 'SUCCESSFUL'
 ORDER BY img.image_embedding <=> $specimen_vector ASC
 LIMIT 5;`
@@ -87,10 +87,10 @@ LIMIT 5;`
   w.name AS ward_name,
   COUNT(t.tree_id) AS total_trees,
   ROUND(w.canopy_cover_percent::numeric, 1) AS canopy_cover_pct,
-  w.assigned_inspector
+  ROUND(w.area_sq_km::numeric, 2) AS area_sq_km
 FROM wards w
 LEFT JOIN trees t ON ST_Contains(w.boundary_geom, t.location_geom)
-GROUP BY w.ward_id, w.name, w.canopy_cover_percent, w.assigned_inspector
+GROUP BY w.ward_id, w.name, w.canopy_cover_percent, w.area_sq_km
 ORDER BY total_trees DESC;`
   },
   {
@@ -109,7 +109,7 @@ ORDER BY total_trees DESC;`
 FROM trees t
 JOIN species s ON t.species_id = s.species_id
 JOIN wards w ON t.ward_id = w.ward_id
-WHERE t.health_status IN ('CRITICAL', 'DISEASED')
+WHERE t.health_status IN ('critical', 'diseased')
   AND t.last_inspected_at < CURRENT_DATE - INTERVAL '30 days'
 ORDER BY t.condition_score ASC, days_since_inspection DESC
 LIMIT 10;`
@@ -121,14 +121,12 @@ LIMIT 10;`
     description: "Queries all botanical diseases, severity ratings, pathogen taxonomy, and typical cure rates.",
     query: `SELECT 
   disease_id,
-  common_name,
+  name,
   category,
-  severity,
-  standard_treatment,
-  typical_cure_rate,
-  estimated_cost_usd
+  severity_level,
+  symptoms_description
 FROM diseases
-ORDER BY severity ASC;`
+ORDER BY severity_level DESC, name;`
   },
   {
     id: "q6",
@@ -136,17 +134,17 @@ ORDER BY severity ASC;`
     category: "RELATIONAL",
     description: "Inspects open municipal maintenance orders and SLA deadlines.",
     query: `SELECT 
-  order_id,
-  tree_id,
-  priority,
-  status,
-  protocol,
-  assigned_crew,
-  sla_hours,
-  cost_estimate_usd
-FROM work_orders
-WHERE status != 'COMPLETED'
-ORDER BY priority ASC;`
+  wo.order_id,
+  t.tag_number,
+  wo.priority,
+  wo.status,
+  wo.assigned_crew,
+  wo.due_date,
+  wo.cost_estimate_usd
+FROM work_orders wo
+JOIN trees t ON wo.tree_id = t.tree_id
+WHERE wo.status NOT IN ('COMPLETED', 'CANCELLED')
+ORDER BY wo.priority DESC, wo.due_date;`
   },
   {
     id: "q7",
@@ -171,9 +169,10 @@ ORDER BY created_at DESC;`
     description: "Lists all 14 physical tables and storage engines in the EverLeafDB schema.",
     query: `SELECT 
   table_name,
-  table_type,
-  engine
-FROM information_schema.tables;`
+  table_type
+FROM information_schema.tables
+WHERE table_schema = 'public'
+ORDER BY table_name;`
   }
 ];
 
