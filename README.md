@@ -1112,7 +1112,8 @@ EverLeafDB/
 │   ├── 14_clinical_triage_views.sql .. 18_executive_analytics_dashboard.sql
 │   ├── 19_security_rbac_rls.sql           <-- RBAC & Row-Level Security policies
 │   ├── 20_citizen_reporting.sql           <-- Citizen hazard reporting schema
-│   └── 21_system_auditing_backup.sql      <-- Auditing & backup metadata
+│   ├── 21_system_auditing_backup.sql      <-- Auditing & backup metadata
+│   └── 22_inspection_image_embedding_pending.sql <-- Photos stored before their embedding exists
 ├── embedding_worker/
 │   ├── app.py                             <-- FastAPI embedding service
 │   └── requirements.txt
@@ -1135,7 +1136,7 @@ To run it on a real **PostgreSQL 18 + PostGIS + pgvector** database, install the
 
 ```powershell
 cd frontend
-npm run db:setup   # applies sql/01..21 (tracked in schema_migrations) and seeds the demo dataset
+npm run db:setup   # applies sql/01..22 (tracked in schema_migrations) and seeds the demo dataset
 npm run dev        # API responses now carry "data_source": "postgres"
 ```
 

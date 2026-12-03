@@ -90,7 +90,7 @@ npm run db:setup
 
 | Script | What it does |
 |--------|--------------|
-| `npm run db:migrate` | Applies `sql/01_…` → `sql/21_…` in order. Each file runs in its own transaction and is recorded in `schema_migrations` with a SHA-256 checksum. Files already applied are skipped, and an edited file prints a warning instead of being re-run. |
+| `npm run db:migrate` | Applies `sql/01_…` → `sql/22_…` in order. Each file runs in its own transaction and is recorded in `schema_migrations` with a SHA-256 checksum. Files already applied are skipped, and an edited file prints a warning instead of being re-run. |
 | `npm run db:seed` | Truncates the operational tables and loads the demo dataset: 125 trees, inspections, images with embeddings, diagnoses, treatments, work orders, alerts, citizen reports and the five system users. Wards, species, diseases and treatments come from the mock data and `public/data/everleaf_database.json`. |
 | `npm run db:setup` | Runs migrate, then seed. |
 | `npm run db:reset` | **Drops and recreates the `public` schema** (all data is lost), then migrates. Run `db:seed` afterwards. |
@@ -126,13 +126,16 @@ These routes use the database when Postgres mode is on, and fall back to mock da
 | `/api/queries/nearby-similar` | `fn_query1_nearby_visually_similar` (sql/09) |
 | `/api/queries/ward-disease-search` | `fn_query2_ward_disease_search` (sql/10) |
 | `/api/queries/contagion-clusters` | `fn_query3_contagion_clusters` (sql/11) |
+| `GET/POST /api/inspections` | `inspections` + `inspection_images`. A new inspection fires `trg_inspections_update_last_inspected` (tree score, status, last-inspected date). An attached photo (uploaded through `/api/upload` to `public/uploads/inspections/`) is stored with `image_embedding = NULL`, meaning *embedding pending* (sql/22), until a real CLIP model fills it in. Field inspectors can only inspect trees in their own ward. |
 | `POST /api/console/execute` | Read-only SQL with an EXPLAIN plan |
 | `/api/cron/refresh-views` | `sp_refresh_ward_health_summary_concurrently` (sql/17) |
 | `GET /api/db/status` | Connection and extension status |
 
 Writes run inside a transaction that sets `app.current_user_id`, `app.current_user_role` and `app.current_user_ward`. The RLS policies (sql/19) and the audit trigger read these settings, so `audit_log` records the signed-in user.
 
-**Still mock-only:** alerts and triage, procedures/dispatch, work orders, inspections, analytics, citizen reports, `auth/rls-test`, and the client pages that import the mock data directly (map ward polygons, analytics, inspections, alerts, showcase, `trees/new`). The tree directory and tree detail pages already load from `/api/trees`.
+**Still mock-only:** alerts and triage, procedures/dispatch, work orders, analytics, citizen reports, `auth/rls-test`, and the client pages that import the mock data directly (map ward polygons, analytics, alerts, showcase, `trees/new`). The tree directory, tree detail, inspections list and new-inspection pages already load from the API.
+
+Photo uploads re-encode images with Python + Pillow (`python` on Windows, `python3` elsewhere; override with `PYTHON_BIN`).
 
 ## Troubleshooting
 

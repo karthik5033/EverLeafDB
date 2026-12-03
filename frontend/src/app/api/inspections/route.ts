@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { Inspection } from "@/lib/db";
 import { recordAuditTrail, triggerUpdateLastInspected } from "@/lib/audit";
 import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { listInspections, createInspection, InspectionInputError } from "@/lib/pg/inspections";
+
+const PENDING_REASON =
+  "Photo stored with image_embedding = NULL (embedding pending): no real CLIP model is configured, so trg_inspection_images_risk_detection skipped it.";
 
 // Runtime inspections storage
 const INSPECTIONS: Inspection[] = [
@@ -37,6 +42,22 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const treeId = searchParams.get("tree_id");
 
+  if (isPostgresEnabled()) {
+    try {
+      const { inspections, latencyMs } = await listInspections({ treeRef: treeId });
+      return NextResponse.json({
+        success: true,
+        data_source: "postgres",
+        count: inspections.length,
+        latency_ms: latencyMs,
+        inspections
+      });
+    } catch (error) {
+      console.error("[inspections GET]", error);
+      return NextResponse.json({ success: false, error: "Failed to load inspections" }, { status: 500 });
+    }
+  }
+
   let results = [...INSPECTIONS];
   if (treeId) {
     results = results.filter((i) => i.tree_id === treeId);
@@ -59,6 +80,53 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { tree_id, condition_score, organ, symptom_notes, photo_url } = body;
+
+    if (isPostgresEnabled()) {
+      if (!tree_id) {
+        return NextResponse.json({ success: false, error: "tree_id is required." }, { status: 400 });
+      }
+      try {
+        const { inspection, tree } = await createInspection(
+          { treeRef: String(tree_id), conditionScore: condition_score, organ, notes: symptom_notes, photoUrl: photo_url },
+          { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+        );
+        return NextResponse.json(
+          {
+            success: true,
+            data_source: "postgres",
+            message: inspection.photo_url
+              ? "Inspection and photo saved. Similarity alerting will run once the photo's embedding is computed."
+              : "Inspection saved.",
+            trigger_state: {
+              function: "trg_fn_detect_severe_disease_alert()",
+              status: inspection.photo_url ? "PENDING_EMBEDDING" : "NO_PHOTO",
+              similarity_alerts_available: false,
+              reason: inspection.photo_url ? PENDING_REASON : "No photo attached."
+            },
+            triggers_executed: [
+              {
+                name: "trg_fn_update_last_inspected()",
+                target_tree: inspection.tree_id,
+                new_last_inspected_at: tree.last_inspected_at,
+                condition_score: tree.condition_score,
+                status_updated: tree.health_status
+              },
+              // The tree UPDATE made by the trigger above is what lands in audit_log.
+              { name: "trg_fn_audit_trail()", table_name: "trees", action: "UPDATE" }
+            ],
+            inspection,
+            alert: null
+          },
+          { status: 201 }
+        );
+      } catch (error) {
+        if (error instanceof InspectionInputError) {
+          return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+        }
+        console.error("[inspections POST]", error);
+        return NextResponse.json({ success: false, error: "Failed to save inspection" }, { status: 500 });
+      }
+    }
 
     const inspectionId = `INSP-${Math.floor(1000 + Math.random() * 9000)}`;
     const score = Number(condition_score) || 3;

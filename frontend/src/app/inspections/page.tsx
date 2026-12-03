@@ -160,11 +160,20 @@ export default function InspectionsDirectoryPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
-                        <img
-                          src={insp.photo_url}
-                          alt="Symptom preview"
-                          className="w-10 h-10 rounded-lg object-cover border border-border shrink-0"
-                        />
+                        {insp.photo_url ? (
+                          <img
+                            src={insp.photo_url}
+                            alt="Symptom preview"
+                            className="w-10 h-10 rounded-lg object-cover border border-border shrink-0"
+                          />
+                        ) : (
+                          <div
+                            className="w-10 h-10 rounded-lg border border-dashed border-border shrink-0 flex items-center justify-center text-[9px] text-muted-foreground"
+                            title="No photo attached"
+                          >
+                            No photo
+                          </div>
+                        )}
                         <div>
                           <Badge variant="outline" className="text-[10px] font-mono capitalize">
                             {insp.organ}

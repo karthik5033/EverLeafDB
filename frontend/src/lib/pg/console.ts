@@ -10,7 +10,7 @@ const MAX_ROWS = 500;
 // Console presets use $query_vector / $specimen_vector as a stand-in for a symptom embedding.
 // Substitute the newest stored image embedding so the statements run as written.
 const VECTOR_PLACEHOLDER = /\$[a-z_]*vector\b/gi;
-const SAMPLE_VECTOR = "(SELECT image_embedding FROM inspection_images ORDER BY captured_at DESC LIMIT 1)";
+const SAMPLE_VECTOR = "(SELECT image_embedding FROM inspection_images WHERE image_embedding IS NOT NULL ORDER BY captured_at DESC LIMIT 1)";
 
 interface PlanNode {
   "Node Type": string;

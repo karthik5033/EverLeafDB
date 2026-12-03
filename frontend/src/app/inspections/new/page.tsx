@@ -68,7 +68,19 @@ function InspectionForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resultAlert, setResultAlert] = useState<any | null>(null);
 
-  const targetTree = TREES.find((t) => t.tree_id === selectedTreeId) || TREES[0];
+  // Start with the bundled list, then switch to the API's (PostgreSQL when configured).
+  const [trees, setTrees] = useState<Tree[]>(TREES);
+  useEffect(() => {
+    fetch("/api/trees")
+      .then((res) => res.json())
+      .then((data) => {
+        const list: Tree[] | undefined = data.trees ?? data.data;
+        if (Array.isArray(list) && list.length) setTrees(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  const targetTree = trees.find((t) => t.tree_id === selectedTreeId) || trees[0];
 
   // Handle image upload from camera / file picker
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -262,7 +274,7 @@ function InspectionForm() {
                   onChange={(e) => setSelectedTreeId(e.target.value)}
                   className="w-full bg-background border border-border rounded-xl p-3 text-sm font-semibold focus:outline-hidden"
                 >
-                  {TREES.map((t) => (
+                  {trees.map((t) => (
                     <option key={t.tree_id} value={t.tree_id}>
                       {t.tag_number} — {t.species_common} ({t.ward_name})
                     </option>

@@ -21,13 +21,13 @@ async function defaultQueryVector(treeUuid?: string | null): Promise<string | nu
     `SELECT v FROM (
        SELECT img.image_embedding::text AS v, 0 AS pref, img.captured_at
          FROM inspection_images img JOIN inspections i USING (inspection_id)
-        WHERE $1::uuid IS NOT NULL AND i.tree_id = $1::uuid
+        WHERE $1::uuid IS NOT NULL AND i.tree_id = $1::uuid AND img.image_embedding IS NOT NULL
        UNION ALL
        SELECT img.image_embedding::text, 1, img.captured_at
          FROM inspection_images img
          JOIN diagnoses d ON d.inspection_id = img.inspection_id
          JOIN diseases dis ON dis.disease_id = d.disease_id
-        WHERE dis.severity_level = 'CRITICAL'
+        WHERE dis.severity_level = 'CRITICAL' AND img.image_embedding IS NOT NULL
      ) c ORDER BY pref, captured_at DESC LIMIT 1`,
     [treeUuid ?? null]
   );

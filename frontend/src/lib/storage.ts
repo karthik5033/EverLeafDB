@@ -260,7 +260,8 @@ async function verifyAndReencodeImage(
     "sys.stdout.buffer.write(out.getvalue())"
   ].join("\n");
 
-  const pythonBin = process.env.PYTHON_BIN || "python3";
+  // On Windows "python3" is usually the Microsoft Store stub that exits immediately; "python" is the real install.
+  const pythonBin = process.env.PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
   const result = await new Promise<Buffer>((resolve, reject) => {
     const child = execFile(
       pythonBin,
@@ -275,6 +276,9 @@ async function verifyAndReencodeImage(
         resolve(Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout));
       }
     );
+    // If the interpreter exits early, the write fails with EPIPE/EOF. execFile's callback reports the
+    // real failure; without this listener the stream error would crash the server process.
+    child.stdin?.on("error", () => {});
     child.stdin?.write(rawBuffer);
     child.stdin?.end();
   });
