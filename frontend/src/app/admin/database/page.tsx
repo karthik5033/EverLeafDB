@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
-import { Search, Database as DbIcon, Image as ImageIcon } from "lucide-react";
+import { Search, Database as DbIcon, Image as ImageIcon, X } from "lucide-react";
 
 interface TableSummary {
   name: string;
@@ -16,6 +16,12 @@ interface ImageAsset {
   size_kb: number;
 }
 
+interface RecordImage {
+  url: string;
+  label: string;
+  source: string;
+}
+
 export default function DatabaseExplorerPage() {
   const [activeTab, setActiveTab] = useState<"tables" | "images">("tables");
   const [tables, setTables] = useState<TableSummary[]>([]);
@@ -26,9 +32,16 @@ export default function DatabaseExplorerPage() {
   const [imageCategory, setImageCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
+  const [selectedImages, setSelectedImages] = useState<RecordImage[]>([]);
+  const [selectedRecord, setSelectedRecord] = useState<Record<string, unknown> | null>(null);
+  const [loadingImages, setLoadingImages] = useState(false);
 
   const loadDatabase = async (tableName: string) => {
     setLoading(true);
+    setSelectedRowIndex(null);
+    setSelectedImages([]);
+    setSelectedRecord(null);
     try {
       const res = await fetch(`/api/admin/database?table=${encodeURIComponent(tableName)}`);
       const data = await res.json();
@@ -45,15 +58,36 @@ export default function DatabaseExplorerPage() {
     }
   };
 
+  const handleRowClick = async (originalIdx: number) => {
+    setSelectedRowIndex(originalIdx);
+    setLoadingImages(true);
+    setSelectedImages([]);
+    try {
+      const res = await fetch(
+        `/api/admin/database?table=${encodeURIComponent(activeTable)}&inspect_index=${originalIdx}`
+      );
+      const data = await res.json();
+      if (data.success) {
+        setSelectedImages(data.record_images || []);
+        setSelectedRecord(data.record || null);
+      }
+    } catch (err) {
+      console.error("Failed to fetch record images:", err);
+    } finally {
+      setLoadingImages(false);
+    }
+  };
+
   useEffect(() => {
     loadDatabase(activeTable);
   }, [activeTable]);
 
   const filteredRows = useMemo(() => {
-    if (!search.trim()) return rows;
+    const indexed = rows.map((row, originalIdx) => ({ row, originalIdx }));
+    if (!search.trim()) return indexed;
     const q = search.toLowerCase();
-    return rows.filter((r) =>
-      Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(q))
+    return indexed.filter(({ row }) =>
+      Object.values(row).some((v) => String(v ?? "").toLowerCase().includes(q))
     );
   }, [rows, search]);
 
@@ -192,56 +226,130 @@ export default function DatabaseExplorerPage() {
             </div>
 
             {/* Active Table Grid */}
-            <div className="lg:col-span-9 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#e5eef0] bg-[#f4f8f9]/80 flex items-center justify-between text-xs">
-                <span className="font-mono font-semibold text-slate-900">
-                  {activeTable}
-                </span>
-                <span className="font-mono text-slate-500">
-                  {loading ? "Loading..." : `${filteredRows.length} rows`}
-                </span>
+            <div className="lg:col-span-9 space-y-4">
+              <div className="rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#e5eef0] bg-[#f4f8f9]/80 flex items-center justify-between text-xs">
+                  <span className="font-mono font-semibold text-slate-900">
+                    {activeTable}
+                  </span>
+                  <span className="font-mono text-slate-500">
+                    {loading ? "Loading..." : `${filteredRows.length} rows · click a row to fetch images`}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto max-h-[560px] overflow-y-auto custom-scrollbar">
+                  <table className="w-full text-left border-collapse font-mono text-xs">
+                    <thead className="sticky top-0 z-10 bg-[#f4f8f9] border-b border-[#e5eef0]">
+                      <tr>
+                        {columns.map((col) => (
+                          <th
+                            key={col}
+                            className="px-3 py-2.5 text-[11px] font-semibold text-slate-600 uppercase whitespace-nowrap"
+                          >
+                            {col}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#eef5f7] text-[11px]">
+                      {filteredRows.map(({ row, originalIdx }) => {
+                        const isSelected = selectedRowIndex === originalIdx;
+                        return (
+                          <tr
+                            key={originalIdx}
+                            onClick={() => handleRowClick(originalIdx)}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected
+                                ? "bg-[#e7f1f3]"
+                                : "hover:bg-[#f4f8f9]/60"
+                            }`}
+                          >
+                            {columns.map((col) => {
+                              const val = row[col];
+                              const str =
+                                val === null || val === undefined
+                                  ? "—"
+                                  : typeof val === "object"
+                                  ? JSON.stringify(val)
+                                  : String(val);
+                              return (
+                                <td
+                                  key={col}
+                                  className="px-3 py-2 text-slate-800 max-w-[260px] truncate"
+                                  title={str}
+                                >
+                                  {str}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div className="overflow-x-auto max-h-[560px] overflow-y-auto custom-scrollbar">
-                <table className="w-full text-left border-collapse font-mono text-xs">
-                  <thead className="sticky top-0 z-10 bg-[#f4f8f9] border-b border-[#e5eef0]">
-                    <tr>
-                      {columns.map((col) => (
-                        <th
-                          key={col}
-                          className="px-3 py-2.5 text-[11px] font-semibold text-slate-600 uppercase whitespace-nowrap"
+              {selectedRowIndex !== null && (
+                <div className="rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#e5eef0] pb-2.5">
+                    <div className="text-xs font-mono text-slate-900 font-semibold">
+                      Fetched Images — {activeTable}
+                      {selectedRecord && columns[0] ? ` (${String(selectedRecord[columns[0]] ?? "")})` : ""}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRowIndex(null);
+                        setSelectedImages([]);
+                        setSelectedRecord(null);
+                      }}
+                      className="text-slate-400 hover:text-slate-700 p-1"
+                      title="Close preview"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {loadingImages ? (
+                    <div className="text-xs text-slate-500 py-4">
+                      Fetching linked images...
+                    </div>
+                  ) : selectedImages.length === 0 ? (
+                    <div className="text-xs text-slate-500 py-4">
+                      No images linked to this record.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      {selectedImages.map((img) => (
+                        <a
+                          key={img.url}
+                          href={img.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-xl bg-[#f4f8f9] border border-[#dce8eb] overflow-hidden hover:border-slate-400 transition-colors"
                         >
-                          {col}
-                        </th>
+                          <div className="aspect-[4/3] bg-white overflow-hidden">
+                            <img
+                              src={img.url}
+                              alt={img.label}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="p-2 space-y-0.5">
+                            <div className="text-xs font-medium text-slate-900 truncate">
+                              {img.label}
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-500 truncate">
+                              {img.source}
+                            </div>
+                          </div>
+                        </a>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#eef5f7] text-[11px]">
-                    {filteredRows.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-[#f4f8f9]/60">
-                        {columns.map((col) => {
-                          const val = row[col];
-                          const str =
-                            val === null || val === undefined
-                              ? "—"
-                              : typeof val === "object"
-                              ? JSON.stringify(val)
-                              : String(val);
-                          return (
-                            <td
-                              key={col}
-                              className="px-3 py-2 text-slate-800 max-w-[260px] truncate"
-                              title={str}
-                            >
-                              {str}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ) : (
