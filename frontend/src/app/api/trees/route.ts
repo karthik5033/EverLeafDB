@@ -1,9 +1,45 @@
+import fs from "fs";
+import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { TREES, WARDS, Tree } from "@/lib/db";
+import { TREES, WARDS, SPECIES_SEED, Tree } from "@/lib/db";
 import { stDistanceMeters, stContains, verifyTreeWithinWard, pointToWkt, LngLat } from "@/lib/gis";
 import { requireStaffAuth } from "@/lib/request-auth";
 
+let jsonHydrated = false;
+
+function hydrateTreesFromJson() {
+  if (jsonHydrated) return;
+  jsonHydrated = true;
+  try {
+    const jsonPath = path.resolve(process.cwd(), "public", "data", "everleaf_database.json");
+    if (!fs.existsSync(jsonPath)) return;
+    const db = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+    if (!Array.isArray(db.trees) || db.trees.length === 0) return;
+
+    const speciesMap = new Map(
+      (db.species || SPECIES_SEED).map((s: any) => [s.species_id, s])
+    );
+    const wardMap = new Map((db.wards || WARDS).map((w: any) => [w.ward_id, w.name]));
+    const existingIds = new Set(TREES.map((t) => t.tree_id));
+
+    for (const raw of db.trees) {
+      if (!raw?.tree_id || existingIds.has(raw.tree_id)) continue;
+      const sp: any = speciesMap.get(raw.species_id);
+      TREES.push({
+        ...raw,
+        species_common: raw.species_common || sp?.common_name || "Urban Specimen",
+        species_scientific: raw.species_scientific || sp?.scientific_name || "Ficus spp.",
+        ward_name: raw.ward_name || wardMap.get(raw.ward_id) || "Bengaluru Metro",
+      });
+      existingIds.add(raw.tree_id);
+    }
+  } catch {
+    // Ignore read errors; fall back to in-memory seed
+  }
+}
+
 export async function GET(request: NextRequest) {
+  hydrateTreesFromJson();
   const { searchParams } = new URL(request.url);
   const wardId = searchParams.get("ward_id");
   const status = searchParams.get("status");

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getExecutiveOverviewData } from "@/lib/executive-analytics";
+import { hydrateCitizenReports } from "@/lib/citizen-reports-persistence";
 
 export async function GET(request: NextRequest) {
   try {
+    hydrateCitizenReports();
     const data = getExecutiveOverviewData();
 
     const sqlExecuted = `

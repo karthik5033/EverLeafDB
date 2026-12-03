@@ -94,10 +94,19 @@ export default function CitizenReportingPage() {
 
   // Geo status
   const [isLocating, setIsLocating] = useState(false);
-  const [assignedWard, setAssignedWard] = useState<{ ward_id: number; ward_name: string; ward_zone: string }>({
+  const [geoStatus, setGeoStatus] = useState<string | null>(null);
+  const [assignedWard, setAssignedWard] = useState<{
+    ward_id: number;
+    ward_name: string;
+    ward_zone: string;
+    is_exact_match: boolean;
+    distance_km: number;
+  }>({
     ward_id: 1,
     ward_name: "Central Business District",
-    ward_zone: "Central"
+    ward_zone: "Central",
+    is_exact_match: true,
+    distance_km: 0
   });
 
   // Submission result
@@ -145,24 +154,50 @@ export default function CitizenReportingPage() {
   // Geolocation trigger
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser.");
+      setGeoStatus("Geolocation is not supported by your browser.");
       return;
     }
     setIsLocating(true);
+    setGeoStatus(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(Number(pos.coords.latitude.toFixed(6)));
-        setLongitude(Number(pos.coords.longitude.toFixed(6)));
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const acc = Math.round(pos.coords.accuracy);
+        setLatitude(lat);
+        setLongitude(lng);
+        setGeoStatus(`GPS locked (±${acc}m accuracy)`);
         setIsLocating(false);
+
+        // Best-effort reverse geocode for nearest street / locality
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const addr = data?.address;
+            const parts = [
+              addr?.road || addr?.neighbourhood || addr?.suburb,
+              addr?.city_district || addr?.city || addr?.town,
+            ].filter(Boolean);
+            if (parts.length > 0) {
+              setAddressLandmark(parts.join(", "));
+            }
+          }
+        } catch {
+          // Ignore reverse-geocode network errors
+        }
       },
       (err) => {
-        console.warn("Geo error:", err);
-        // Fallback to Central Bangalore
-        setLatitude(12.9716);
-        setLongitude(77.5946);
+        setGeoStatus(
+          err.code === err.PERMISSION_DENIED
+            ? "Location permission denied. Allow browser location access or enter coordinates manually."
+            : "Unable to read GPS coordinates. Enter coordinates manually or choose a preset."
+        );
         setIsLocating(false);
       },
-      { timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
 
@@ -205,6 +240,23 @@ export default function CitizenReportingPage() {
       }
 
       setSubmittedReport(data.report);
+      try {
+        const existing = JSON.parse(localStorage.getItem("everleaf_recent_reports") || "[]");
+        const entry = {
+          tracking_code: data.report.tracking_code,
+          hazard_category: data.report.hazard_category,
+          ward_name: data.report.ward_name,
+          created_at: data.report.created_at,
+        };
+        const updated = [
+          entry,
+          ...(Array.isArray(existing) ? existing.filter((r: any) => r.tracking_code !== entry.tracking_code) : []),
+        ].slice(0, 6);
+        localStorage.setItem("everleaf_recent_reports", JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err: any) {
       setErrorMessage(err.message || "An unexpected error occurred.");
     } finally {
@@ -363,8 +415,10 @@ export default function CitizenReportingPage() {
                         Coordinates are analyzed via PostGIS ST_Contains to route directly to the local ward office.
                       </CardDescription>
                     </div>
-                    <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-800 font-mono text-xs">
-                      Ward {assignedWard.ward_id}: {assignedWard.ward_name} ({assignedWard.ward_zone})
+                    <Badge variant="outline" className="border-[#dce8eb] bg-[#f4f8f9] text-slate-800 font-mono text-xs whitespace-nowrap">
+                      {assignedWard.is_exact_match
+                        ? `Ward ${assignedWard.ward_id}: ${assignedWard.ward_name} (${assignedWard.ward_zone})`
+                        : `Nearest Ward: #${assignedWard.ward_id} ${assignedWard.ward_name} (${assignedWard.distance_km} km)`}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -399,12 +453,15 @@ export default function CitizenReportingPage() {
                         variant="outline"
                         onClick={handleDetectLocation}
                         disabled={isLocating}
-                        className="text-xs h-7 gap-1 border-slate-300 text-slate-700 hover:bg-slate-50"
+                        className="text-xs h-7 gap-1 rounded-full"
                       >
                         <Compass className={`w-3.5 h-3.5 ${isLocating ? "animate-spin" : ""}`} />
                         {isLocating ? "Detecting GPS..." : "Detect Current GPS"}
                       </Button>
                     </div>
+                    {geoStatus && (
+                      <p className="text-xs text-slate-500 mt-2">{geoStatus}</p>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -644,6 +701,14 @@ export default function CitizenReportingPage() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Inline Error Feedback Near Submit */}
+              {errorMessage && (
+                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
 
               {/* Submit Action */}
               <div className="flex items-center justify-end gap-3 pt-2">

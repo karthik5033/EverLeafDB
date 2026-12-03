@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Trees, FilePlus2, Search, LogOut } from "lucide-react";
 
 const CITIZEN_NAV = [
@@ -12,6 +12,12 @@ const CITIZEN_NAV = [
 
 export function CitizenShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleSwitchPortal = async () => {
+    await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+    router.push("/login");
+  };
 
   return (
     <div className="min-h-screen bg-transparent flex flex-col font-sans text-slate-900">
@@ -52,13 +58,14 @@ export function CitizenShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <Link
-          href="/login"
+        <button
+          type="button"
+          onClick={handleSwitchPortal}
           className="inline-flex items-center gap-1.5 rounded-full border border-black/5 bg-white/95 hover:bg-white px-4 py-2 text-xs font-medium text-slate-800 transition-colors"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Switch Portal</span>
-        </Link>
+        </button>
       </header>
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 [&_h1]:font-serif [&_h1]:font-normal [&_h1]:tracking-tight">

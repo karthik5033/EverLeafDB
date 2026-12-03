@@ -7,9 +7,14 @@ import {
   CreateCitizenReportInput
 } from "@/lib/citizen-reporting";
 import { requireStaffAuth } from "@/lib/request-auth";
+import {
+  hydrateCitizenReports,
+  persistCitizenReports
+} from "@/lib/citizen-reports-persistence";
 
 export async function GET(request: NextRequest) {
   try {
+    hydrateCitizenReports();
     const { searchParams } = new URL(request.url);
     const trackingCode = searchParams.get("code");
 
@@ -68,6 +73,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    hydrateCitizenReports();
     const body: CreateCitizenReportInput = await request.json();
 
     if (!body.description || !body.address_landmark || body.latitude === undefined || body.longitude === undefined || !body.hazard_category) {
@@ -81,6 +87,7 @@ export async function POST(request: NextRequest) {
     }
 
     const report = submitCitizenReport(body);
+    persistCitizenReports();
 
     return NextResponse.json(
       {

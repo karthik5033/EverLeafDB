@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { PrecedentMatchCard } from "@/components/PrecedentMatchCard";
-import { PrecedentCase } from "@/lib/precedent-engine";
+import { HISTORICAL_PRECEDENTS, PrecedentCase } from "@/lib/precedent-engine";
 import {
   Layers,
   Sparkles,
@@ -23,9 +23,13 @@ export default function SimilarityPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [similarityResults, setSimilarityResults] = useState<any[] | null>(null);
   const [precedents, setPrecedents] = useState<PrecedentCase[]>([]);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [elapsedMs, setElapsedMs] = useState<number | null>(null);
 
   const runSimilaritySearch = async () => {
     setIsLoading(true);
+    setApiError(null);
+    const t0 = performance.now();
     try {
       const [simRes, precRes] = await Promise.all([
         fetch("/api/similarity", {
@@ -42,13 +46,26 @@ export default function SimilarityPage() {
 
       const simData = await simRes.json();
       const precData = await precRes.json();
+      setElapsedMs(Number((performance.now() - t0).toFixed(1)));
 
-      setSimilarityResults(simData.results || []);
-      if (precData.precedents) {
-        setPrecedents(precData.precedents);
+      if (!simRes.ok && !precRes.ok) {
+        // CLIP worker is offline: fall back to deterministic 3NF organ/photo precedent lookup (no fake cosine scores)
+        const sorted = [...HISTORICAL_PRECEDENTS].sort((a, b) => {
+          const aExact = a.photo_url === selectedPhoto ? 2 : a.body_part === organ ? 1 : 0;
+          const bExact = b.photo_url === selectedPhoto ? 2 : b.body_part === organ ? 1 : 0;
+          return bExact - aExact;
+        });
+        setSimilarityResults([]);
+        setPrecedents(sorted);
+        setApiError(
+          "CLIP vector worker offline — showing verified 3NF historical precedents matched by organ and symptom."
+        );
+      } else {
+        setSimilarityResults(simData.results || []);
+        setPrecedents(precData.precedents || []);
       }
     } catch (e) {
-      console.error(e);
+      setApiError(e instanceof Error ? e.message : "Failed to reach similarity service.");
     } finally {
       setIsLoading(false);
     }
@@ -61,30 +78,16 @@ export default function SimilarityPage() {
 
   return (
     <DashboardShell>
-      <div className="p-4 md:p-6 max-w-[1400px] w-full mx-auto flex flex-col gap-5">
+      <div className="p-6 md:p-8 max-w-[1400px] w-full mx-auto flex flex-col gap-6">
         {/* Header Bar */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="pb-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="p-2 bg-slate-100 text-slate-800 rounded-lg border border-slate-200">
-                <Layers className="w-5 h-5" />
-              </span>
-              <h1 className="text-xl font-extrabold tracking-tight text-gray-950">
-                pgvector Multimodal Similarity &amp; Precedent Retrieval Studio
-              </h1>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-semibold">
-                512-d CLIP HNSW
-              </span>
-            </div>
-            <p className="text-xs text-gray-500">
-              Matches botanical pathology photography against verified historical diagnoses using cosine distance (<code>&lt;=&gt;</code>) to retrieve explainable cure outcomes.
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              Similarity Lab
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Matches botanical pathology photography against verified historical diagnoses using cosine distance (<code>&lt;=&gt;</code>).
             </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-mono text-slate-800 bg-slate-100 px-2.5 py-1 rounded border border-slate-200 font-bold">
-              Autonomous Trigger: &tau; &ge; 0.82
-            </span>
           </div>
         </div>
 
@@ -92,11 +95,13 @@ export default function SimilarityPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
           {/* Left Column: Query Specimen Ingestion (5 cols) */}
           <div className="lg:col-span-5 flex flex-col gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                <span className="font-bold text-xs uppercase tracking-wider text-gray-500">Incoming Field Specimen</span>
-                <span className="text-xs font-mono text-slate-700 bg-slate-100 px-2.5 py-1 rounded font-semibold border border-slate-200">
-                  Target: Tree #1084
+            <div className="bg-white/85 backdrop-blur-sm p-5 rounded-2xl border border-white/90 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#e5eef0] pb-3">
+                <span className="text-xs font-medium text-slate-500">
+                  Incoming Field Specimen
+                </span>
+                <span className="text-xs font-mono text-slate-500 capitalize">
+                  Organ: {organ}
                 </span>
               </div>
 
@@ -208,17 +213,30 @@ export default function SimilarityPage() {
           <div className="lg:col-span-7 flex flex-col gap-3">
             <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-xs flex-1 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100">
+                <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#e5eef0]">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-slate-500" />
-                    <h3 className="font-bold text-sm text-gray-950">Explainable Precedent Matches (pgvector HNSW)</h3>
+                    <h3 className="font-semibold text-sm text-slate-950">Explainable Precedent Matches</h3>
                   </div>
-                  <span className="text-[10px] font-mono text-gray-400">Index Scan Time: 6.84ms</span>
+                  {elapsedMs !== null && (
+                    <span className="text-xs font-mono text-slate-500">
+                      {elapsedMs}ms
+                    </span>
+                  )}
                 </div>
 
                 {/* Retrieved Case Cards */}
                 <div className="space-y-4">
-                  {precedents.length > 0 ? (
+                  {apiError && (
+                    <div className="p-3.5 rounded-xl bg-[#f4f8f9] border border-[#dce8eb] text-xs text-slate-600">
+                      {apiError}
+                    </div>
+                  )}
+                  {isLoading ? (
+                    <div className="py-12 text-center text-xs text-slate-500">
+                      Querying clinical precedents...
+                    </div>
+                  ) : precedents.length > 0 ? (
                     precedents.slice(0, 3).map((prec) => (
                       <PrecedentMatchCard
                         key={prec.image_id}
@@ -290,9 +308,8 @@ export default function SimilarityPage() {
               </div>
 
               {/* Bottom SQL Query Preview */}
-              <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] font-mono text-gray-500">
+              <div className="mt-4 pt-3 border-t border-[#e5eef0] flex items-center justify-between text-[11px] font-mono text-slate-500">
                 <span>SQL: <code>ORDER BY image_embedding &lt;=&gt; $query_vector LIMIT 4</code></span>
-                <span className="text-slate-700 font-semibold">Speedup: 274x vs SeqScan</span>
               </div>
             </div>
           </div>

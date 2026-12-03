@@ -4,6 +4,10 @@ import {
   CitizenReportStatus
 } from "@/lib/citizen-reporting";
 import { requireStaffAuth } from "@/lib/request-auth";
+import {
+  hydrateCitizenReports,
+  persistCitizenReports
+} from "@/lib/citizen-reports-persistence";
 
 export async function PATCH(
   request: NextRequest,
@@ -15,6 +19,7 @@ export async function PATCH(
   }
 
   try {
+    hydrateCitizenReports();
     const { id } = await params;
     const body = await request.json();
 
@@ -35,6 +40,7 @@ export async function PATCH(
       status as CitizenReportStatus,
       supervisor_notes
     );
+    persistCitizenReports();
 
     return NextResponse.json({
       success: true,

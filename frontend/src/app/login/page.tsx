@@ -21,7 +21,7 @@ export default function LoginPage() {
   const [selectedAuthorityId, setSelectedAuthorityId] = useState(
     AUTHORITY_USERS[0]?.user_id || ""
   );
-  const [passcode, setPasscode] = useState("••••••••");
+  const [passcode, setPasscode] = useState("everleaf2026");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,12 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: CITIZEN_USER.user_id }),
+        body: JSON.stringify({
+          portal: "citizen",
+          user_id: CITIZEN_USER.user_id,
+          name: citizenName,
+          email: citizenEmail,
+        }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -56,7 +61,11 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: selectedAuthorityId }),
+        body: JSON.stringify({
+          portal: "authority",
+          user_id: selectedAuthorityId,
+          passcode,
+        }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -237,8 +246,12 @@ export default function LoginPage() {
                     type="password"
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
+                    placeholder="everleaf2026"
                     className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   />
+                  <p className="text-[11px] text-slate-400">
+                    Demo passcode: <span className="font-mono text-slate-600">everleaf2026</span>
+                  </p>
                 </div>
 
                 <button

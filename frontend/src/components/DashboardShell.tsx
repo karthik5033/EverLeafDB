@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Trees,
   Compass,
@@ -98,6 +98,11 @@ const NAV_SECTIONS: NavSection[] = [
         icon: Layers
       },
       {
+        title: "Database",
+        href: "/admin/database",
+        icon: ClipboardList
+      },
+      {
         title: "System Audit",
         href: "/admin/audit",
         icon: ShieldCheck
@@ -108,7 +113,42 @@ const NAV_SECTIONS: NavSection[] = [
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [sessionUser, setSessionUser] = useState<{
+    name: string;
+    role: string;
+    assigned_ward_name: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then((data) => {
+        if (!active) return;
+        const user = data?.session?.user;
+        if (!user || user.role === "citizen_reporter") {
+          router.replace("/login");
+          return;
+        }
+        setSessionUser(user);
+      })
+      .catch(() => {
+        if (active) router.replace("/login");
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const handleSignOut = async () => {
+    await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+    router.push("/login");
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -201,7 +241,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {/* Right Header Controls */}
           <div className="flex items-center gap-4">
             <span className="hidden sm:inline-block text-xs font-mono text-slate-500">
-              Ward 03 · RLS Active
+              {sessionUser ? `${sessionUser.name} · ${sessionUser.role}` : "Verifying session..."}
             </span>
 
             <Link href="/console">
@@ -284,14 +324,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <div className="p-3.5 border-t border-[#e5eef0] bg-[#f4f8f9] text-xs shrink-0 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-[11px] text-slate-400">Authority Session</div>
-                  <div className="font-medium text-slate-900 truncate text-xs">Ward 03 · Municipal</div>
+                  <div className="font-medium text-slate-900 truncate text-xs">
+                    {sessionUser?.assigned_ward_name || "All Wards"}
+                  </div>
                 </div>
-                <Link
-                  href="/login"
+                <button
+                  type="button"
+                  onClick={handleSignOut}
                   className="shrink-0 rounded-full border border-border bg-white hover:bg-secondary px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors"
                 >
                   Switch
-                </Link>
+                </button>
               </div>
             )}
           </aside>

@@ -165,15 +165,54 @@ class EverLeafDatabaseState {
           const db = JSON.parse(raw);
           if (db.species && db.species.length > 0) this.species = db.species;
           if (db.wards && db.wards.length > 0) this.wards = db.wards;
-          if (db.diseases && db.diseases.length > 0) this.diseases = db.diseases;
+          if (db.diseases && db.diseases.length > 0) {
+            this.diseases = db.diseases.map((d: any) => ({
+              ...d,
+              category: d.category ?? d.pathogen_type ?? "FUNGAL",
+              standard_treatment: d.standard_treatment ?? d.recommended_treatment ?? "Targeted Fungicide",
+              typical_cure_rate:
+                d.typical_cure_rate ??
+                (d.mortality_risk_percent != null
+                  ? Number((100 - d.mortality_risk_percent).toFixed(1))
+                  : 82.0),
+              estimated_cost_usd:
+                d.estimated_cost_usd ??
+                (d.severity === "CRITICAL" ? 265 : d.severity === "HIGH" ? 180 : 95)
+            }));
+          }
           if (db.treatments && db.treatments.length > 0) this.treatments = db.treatments;
           if (db.inspections && db.inspections.length > 0) this.inspections = db.inspections;
           if (db.inspection_images && db.inspection_images.length > 0) this.inspection_images = db.inspection_images;
           if (db.diagnoses && db.diagnoses.length > 0) this.diagnoses = db.diagnoses;
           if (db.treatment_records && db.treatment_records.length > 0) this.treatment_records = db.treatment_records;
-          if (db.work_orders && db.work_orders.length > 0) this.work_orders = db.work_orders;
+          if (db.work_orders && db.work_orders.length > 0) {
+            this.work_orders = db.work_orders.map((w: any) => ({
+              ...w,
+              order_id: w.order_id ?? w.work_order_id,
+              protocol: w.protocol ?? w.assigned_vehicle ?? "Standard Arboricultural Protocol",
+              assigned_crew: w.assigned_crew ?? w.crew_lead ?? "Municipal Crew",
+              sla_hours:
+                w.sla_hours ??
+                (String(w.priority).includes("P1") || w.priority === "EMERGENCY" ? 24 : 72),
+              cost_estimate_usd:
+                w.cost_estimate_usd ??
+                (String(w.priority).includes("P1") ? 240 : 120)
+            }));
+          }
           if (db.alerts && db.alerts.length > 0) this.alerts = db.alerts;
-          if (db.citizen_reports && db.citizen_reports.length > 0) this.citizen_reports = db.citizen_reports;
+          if (db.citizen_reports && db.citizen_reports.length > 0) {
+            this.citizen_reports = db.citizen_reports.map((c: any) => ({
+              ...c,
+              tracking_code: c.tracking_code ?? String(c.report_id || "").toUpperCase(),
+              urgency_level:
+                c.urgency_level ??
+                (c.hazard_category === "OVERHANGING_POWERLINE" || c.hazard_category === "DEAD_TREE_HAZARD"
+                  ? "CRITICAL"
+                  : "HIGH"),
+              address_landmark: c.address_landmark ?? c.landmark ?? "Bengaluru Ward",
+              created_at: c.created_at ?? c.submitted_at ?? new Date().toISOString()
+            }));
+          }
           if (db.users && db.users.length > 0) this.users = db.users;
           
           if (db.trees && db.trees.length > 0) {
@@ -231,8 +270,13 @@ class EverLeafDatabaseState {
         return this.alerts;
       case "citizen_reports":
       case "citizen_report":
-      case "reports":
-        return this.citizen_reports;
+      case "reports": {
+        const seen = new Set(CITIZEN_REPORTS_STORE.map((r) => r.report_id));
+        return [
+          ...CITIZEN_REPORTS_STORE,
+          ...this.citizen_reports.filter((r) => !seen.has(r.report_id))
+        ];
+      }
       case "users":
       case "user":
         return this.users;
@@ -326,15 +370,19 @@ function tryExecuteSpecializedPreset(query: string, startTime: number): QueryRes
   if (lower.includes("st_dwithin") && (lower.includes("<=>") || lower.includes("image_embedding"))) {
     const lat = 12.9716;
     const lng = 77.5946;
-    const radius = 500;
+    const radiusMatch = lower.match(/st_dwithin\([\s\S]*?,\s*(\d+)\s*\)/);
+    const radius = radiusMatch ? parseInt(radiusMatch[1], 10) : 1500;
+    const speciesMatch = lower.match(/species_id\s*=\s*(\d+)/);
+    const speciesFilter = speciesMatch ? parseInt(speciesMatch[1], 10) : null;
 
-    // Filter trees within radius
+    // Filter trees within radius (and optional species_id)
     const candidates = dbState.trees
       .map((t) => {
         const dist = stDistanceMeters(lat, lng, t.latitude, t.longitude);
         return { ...t, distance_m: Math.round(dist) };
       })
-      .filter((t) => t.distance_m <= radius && t.species_id === 1);
+      .filter((t) => t.distance_m <= radius && (speciesFilter === null || t.species_id === speciesFilter))
+      .slice(0, 8);
 
     // Compute vector distances using reference Ganoderma vector
     const rows = candidates.map((t, idx) => {

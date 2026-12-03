@@ -217,6 +217,8 @@ export function assignWardBySpatialLocation(lat: number, lng: number): {
   ward_id: number;
   ward_name: string;
   ward_zone: string;
+  is_exact_match: boolean;
+  distance_km: number;
 } {
   const testPoint: LngLat = [lng, lat];
 
@@ -227,7 +229,9 @@ export function assignWardBySpatialLocation(lat: number, lng: number): {
         return {
           ward_id: ward.ward_number,
           ward_name: ward.name,
-          ward_zone: ward.zone
+          ward_zone: ward.zone,
+          is_exact_match: true,
+          distance_km: 0
         };
       }
     }
@@ -248,7 +252,9 @@ export function assignWardBySpatialLocation(lat: number, lng: number): {
   return {
     ward_id: nearestWard.ward_number,
     ward_name: nearestWard.name,
-    ward_zone: nearestWard.zone
+    ward_zone: nearestWard.zone,
+    is_exact_match: false,
+    distance_km: Number((minDistance / 1000).toFixed(1))
   };
 }
 

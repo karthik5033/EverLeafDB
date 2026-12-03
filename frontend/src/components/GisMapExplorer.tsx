@@ -64,16 +64,16 @@ const BASEMAP_TILES = {
     id: "dark",
     name: "Dark GIS",
     icon: Moon,
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     maxZoom: 19
   },
   streets: {
     id: "streets",
     name: "Municipal Streets",
     icon: MapIcon,
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "&copy; OpenStreetMap contributors",
     maxZoom: 19
   }
 };
@@ -93,11 +93,27 @@ export default function GisMapExplorer({
   const radiusCircleRef = useRef<L.Circle | null>(null);
 
   // Core interactive states
-  const [basemap, setBasemap] = useState<BasemapKey>("satellite");
+  const [trees, setTrees] = useState<Tree[]>(TREES);
+  const [basemap, setBasemap] = useState<BasemapKey>("streets");
   const [selectedWardId, setSelectedWardId] = useState<string>(initialWardId);
   const [activeTree, setActiveTree] = useState<Tree | null>(
     TREES.find((t) => t.tree_id === initialTreeId) || TREES[0]
   );
+
+  useEffect(() => {
+    fetch("/api/trees")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.trees && Array.isArray(data.trees) && data.trees.length > 0) {
+          setTrees(data.trees);
+          if (initialTreeId) {
+            const match = data.trees.find((t: Tree) => t.tree_id === initialTreeId);
+            if (match) setActiveTree(match);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [initialTreeId]);
   const [probePoint, setProbePoint] = useState<{ lat: number; lng: number } | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [radiusMeters, setRadiusMeters] = useState(500);
@@ -123,7 +139,7 @@ export default function GisMapExplorer({
 
   // Filtered trees according to user filters
   const filteredTrees = useMemo(() => {
-    return TREES.filter((tree) => {
+    return trees.filter((tree) => {
       // Health filter
       if (healthFilter === "HEALTHY" && tree.health_status !== "HEALTHY") return false;
       if (healthFilter === "MONITOR" && tree.health_status !== "MONITOR") return false;
@@ -148,14 +164,14 @@ export default function GisMapExplorer({
 
       return true;
     });
-  }, [healthFilter, searchQuery]);
+  }, [trees, healthFilter, searchQuery]);
 
   // ST_DWithin buffer statistics calculation
   const spatialBufferStats = useMemo(() => {
     const origin = probePoint || (activeTree ? { lat: activeTree.latitude, lng: activeTree.longitude } : null);
     if (!origin || !showRadius) return null;
 
-    const nearbyTrees = TREES.filter((t) =>
+    const nearbyTrees = trees.filter((t) =>
       stDistanceMeters(origin.lat, origin.lng, t.latitude, t.longitude) <= radiusMeters
     );
 
@@ -168,7 +184,7 @@ export default function GisMapExplorer({
       criticalInside: criticalNearby.length,
       radiusMeters
     };
-  }, [activeTree, probePoint, radiusMeters, showRadius]);
+  }, [trees, activeTree, probePoint, radiusMeters, showRadius]);
 
   // 1. Initialize Map Instance
   useEffect(() => {
@@ -176,8 +192,8 @@ export default function GisMapExplorer({
     if (mapInstanceRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [12.9716, 77.5946], // Bangalore Center (Cubbon Park)
-      zoom: 13,
+      center: [12.965, 77.595], // Central Bengaluru across wards
+      zoom: 12,
       minZoom: 10,
       maxZoom: 19,
       zoomControl: false
@@ -309,113 +325,41 @@ export default function GisMapExplorer({
     });
   }, [selectedWardId, showWards]);
 
-  // 4. Render Tree Specimen Markers & Clustering
+  // 4. Render Clean Small Dots for All Tree Specimens
   useEffect(() => {
     const group = markersLayerGroupRef.current;
     const map = mapInstanceRef.current;
     if (!group || !map) return;
 
     group.clearLayers();
-
     if (!showTrees) return;
 
-    // Cluster threshold: When zoom < 14, aggregate nearby points
-    const shouldCluster = currentZoom < 14;
-
-    if (shouldCluster) {
-      // Dynamic grid clustering for low zoom levels
-      const clusterMap: Record<string, Tree[]> = {};
-      const cellSize = 0.02; // Roughly 2km grid cell
-
-      filteredTrees.forEach((tree) => {
-        const cellX = Math.floor(tree.longitude / cellSize);
-        const cellY = Math.floor(tree.latitude / cellSize);
-        const cellKey = `${cellX}_${cellY}`;
-        if (!clusterMap[cellKey]) clusterMap[cellKey] = [];
-        clusterMap[cellKey].push(tree);
-      });
-
-      Object.values(clusterMap).forEach((groupTrees) => {
-        if (groupTrees.length > 1) {
-          // Compute centroid
-          const avgLat = groupTrees.reduce((sum, t) => sum + t.latitude, 0) / groupTrees.length;
-          const avgLng = groupTrees.reduce((sum, t) => sum + t.longitude, 0) / groupTrees.length;
-          const hasCritical = groupTrees.some(
-            (t) => t.health_status === "CRITICAL" || t.health_status === "DISEASED"
-          );
-
-          const clusterIcon = L.divIcon({
-            html: `
-              <div class="relative flex items-center justify-center cursor-pointer group">
-                <span class="absolute w-9 h-9 rounded-full ${
-                  hasCritical ? "bg-red-500/40 animate-ping" : "bg-slate-500/30"
-                }"></span>
-                <div class="w-8 h-8 rounded-full ${
-                  hasCritical ? "bg-red-600 ring-red-400" : "bg-slate-800 ring-slate-400"
-                } ring-4 ring-opacity-60 flex items-center justify-center text-white font-mono font-bold text-xs shadow-xl transition-transform duration-200 group-hover:scale-110 border-2 border-white">
-                  ${groupTrees.length}
-                </div>
-              </div>
-            `,
-            className: "custom-cluster-pin",
-            iconSize: [32, 32],
-            iconAnchor: [16, 16]
-          });
-
-          const clusterMarker = L.marker([avgLat, avgLng], { icon: clusterIcon });
-          clusterMarker.on("click", (e) => {
-            L.DomEvent.stopPropagation(e);
-            map.flyTo([avgLat, avgLng], map.getZoom() + 2, { duration: 0.8 });
-          });
-          group.addLayer(clusterMarker);
-        } else {
-          // Single tree in cell
-          renderSingleTreeMarker(groupTrees[0], group, map);
-        }
-      });
-    } else {
-      // Zoomed in: Render all individual specimen pins
-      filteredTrees.forEach((tree) => {
-        renderSingleTreeMarker(tree, group, map);
-      });
-    }
+    filteredTrees.forEach((tree) => {
+      renderSingleTreeMarker(tree, group, map);
+    });
   }, [filteredTrees, currentZoom, activeTree, showTrees]);
 
-  // Helper: Render Single Specimen Pin with Custom HTML Icon and Rich Popup
+  // Helper: Render Small Crisp Point Dot + Popup
   const renderSingleTreeMarker = (tree: Tree, group: L.LayerGroup, map: L.Map) => {
     const isSelected = activeTree?.tree_id === tree.tree_id;
     const isCritical = tree.health_status === "CRITICAL" || tree.health_status === "DISEASED";
     const isMonitor = tree.health_status === "MONITOR";
 
-    let bgClass = "bg-slate-700 ring-slate-400";
-    if (isCritical) bgClass = "bg-red-600 ring-red-400";
-    else if (isMonitor) bgClass = "bg-amber-500 ring-amber-300";
+    const fillColor = isCritical ? "#dc2626" : isMonitor ? "#d97706" : "#16a34a";
 
-    const customIcon = L.divIcon({
-      html: `
-        <div class="relative flex items-center justify-center cursor-pointer group">
-          ${isCritical ? '<span class="absolute w-8 h-8 rounded-full bg-red-500/40 animate-ping"></span>' : ""}
-          ${isSelected ? '<span class="absolute w-8 h-8 rounded-full border-2 border-slate-400 border-dashed animate-spin"></span>' : ""}
-          <div class="relative w-6 h-6 rounded-full ${bgClass} ring-4 ring-opacity-60 flex items-center justify-center text-white shadow-xl transition-transform duration-200 group-hover:scale-125 border-2 border-white">
-            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 10v.2A3 3 0 0 1 8.9 16v0H5v0h0a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/>
-              <path d="M7 16v6"/>
-              <path d="M13 19v3"/>
-              <path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7l-3.5-4.6a1 1 0 0 0-1.6 0L8.4 7.3a1 1 0 0 0 .8 1.7H9.5"/>
-            </svg>
-          </div>
-          <div class="absolute -top-7 px-1.5 py-0.5 rounded bg-slate-950/90 text-xs font-mono text-white whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-            ${tree.tag_number}
-          </div>
-        </div>
-      `,
-      className: "custom-tree-pin",
-      iconSize: [24, 24],
-      iconAnchor: [12, 12],
-      popupAnchor: [0, -14]
+    const marker = L.circleMarker([tree.latitude, tree.longitude], {
+      radius: isSelected ? 7 : 4.5,
+      fillColor,
+      color: isSelected ? "#0f172a" : "#ffffff",
+      weight: isSelected ? 2.5 : 1.5,
+      opacity: 1,
+      fillOpacity: 0.92
     });
 
-    const marker = L.marker([tree.latitude, tree.longitude], { icon: customIcon });
+    marker.bindTooltip(`${tree.tag_number} · ${tree.species_common}`, {
+      direction: "top",
+      offset: [0, -6]
+    });
 
     // Interactive Leaflet Popup
     const popupContent = `
@@ -522,7 +466,8 @@ export default function GisMapExplorer({
       } ${className}`}
     >
       {/* Top Map Floating HUD & Controls Bar */}
-      <div className="absolute top-4 inset-x-4 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      <div className="absolute top-4 inset-x-4 z-20 flex flex-col items-start gap-2 pointer-events-none">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
         {/* Left Side: Map Controls & Search */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Navigation Buttons */}
@@ -692,46 +637,47 @@ export default function GisMapExplorer({
             <Maximize2 className="w-4 h-4 text-slate-700" />
           </Button>
         </div>
-      </div>
-
-      {/* Floating Spatial Buffer Analysis Badge */}
-      {spatialBufferStats && (
-        <div className="absolute top-20 left-4 z-20 pointer-events-auto bg-slate-950/85 backdrop-blur-md text-white border border-slate-700/80 rounded-xl px-3.5 py-2 shadow-xl flex items-center gap-3 animate-in fade-in-50">
-          <div className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
-            <Crosshair className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-xs font-mono text-slate-300 flex items-center gap-2">
-              <span>PostGIS ST_DWithin Buffer ({spatialBufferStats.radiusMeters}m)</span>
-              {probePoint ? (
-                <span className="text-xs text-amber-400 font-bold">• Custom Probe Point</span>
-              ) : (
-                <span className="text-xs text-slate-300 font-bold">• Specimen Center</span>
-              )}
-            </div>
-            <div className="text-xs font-bold text-white mt-0.5 flex items-center gap-3">
-              <span>
-                <b>{spatialBufferStats.totalInside}</b> trees in radius
-              </span>
-              <span className="text-slate-500">•</span>
-              <span className={spatialBufferStats.criticalInside > 0 ? "text-red-400 font-bold" : "text-slate-300"}>
-                {spatialBufferStats.criticalInside > 0
-                  ? `⚠️ ${spatialBufferStats.criticalInside} Contagion Outbreak Risk`
-                  : "✓ Zero Pathological Vectors"}
-              </span>
-            </div>
-          </div>
-          {probePoint && (
-            <button
-              onClick={() => setProbePoint(null)}
-              className="text-xs text-slate-400 hover:text-white ml-1 p-1"
-              title="Reset probe to selected specimen"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
-      )}
+
+        {/* Floating Spatial Buffer Analysis Badge */}
+        {spatialBufferStats && (
+          <div className="pointer-events-auto bg-slate-950/85 backdrop-blur-md text-white border border-slate-700/80 rounded-xl px-3.5 py-2 shadow-xl flex items-center gap-3 animate-in fade-in-50">
+            <div className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
+              <Crosshair className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs font-mono text-slate-300 flex items-center gap-2">
+                <span>PostGIS ST_DWithin Buffer ({spatialBufferStats.radiusMeters}m)</span>
+                {probePoint ? (
+                  <span className="text-xs text-amber-400 font-bold">• Custom Probe Point</span>
+                ) : (
+                  <span className="text-xs text-slate-300 font-bold">• Specimen Center</span>
+                )}
+              </div>
+              <div className="text-xs font-bold text-white mt-0.5 flex items-center gap-3">
+                <span>
+                  <b>{spatialBufferStats.totalInside}</b> trees in radius
+                </span>
+                <span className="text-slate-500">•</span>
+                <span className={spatialBufferStats.criticalInside > 0 ? "text-red-400 font-bold" : "text-slate-300"}>
+                  {spatialBufferStats.criticalInside > 0
+                    ? `⚠️ ${spatialBufferStats.criticalInside} Contagion Outbreak Risk`
+                    : "✓ Zero Pathological Vectors"}
+                </span>
+              </div>
+            </div>
+            {probePoint && (
+              <button
+                onClick={() => setProbePoint(null)}
+                className="text-xs text-slate-400 hover:text-white ml-1 p-1"
+                title="Reset probe to selected specimen"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Hovered Ward Quick Dossier Card */}
       {hoveredWard && (
@@ -790,7 +736,7 @@ export default function GisMapExplorer({
 
         <div className="flex items-center gap-4 text-slate-300">
           <span>
-            Visible: <b>{filteredTrees.length}</b> / {TREES.length} trees
+            Visible: <b>{filteredTrees.length}</b> / {trees.length} trees
           </span>
           <span className="text-slate-600">•</span>
           <span className="text-slate-300 font-bold">Zoom: {currentZoom}x</span>

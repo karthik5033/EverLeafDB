@@ -35,9 +35,27 @@ function ReportTrackerContent() {
   const initialCode = searchParams.get("code") || "";
 
   const [inputCode, setInputCode] = useState(initialCode);
+  const [recentCodes, setRecentCodes] = useState<
+    { tracking_code: string; hazard_category?: string; ward_name?: string }[]
+  >([]);
   const [report, setReport] = useState<CitizenReport | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("everleaf_recent_reports") || "[]");
+      if (Array.isArray(saved) && saved.length > 0) {
+        setRecentCodes(saved);
+        if (!initialCode && saved[0]?.tracking_code) {
+          setInputCode(saved[0].tracking_code);
+          fetchReport(saved[0].tracking_code);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [initialCode]);
 
   const fetchReport = async (code: string) => {
     if (!code.trim()) return;
@@ -138,7 +156,7 @@ function ReportTrackerContent() {
       </div>
 
       {/* Search Input Card */}
-      <Card className="border-slate-200 shadow-sm">
+      <Card className="bg-white/85 backdrop-blur-sm border-white/90 rounded-2xl">
         <CardContent className="pt-6">
           <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
@@ -147,22 +165,41 @@ function ReportTrackerContent() {
                 placeholder="Enter municipal tracking code (e.g. CR-2025-7841)"
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value)}
-                className="pl-9 font-mono text-sm tracking-wider uppercase"
+                className="pl-9 font-mono text-sm tracking-wider uppercase bg-white border-[#dce8eb]"
               />
             </div>
             <Button
               type="submit"
               disabled={isLoading}
-              className="bg-slate-900 hover:bg-slate-800 text-white gap-2 font-medium"
+              className="bg-[#1e3a42] hover:bg-[#162d33] text-white gap-2 font-medium rounded-full px-5"
             >
               <Search className="w-4 h-4" />
               {isLoading ? "Looking up..." : "Track Hazard"}
             </Button>
           </form>
 
-          {/* Quick preset links */}
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span>Try sample tracking codes:</span>
+          {/* Recent Submissions + Sample Codes */}
+          {recentCodes.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span>Your recent submissions:</span>
+              {recentCodes.map((item) => (
+                <button
+                  key={item.tracking_code}
+                  type="button"
+                  onClick={() => {
+                    setInputCode(item.tracking_code);
+                    fetchReport(item.tracking_code);
+                  }}
+                  className="font-mono text-slate-800 hover:text-slate-950 bg-[#eef5f7] px-2.5 py-0.5 rounded-full border border-[#cfe0e4]"
+                >
+                  {item.tracking_code}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span>Sample tracking codes:</span>
             {SAMPLE_TRACKING_CODES.map((code) => (
               <button
                 key={code}
@@ -171,7 +208,7 @@ function ReportTrackerContent() {
                   setInputCode(code);
                   fetchReport(code);
                 }}
-                className="font-mono text-slate-700 hover:text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-300"
+                className="font-mono text-slate-700 hover:text-slate-900 bg-[#f4f8f9] px-2.5 py-0.5 rounded-full border border-[#dce8eb]"
               >
                 {code}
               </button>
@@ -200,19 +237,10 @@ function ReportTrackerContent() {
                   <span className="font-mono font-bold text-base text-slate-900">{report.tracking_code}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className={`font-mono text-xs ${
-                      report.urgency_level === "EMERGENCY"
-                        ? "bg-red-50 text-red-800 border-red-300 font-bold"
-                        : report.urgency_level === "HIGH"
-                        ? "bg-orange-50 text-orange-800 border-orange-300"
-                        : "bg-slate-100 text-slate-800 border-slate-300"
-                    }`}
-                  >
+                  <Badge variant="outline" className="font-mono text-xs">
                     {report.urgency_level} Priority
                   </Badge>
-                  <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-300 text-xs">
+                  <Badge variant="outline" className="text-xs">
                     Status: {report.status.replace("_", " ")}
                   </Badge>
                 </div>

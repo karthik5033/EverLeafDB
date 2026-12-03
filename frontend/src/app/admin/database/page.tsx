@@ -1,0 +1,282 @@
+"use client";
+
+import React, { useState, useEffect, useMemo } from "react";
+import { DashboardShell } from "@/components/DashboardShell";
+import { Search, Database as DbIcon, Image as ImageIcon } from "lucide-react";
+
+interface TableSummary {
+  name: string;
+  row_count: number;
+}
+
+interface ImageAsset {
+  filename: string;
+  category: string;
+  url: string;
+  size_kb: number;
+}
+
+export default function DatabaseExplorerPage() {
+  const [activeTab, setActiveTab] = useState<"tables" | "images">("tables");
+  const [tables, setTables] = useState<TableSummary[]>([]);
+  const [activeTable, setActiveTable] = useState("trees");
+  const [columns, setColumns] = useState<string[]>([]);
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [images, setImages] = useState<ImageAsset[]>([]);
+  const [imageCategory, setImageCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const loadDatabase = async (tableName: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/database?table=${encodeURIComponent(tableName)}`);
+      const data = await res.json();
+      if (data.success) {
+        setTables(data.tables || []);
+        setColumns(data.columns || []);
+        setRows(data.rows || []);
+        setImages(data.images || []);
+      }
+    } catch (err) {
+      console.error("Failed to load database explorer:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDatabase(activeTable);
+  }, [activeTable]);
+
+  const filteredRows = useMemo(() => {
+    if (!search.trim()) return rows;
+    const q = search.toLowerCase();
+    return rows.filter((r) =>
+      Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(q))
+    );
+  }, [rows, search]);
+
+  const imageCategories = useMemo(() => {
+    const cats = Array.from(new Set(images.map((i) => i.category)));
+    return ["all", ...cats];
+  }, [images]);
+
+  const filteredImages = useMemo(() => {
+    return images.filter((img) => {
+      if (imageCategory !== "all" && img.category !== imageCategory) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        return (
+          img.filename.toLowerCase().includes(q) ||
+          img.category.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [images, imageCategory, search]);
+
+  return (
+    <DashboardShell>
+      <div className="p-6 md:p-8 max-w-[1500px] w-full mx-auto space-y-6 pb-20">
+        {/* Header */}
+        <div className="pb-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
+              Database &amp; Media
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Browse all {tables.length || 14} normalized database tables and {images.length} stored botanical &amp; hazard images.
+            </p>
+          </div>
+
+          <div className="inline-flex rounded-full bg-white/80 p-1 border border-white/90">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("tables");
+                setSearch("");
+              }}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                activeTab === "tables"
+                  ? "bg-[#1e3a42] text-white"
+                  : "text-slate-600 hover:text-slate-950"
+              }`}
+            >
+              <DbIcon className="w-3.5 h-3.5" />
+              Data Tables ({tables.length || 14})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("images");
+                setSearch("");
+              }}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                activeTab === "images"
+                  ? "bg-[#1e3a42] text-white"
+                  : "text-slate-600 hover:text-slate-950"
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              Images ({images.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Search Bar */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                activeTab === "tables"
+                  ? `Filter rows in ${activeTable}...`
+                  : "Search images by filename or category..."
+              }
+              className="w-full rounded-xl border border-[#dce8eb] bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#1e3a42]"
+            />
+          </div>
+
+          {activeTab === "images" && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {imageCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setImageCategory(cat)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                    imageCategory === cat
+                      ? "bg-[#1e3a42] text-white"
+                      : "bg-[#f4f8f9] text-slate-600 border border-[#dce8eb] hover:text-slate-950"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {activeTab === "tables" ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Table Selector */}
+            <div className="lg:col-span-3 rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-3 space-y-1">
+              <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400">
+                Physical Tables
+              </div>
+              {tables.map((t) => (
+                <button
+                  key={t.name}
+                  type="button"
+                  onClick={() => setActiveTable(t.name)}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
+                    activeTable === t.name
+                      ? "bg-[#1e3a42] text-white font-medium"
+                      : "text-slate-700 hover:bg-[#f4f8f9]"
+                  }`}
+                >
+                  <span className="font-mono truncate">{t.name}</span>
+                  <span
+                    className={`font-mono text-[11px] ${
+                      activeTable === t.name ? "text-white/80" : "text-slate-400"
+                    }`}
+                  >
+                    {t.row_count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* Active Table Grid */}
+            <div className="lg:col-span-9 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#e5eef0] bg-[#f4f8f9]/80 flex items-center justify-between text-xs">
+                <span className="font-mono font-semibold text-slate-900">
+                  {activeTable}
+                </span>
+                <span className="font-mono text-slate-500">
+                  {loading ? "Loading..." : `${filteredRows.length} rows`}
+                </span>
+              </div>
+
+              <div className="overflow-x-auto max-h-[560px] overflow-y-auto custom-scrollbar">
+                <table className="w-full text-left border-collapse font-mono text-xs">
+                  <thead className="sticky top-0 z-10 bg-[#f4f8f9] border-b border-[#e5eef0]">
+                    <tr>
+                      {columns.map((col) => (
+                        <th
+                          key={col}
+                          className="px-3 py-2.5 text-[11px] font-semibold text-slate-600 uppercase whitespace-nowrap"
+                        >
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#eef5f7] text-[11px]">
+                    {filteredRows.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-[#f4f8f9]/60">
+                        {columns.map((col) => {
+                          const val = row[col];
+                          const str =
+                            val === null || val === undefined
+                              ? "—"
+                              : typeof val === "object"
+                              ? JSON.stringify(val)
+                              : String(val);
+                          return (
+                            <td
+                              key={col}
+                              className="px-3 py-2 text-slate-800 max-w-[260px] truncate"
+                              title={str}
+                            >
+                              {str}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Images Grid */
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {filteredImages.map((img) => (
+              <a
+                key={img.url}
+                href={img.url}
+                target="_blank"
+                rel="noreferrer"
+                className="group rounded-2xl bg-white/85 border border-white/90 overflow-hidden hover:border-slate-300 transition-colors"
+              >
+                <div className="aspect-[4/3] bg-[#f4f8f9] overflow-hidden">
+                  <img
+                    src={img.url}
+                    alt={img.filename}
+                    loading="lazy"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  />
+                </div>
+                <div className="p-2.5 space-y-0.5">
+                  <div className="text-xs font-medium text-slate-900 truncate">
+                    {img.filename}
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
+                    <span className="capitalize">{img.category}</span>
+                    <span>{img.size_kb} KB</span>
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+    </DashboardShell>
+  );
+}

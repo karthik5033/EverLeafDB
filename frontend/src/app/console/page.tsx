@@ -34,7 +34,7 @@ const PRESETS: QueryPreset[] = [
     id: "q1",
     title: "Hybrid Query 1: Spatial GiST + pgvector Cosine Re-rank",
     category: "HYBRID",
-    description: "Finds 5 nearest visually similar diseased trees of the same species within a 500m radius.",
+    description: "Finds nearest visually similar diseased trees within a 1500m radius around Cubbon Park.",
     query: `SELECT 
   t.tree_id,
   t.tag_number,
@@ -50,8 +50,7 @@ JOIN inspections i ON t.tree_id = i.tree_id
 JOIN inspection_images img ON i.inspection_id = img.inspection_id
 JOIN diagnoses diag ON i.inspection_id = diag.inspection_id
 JOIN diseases d ON diag.disease_id = d.disease_id
-WHERE ST_DWithin(t.location_geom, ST_SetSRID(ST_Point(77.5946, 12.9716), 4326), 500)
-  AND t.species_id = 1
+WHERE ST_DWithin(t.location_geom, ST_SetSRID(ST_Point(77.5946, 12.9716), 4326), 1500)
 ORDER BY img.image_embedding <=> $query_vector ASC
 LIMIT 5;`
   },
@@ -162,7 +161,7 @@ ORDER BY priority ASC;`
   status,
   created_at
 FROM citizen_reports
-WHERE status = 'PENDING_TRIAGE'
+WHERE status <> 'RESOLVED'
 ORDER BY created_at DESC;`
   },
   {

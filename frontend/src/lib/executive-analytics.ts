@@ -10,6 +10,7 @@
  */
 
 import { TREES, WARDS, ALERTS, WORK_ORDERS, SPECIES_SEED } from "./db";
+import { CITIZEN_REPORTS_STORE } from "./citizen-reporting";
 import { getWardHealthSummary, WardHealthSummaryRecord } from "./materialized-views";
 
 export interface ExecutiveCityKpis {
@@ -22,6 +23,8 @@ export interface ExecutiveCityKpis {
   city_avg_condition_score: number;
   active_work_orders_count: number;
   total_remediation_invested_usd: number;
+  citizen_reports_total: number;
+  citizen_reports_pending: number;
   computed_at: string;
 }
 
@@ -86,6 +89,11 @@ export function computeExecutiveKpis(): ExecutiveCityKpis {
   const totalRemediationCost = WORK_ORDERS.filter((w) => w.status === "COMPLETED")
     .reduce((sum, w) => sum + (w.cost_estimate_usd || 0), 0);
 
+  const citizenReportsTotal = CITIZEN_REPORTS_STORE.length;
+  const citizenReportsPending = CITIZEN_REPORTS_STORE.filter(
+    (r) => r.status === "PENDING_TRIAGE" || r.status === "INVESTIGATING"
+  ).length;
+
   return {
     total_managed_trees: totalTrees,
     total_covered_wards: coveredWards,
@@ -96,6 +104,8 @@ export function computeExecutiveKpis(): ExecutiveCityKpis {
     city_avg_condition_score: avgCondition,
     active_work_orders_count: activeWorkOrders,
     total_remediation_invested_usd: totalRemediationCost,
+    citizen_reports_total: citizenReportsTotal,
+    citizen_reports_pending: citizenReportsPending,
     computed_at: new Date().toISOString()
   };
 }
