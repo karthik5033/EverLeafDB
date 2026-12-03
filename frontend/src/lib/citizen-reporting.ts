@@ -221,6 +221,75 @@ export const CITIZEN_REPORTS_STORE: CitizenReport[] =
  * Assigns municipal ward using PostGIS ST_Contains point-in-polygon algorithm.
  * Fallbacks to nearest ward boundary if coordinate is marginally on the boundary.
  */
+const EXTENDED_BBMP_WARDS: Array<{
+  ward_number: number;
+  name: string;
+  zone: string;
+  centroid: LngLat;
+  polygon: LngLat[];
+}> = [
+  {
+    ward_number: 160,
+    name: "Rajarajeshwari Nagar (Pattanagere)",
+    zone: "RR Nagar",
+    centroid: [77.505, 12.923],
+    polygon: [
+      [77.482, 12.905],
+      [77.530, 12.905],
+      [77.530, 12.944],
+      [77.482, 12.944],
+    ],
+  },
+  {
+    ward_number: 159,
+    name: "Kengeri Satellite Town",
+    zone: "RR Nagar",
+    centroid: [77.482, 12.907],
+    polygon: [
+      [77.450, 12.885],
+      [77.485, 12.885],
+      [77.485, 12.930],
+      [77.450, 12.930],
+    ],
+  },
+  {
+    ward_number: 150,
+    name: "Bellandur Lake Corridor",
+    zone: "Mahadevapura",
+    centroid: [77.676, 12.926],
+    polygon: [
+      [77.655, 12.905],
+      [77.705, 12.905],
+      [77.705, 12.945],
+      [77.655, 12.945],
+    ],
+  },
+  {
+    ward_number: 85,
+    name: "Whitefield ITPL Zone",
+    zone: "Mahadevapura",
+    centroid: [77.749, 12.969],
+    polygon: [
+      [77.715, 12.948],
+      [77.775, 12.948],
+      [77.775, 12.995],
+      [77.715, 12.995],
+    ],
+  },
+  {
+    ward_number: 1,
+    name: "Yelahanka New Town",
+    zone: "Yelahanka",
+    centroid: [77.596, 13.100],
+    polygon: [
+      [77.560, 13.070],
+      [77.630, 13.070],
+      [77.630, 13.130],
+      [77.560, 13.130],
+    ],
+  },
+];
+
 export function assignWardBySpatialLocation(lat: number, lng: number): {
   ward_id: number;
   ward_name: string;
@@ -230,8 +299,8 @@ export function assignWardBySpatialLocation(lat: number, lng: number): {
 } {
   const testPoint: LngLat = [lng, lat];
 
-  // 1. Precise ST_Contains ray-casting check against ward polygon boundaries
-  for (const ward of WARDS) {
+  // 1. Precise ST_Contains ray-casting check against core & extended BBMP ward polygon boundaries
+  for (const ward of [...WARDS, ...EXTENDED_BBMP_WARDS]) {
     if (ward.polygon && ward.polygon.length >= 3) {
       if (stContains(ward.polygon, testPoint)) {
         return {
@@ -247,9 +316,9 @@ export function assignWardBySpatialLocation(lat: number, lng: number): {
 
   // 2. Geodesic distance nearest-ward fallback (if outside defined ward polygons)
   let minDistance = Infinity;
-  let nearestWard = WARDS[0];
+  let nearestWard: { ward_number: number; name: string; zone: string; centroid: LngLat } = WARDS[0];
 
-  for (const ward of WARDS) {
+  for (const ward of [...WARDS, ...EXTENDED_BBMP_WARDS]) {
     const dist = stDistanceMeters(lat, lng, ward.centroid[1], ward.centroid[0]);
     if (dist < minDistance) {
       minDistance = dist;
