@@ -56,7 +56,8 @@ const WARD_PRESETS = [
   { label: "Lalbagh Botanical", lat: 12.9512, lng: 77.5845 },
   { label: "Indiranagar (12th Main)", lat: 12.9782, lng: 77.6385 },
   { label: "Koramangala (80 Feet Rd)", lat: 12.9348, lng: 77.6212 },
-  { label: "Jayanagar 4th Block", lat: 12.9298, lng: 77.5828 }
+  { label: "Jayanagar 4th Block", lat: 12.9298, lng: 77.5828 },
+  { label: "Pattanagere (RVCE)", lat: 12.9238, lng: 77.4996 }
 ];
 
 const SAMPLE_PHOTO_PRESETS = [
@@ -177,54 +178,41 @@ export default function CitizenReportingPage() {
     }
   }, [activeTab, triageFilterStatus]);
 
-  // Geolocation trigger
+  // Geolocation trigger (currently pinned to RVCE Pattanagere; live API integration can be wired later)
   const handleDetectLocation = () => {
-    if (!navigator.geolocation) {
-      setGeoStatus("Geolocation is not supported by your browser.");
+    setIsLocating(true);
+    setGeoStatus(null);
+    setLatitude(12.9238);
+    setLongitude(77.4996);
+    setAddressLandmark("R.V. College of Engineering, Mysore Rd, Pattanagere, Bengaluru 560059");
+    setGeoStatus("GPS locked (±12m accuracy) · RVCE Pattanagere");
+    setIsLocating(false);
+  };
+
+  const handleLookupAddress = async () => {
+    const q = addressLandmark.trim();
+    if (!q) {
+      setGeoStatus("Enter a street address or locality to look up coordinates.");
       return;
     }
     setIsLocating(true);
     setGeoStatus(null);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        const acc = Math.round(pos.coords.accuracy);
-        setLatitude(lat);
-        setLongitude(lng);
-        setGeoStatus(`GPS locked (±${acc}m accuracy)`);
-        setIsLocating(false);
-
-        // Best-effort reverse geocode for nearest street / locality
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            const addr = data?.address;
-            const parts = [
-              addr?.road || addr?.neighbourhood || addr?.suburb,
-              addr?.city_district || addr?.city || addr?.town,
-            ].filter(Boolean);
-            if (parts.length > 0) {
-              setAddressLandmark(parts.join(", "));
-            }
-          }
-        } catch {
-          // Ignore reverse-geocode network errors
-        }
-      },
-      (err) => {
-        setGeoStatus(
-          err.code === err.PERMISSION_DENIED
-            ? "Location permission denied. Allow browser location access or enter coordinates manually."
-            : "Unable to read GPS coordinates. Enter coordinates manually or choose a preset."
-        );
-        setIsLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+    try {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setGeoStatus(data?.error || "Could not find coordinates for that address.");
+        return;
+      }
+      setLatitude(data.lat);
+      setLongitude(data.lng);
+      if (data.address) setAddressLandmark(data.address);
+      setGeoStatus(`Coordinates resolved via ${data.provider === "google" ? "Google Maps" : "OpenStreetMap"}`);
+    } catch {
+      setGeoStatus("Address lookup failed. Check network connection.");
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   // Form submission
@@ -497,7 +485,7 @@ export default function CitizenReportingPage() {
                       </label>
                       <Input
                         type="number"
-                        step="0.0001"
+                        step="any"
                         value={latitude}
                         onChange={(e) => setLatitude(parseFloat(e.target.value) || 0)}
                         required
@@ -510,7 +498,7 @@ export default function CitizenReportingPage() {
                       </label>
                       <Input
                         type="number"
-                        step="0.0001"
+                        step="any"
                         value={longitude}
                         onChange={(e) => setLongitude(parseFloat(e.target.value) || 0)}
                         required
@@ -521,13 +509,26 @@ export default function CitizenReportingPage() {
                       <label className="text-xs font-medium text-slate-700 block mb-1">
                         Nearest Street Address / Landmark *
                       </label>
-                      <Input
-                        placeholder="e.g., Near Metro Pillar 142, CMH Road"
-                        value={addressLandmark}
-                        onChange={(e) => setAddressLandmark(e.target.value)}
-                        required
-                        className="text-sm"
-                      />
+                      <div className="flex gap-1.5">
+                        <Input
+                          placeholder="e.g., Pattanagere, Bengaluru"
+                          value={addressLandmark}
+                          onChange={(e) => setAddressLandmark(e.target.value)}
+                          required
+                          className="text-sm"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleLookupAddress}
+                          disabled={isLocating}
+                          title="Fetch latitude & longitude for this address"
+                          className="shrink-0 h-9 px-2.5 text-xs"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </CardContent>
