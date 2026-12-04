@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireStaffAuth } from "@/lib/request-auth";
 import { executeSql } from "@/lib/query-engine";
 import { hydrateCitizenReports } from "@/lib/citizen-reports-persistence";
+import { isPostgresEnabled, query } from "@/lib/pg/pool";
+import { imageUrl } from "@/lib/pg/images";
 
 const ALLOWED_TABLES = [
   "trees",
@@ -57,6 +59,61 @@ function listAllPublicImages(): ImageAsset[] {
     }
   }
   return assets;
+}
+
+// ---- PostgreSQL-backed reads (used whenever DATABASE_URL is configured) ----
+
+type Row = Record<string, unknown>;
+
+// Table names come only from ALLOWED_TABLES, so interpolating them is safe.
+// Geometry -> WKT and vectors -> short preview keep rows readable in the grid.
+async function pgSelectAll(table: string): Promise<{ columns: string[]; rows: Row[] }> {
+  const { rows: cols } = await query<{ column_name: string; udt_name: string }>(
+    `SELECT column_name, udt_name FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position`,
+    [table]
+  );
+  if (cols.length === 0) return { columns: [], rows: [] };
+  const selectList = cols
+    .map(({ column_name: c, udt_name: t }) => {
+      const id = `"${c.replace(/"/g, '""')}"`;
+      if (t === "geometry" || t === "geography") return `ST_AsText(${id}) AS ${id}`;
+      if (t === "vector") return `left(${id}::text, 48) || CASE WHEN ${id} IS NULL THEN NULL ELSE '…' END AS ${id}`;
+      if (t === "bytea") return `octet_length(${id}) || ' bytes' AS ${id}`;
+      return id;
+    })
+    .join(", ");
+  const orderBy = cols.some((c) => c.column_name === "created_at") ? `"created_at" DESC NULLS LAST, 1` : "1";
+  const { rows } = await query<Row>(`SELECT ${selectList} FROM ${table} ORDER BY ${orderBy}`);
+  return {
+    columns: cols.map((c) => c.column_name),
+    rows: rows.map((r) =>
+      Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]))
+    ),
+  };
+}
+
+// Every photo stored in image_blobs, labelled by what references it.
+async function listDbImages(): Promise<ImageAsset[]> {
+  const { rows } = await query<{ blob_id: string; byte_size: number; category: string; label: string | null }>(
+    `SELECT b.blob_id, b.byte_size,
+            CASE WHEN cr.tracking_code IS NOT NULL THEN 'citizen (db)'
+                 WHEN ii.image_id IS NOT NULL THEN 'inspection (db)'
+                 ELSE 'unlinked (db)' END AS category,
+            COALESCE(cr.tracking_code::text, ii.body_part::text) AS label
+     FROM image_blobs b
+     LEFT JOIN LATERAL (SELECT tracking_code FROM citizen_reports
+                        WHERE photo_url = '/api/images/' || b.blob_id::text LIMIT 1) cr ON true
+     LEFT JOIN LATERAL (SELECT image_id, body_part FROM inspection_images
+                        WHERE blob_id = b.blob_id LIMIT 1) ii ON true
+     ORDER BY b.created_at DESC`
+  );
+  return rows.map((r) => ({
+    filename: `${r.label ? r.label + " · " : ""}${r.blob_id.slice(0, 8)}`,
+    category: r.category,
+    url: imageUrl(r.blob_id),
+    size_kb: Math.max(1, Math.round(r.byte_size / 1024)),
+  }));
 }
 
 interface RecordImage {
@@ -163,6 +220,37 @@ export async function GET(request: NextRequest) {
     : "trees";
 
   const inspectIndexParam = searchParams.get("inspect_index");
+
+  if (isPostgresEnabled()) {
+    try {
+      const active = await pgSelectAll(table);
+      if (inspectIndexParam !== null) {
+        const idx = Number(inspectIndexParam);
+        const row = Number.isInteger(idx) && idx >= 0 && idx < active.rows.length ? active.rows[idx] : null;
+        if (!row) return NextResponse.json({ success: false, error: "Row not found" }, { status: 404 });
+        return NextResponse.json({ success: true, table, record: row, record_images: resolveRecordImages(table, row) });
+      }
+      const counts = await Promise.all(
+        ALLOWED_TABLES.map(async (name) => {
+          const { rows } = await query<{ n: string }>(`SELECT count(*)::text AS n FROM ${name}`).catch(() => ({ rows: [{ n: "0" }] }));
+          return { name, row_count: Number(rows[0].n) };
+        })
+      );
+      return NextResponse.json({
+        success: true,
+        source: "postgresql",
+        active_table: table,
+        columns: active.columns,
+        rows: active.rows,
+        row_count: active.rows.length,
+        tables: counts,
+        images: [...(await listDbImages()), ...listAllPublicImages()],
+      });
+    } catch (error) {
+      console.error("[admin/database] PostgreSQL read failed, falling back to in-memory engine", error);
+    }
+  }
+
   if (inspectIndexParam !== null) {
     const idx = Number(inspectIndexParam);
     const activeResult = executeSql(`SELECT * FROM ${table};`);

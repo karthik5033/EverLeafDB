@@ -322,7 +322,7 @@ export function submitCitizenReport(input: CreateCitizenReportInput): CitizenRep
     hazard_category: input.hazard_category,
     urgency_level: input.urgency_level || "MODERATE",
     description: input.description.trim(),
-    photo_url: input.photo_url || "/images/citizen/hazard_branch_fallen.jpg",
+    photo_url: input.photo_url || undefined,
     status: "PENDING_TRIAGE",
     supervisor_notes: undefined,
     created_at: now,

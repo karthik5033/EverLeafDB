@@ -60,25 +60,6 @@ const WARD_PRESETS = [
   { label: "Pattanagere (RVCE)", lat: 12.9238, lng: 77.4996 }
 ];
 
-const SAMPLE_PHOTO_PRESETS = [
-  {
-    label: "Branch Breakage",
-    url: "https://images.unsplash.com/photo-1542273917363-3b1817f69a2d?auto=format&fit=crop&w=600&q=80"
-  },
-  {
-    label: "Basal Fungus",
-    url: "https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=600&q=80"
-  },
-  {
-    label: "Powerline Contact",
-    url: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80"
-  },
-  {
-    label: "Dead Standing Tree",
-    url: "https://images.unsplash.com/photo-1502082553048-f009c37129b9?auto=format&fit=crop&w=600&q=80"
-  }
-];
-
 export default function CitizenReportingPage() {
   const [activeTab, setActiveTab] = useState<"submit" | "triage">("submit");
 
@@ -92,31 +73,52 @@ export default function CitizenReportingPage() {
   const [hazardCategory, setHazardCategory] = useState<CitizenHazardCategory>("FALLING_BRANCH");
   const [urgencyLevel, setUrgencyLevel] = useState<CitizenUrgencyLevel>("MODERATE");
   const [description, setDescription] = useState("");
-  const [photoUrl, setPhotoUrl] = useState(SAMPLE_PHOTO_PRESETS[0].url);
+  // photoUrl: the stored /api/images/<blob_id> once uploaded; imageLink: what the user pasted
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [imageLink, setImageLink] = useState("");
+  const [linkPreviewFailed, setLinkPreviewFailed] = useState(false);
+  const [uploadInfo, setUploadInfo] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const handleImageUpload = async (file: File) => {
+  // Sends a file (multipart) or a link (JSON) to be stored in PostgreSQL; returns the stored URL or null.
+  const uploadEvidence = async (input: File | string): Promise<string | null> => {
     setIsUploadingImage(true);
     setUploadError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/reports/upload", {
-        method: "POST",
-        body: formData,
-      });
+      let init: RequestInit;
+      if (typeof input === "string") {
+        init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: input }) };
+      } else {
+        const formData = new FormData();
+        formData.append("file", input);
+        init = { method: "POST", body: formData };
+      }
+      const res = await fetch("/api/reports/upload", init);
       const data = await res.json();
       if (!res.ok || !data.success) {
         setUploadError(data.error || "Failed to upload image.");
-        return;
+        return null;
       }
       setPhotoUrl(data.url);
+      setUploadInfo(
+        `Stored in PostgreSQL image_blobs · ${data.mime_type} · ${data.size_kb} KB${data.deduplicated ? " · identical image already stored, reused" : ""}`
+      );
+      return data.url as string;
     } catch {
       setUploadError("Failed to upload image.");
+      return null;
     } finally {
       setIsUploadingImage(false);
     }
+  };
+
+  const clearEvidence = () => {
+    setPhotoUrl("");
+    setImageLink("");
+    setUploadInfo(null);
+    setUploadError(null);
+    setLinkPreviewFailed(false);
   };
 
   // Geo status
@@ -178,15 +180,44 @@ export default function CitizenReportingPage() {
     }
   }, [activeTab, triageFilterStatus]);
 
-  // Geolocation trigger (currently pinned to RVCE Pattanagere; live API integration can be wired later)
+  // Live browser geolocation, then reverse-geocode via /api/geocode for the landmark field
   const handleDetectLocation = () => {
+    if (!("geolocation" in navigator)) {
+      setGeoStatus("This browser does not support location access. Use a preset or address lookup.");
+      return;
+    }
     setIsLocating(true);
     setGeoStatus(null);
-    setLatitude(12.9238);
-    setLongitude(77.4996);
-    setAddressLandmark("R.V. College of Engineering, Mysore Rd, Pattanagere, Bengaluru 560059");
-    setGeoStatus("GPS locked (±12m accuracy) · RVCE Pattanagere");
-    setIsLocating(false);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const lat = Number(coords.latitude.toFixed(6));
+        const lng = Number(coords.longitude.toFixed(6));
+        setLatitude(lat);
+        setLongitude(lng);
+        let status = `GPS locked (±${Math.round(coords.accuracy)}m accuracy)`;
+        try {
+          const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+          const data = await res.json();
+          if (res.ok && data?.success && data.address) setAddressLandmark(data.address);
+          else status += " · address not found, enter it manually";
+        } catch {
+          status += " · address lookup failed, enter it manually";
+        }
+        setGeoStatus(status);
+        setIsLocating(false);
+      },
+      (err) => {
+        setGeoStatus(
+          err.code === err.PERMISSION_DENIED
+            ? "Location permission denied. Allow it in your browser, or use a preset / address lookup."
+            : err.code === err.TIMEOUT
+              ? "Location request timed out. Try again or use address lookup."
+              : "Could not determine your location. Use a preset or address lookup."
+        );
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
   };
 
   const handleLookupAddress = async () => {
@@ -231,6 +262,11 @@ export default function CitizenReportingPage() {
 
     setIsSubmitting(true);
     try {
+      let storedPhotoUrl = photoUrl;
+      if (!storedPhotoUrl && imageLink.trim()) {
+        storedPhotoUrl = (await uploadEvidence(imageLink.trim())) || "";
+        if (!storedPhotoUrl) throw new Error("The image link could not be stored. Fix the link or remove it, then submit again.");
+      }
       const res = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -244,7 +280,7 @@ export default function CitizenReportingPage() {
           hazard_category: hazardCategory,
           urgency_level: urgencyLevel,
           description,
-          photo_url: photoUrl
+          photo_url: storedPhotoUrl || undefined
         })
       });
 
@@ -634,82 +670,90 @@ export default function CitizenReportingPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <label className="text-xs font-medium text-slate-700 block mb-1.5">
-                      Select Sample Evidence Image:
+                    <label className="text-xs font-medium text-slate-700 block mb-1">
+                      Paste Image Link:
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {SAMPLE_PHOTO_PRESETS.map((preset) => (
-                        <div
-                          key={preset.label}
-                          onClick={() => setPhotoUrl(preset.url)}
-                          className={`group cursor-pointer rounded-xl overflow-hidden border-2 transition-all ${
-                            photoUrl === preset.url
-                              ? "border-slate-900 ring-2 ring-slate-300"
-                              : "border-slate-200 hover:border-slate-300"
-                          }`}
-                        >
-                          <img
-                            src={preset.url}
-                            alt={preset.label}
-                            className="w-full h-24 object-cover group-hover:scale-105 transition-transform"
-                          />
-                          <div className="p-1.5 bg-white text-center">
-                            <span className="text-[11px] font-medium text-slate-700 truncate block">
-                              {preset.label}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                    <div className="flex gap-2">
+                      <Input
+                        type="url"
+                        placeholder="https://example.com/tree-photo.jpg"
+                        value={imageLink}
+                        onChange={(e) => {
+                          setImageLink(e.target.value);
+                          setLinkPreviewFailed(false);
+                          setPhotoUrl("");
+                          setUploadInfo(null);
+                          setUploadError(null);
+                        }}
+                        className="text-sm font-mono"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!imageLink.trim() || isUploadingImage || linkPreviewFailed || !!photoUrl}
+                        onClick={() => uploadEvidence(imageLink.trim())}
+                        className="shrink-0"
+                      >
+                        <Upload className="w-3.5 h-3.5 mr-1.5" />
+                        {isUploadingImage ? "Uploading..." : photoUrl ? "Uploaded" : "Upload"}
+                      </Button>
                     </div>
                   </div>
 
                   <div>
                     <label className="text-xs font-medium text-slate-700 block mb-1.5">
-                      Upload Image from Device:
+                      Or Upload from Device:
                     </label>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-800 cursor-pointer w-fit">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{isUploadingImage ? "Uploading..." : "Choose Image (JPEG, PNG, WebP)"}</span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          disabled={isUploadingImage}
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) handleImageUpload(f);
-                          }}
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-800 cursor-pointer w-fit">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{isUploadingImage ? "Uploading..." : "Choose Image (JPEG, PNG, WebP)"}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={isUploadingImage}
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (f) {
+                            setImageLink("");
+                            uploadEvidence(f);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {(photoUrl || imageLink.trim()) && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-medium text-slate-700">
+                          {photoUrl ? "Stored evidence image" : "Preview (not uploaded yet)"}
+                        </span>
+                        <button type="button" onClick={clearEvidence} className="text-xs text-slate-500 hover:text-slate-800">
+                          Remove
+                        </button>
+                      </div>
+                      {linkPreviewFailed && !photoUrl ? (
+                        <p className="text-xs text-red-600">
+                          Couldn&apos;t load an image from that link. Use a direct link to a JPEG, PNG or WebP file.
+                        </p>
+                      ) : (
+                        <img
+                          src={photoUrl || imageLink.trim()}
+                          alt="Evidence preview"
+                          onError={() => !photoUrl && setLinkPreviewFailed(true)}
+                          className="w-full max-h-72 object-contain rounded-lg bg-white border border-slate-200"
                         />
-                      </label>
-                      {photoUrl.startsWith("/images/citizen/") && (
-                        <div className="flex items-center gap-2 text-xs text-slate-600 font-mono">
-                          <img
-                            src={photoUrl}
-                            alt="Uploaded evidence"
-                            className="w-10 h-10 rounded-lg object-cover border border-slate-200"
-                          />
-                          <span className="truncate max-w-[260px]">{photoUrl}</span>
-                        </div>
+                      )}
+                      {uploadInfo && photoUrl && (
+                        <p className="text-[11px] text-emerald-700 mt-2 font-mono break-all">
+                          {uploadInfo} · {photoUrl}
+                        </p>
                       )}
                     </div>
-                    {uploadError && (
-                      <p className="text-xs text-red-600 mt-1.5">{uploadError}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-medium text-slate-700 block mb-1">
-                      Or Paste Direct Image URL:
-                    </label>
-                    <Input
-                      type="text"
-                      placeholder="https://... or /images/citizen/..."
-                      value={photoUrl}
-                      onChange={(e) => setPhotoUrl(e.target.value)}
-                      className="text-sm font-mono"
-                    />
-                  </div>
+                  )}
+                  {uploadError && <p className="text-xs text-red-600">{uploadError}</p>}
                 </CardContent>
               </Card>
 

@@ -8,6 +8,7 @@ import {
   hydrateCitizenReports,
   persistCitizenReports
 } from "@/lib/citizen-reports-persistence";
+import { isPostgresEnabled, query } from "@/lib/pg/pool";
 
 export async function PATCH(
   request: NextRequest,
@@ -43,10 +44,26 @@ export async function PATCH(
     );
     persistCitizenReports();
 
+    // Mirror the triage decision into PostgreSQL (rows are matched by tracking_code).
+    let dbPersisted = false;
+    if (isPostgresEnabled()) {
+      try {
+        const res = await query(
+          `UPDATE citizen_reports SET status = $2, supervisor_notes = $3, resolved_at = $4 WHERE tracking_code = $1`,
+          [updated.tracking_code, updated.status, updated.supervisor_notes ?? null, updated.resolved_at ?? null]
+        );
+        dbPersisted = (res.rowCount ?? 0) > 0;
+        if (!dbPersisted) console.warn(`[reports PATCH] ${updated.tracking_code} has no row in citizen_reports`);
+      } catch (dbError) {
+        console.error("[reports PATCH] citizen_reports update failed", dbError);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       message: `Citizen report ${updated.tracking_code} updated to status '${status}'.`,
-      report: updated
+      report: updated,
+      db_persisted: dbPersisted
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to update citizen report.";
