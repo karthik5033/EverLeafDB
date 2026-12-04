@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
-import { Search, Database as DbIcon, Image as ImageIcon, X } from "lucide-react";
+import { Search, Database as DbIcon, Image as ImageIcon, X, Copy, Check } from "lucide-react";
 
 interface TableSummary {
   name: string;
@@ -10,10 +10,12 @@ interface TableSummary {
 }
 
 interface ImageAsset {
+  id?: string;
   filename: string;
   category: string;
   url: string;
   size_kb: number;
+  details?: string;
 }
 
 interface RecordImage {
@@ -31,6 +33,17 @@ export default function DatabaseExplorerPage() {
   const [images, setImages] = useState<ImageAsset[]>([]);
   const [imageCategory, setImageCategory] = useState("all");
   const [search, setSearch] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyImageId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1500);
+    } catch {
+      // Clipboard can be blocked (e.g. non-secure origin); the ID is still visible to select.
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
   const [selectedImages, setSelectedImages] = useState<RecordImage[]>([]);
@@ -100,11 +113,9 @@ export default function DatabaseExplorerPage() {
     return images.filter((img) => {
       if (imageCategory !== "all" && img.category !== imageCategory) return false;
       if (search.trim()) {
-        const q = search.toLowerCase();
-        return (
-          img.filename.toLowerCase().includes(q) ||
-          img.category.toLowerCase().includes(q)
-        );
+        const q = search.trim().toLowerCase();
+        return [img.id, img.filename, img.category, img.details, img.url]
+          .some((v) => (v ?? "").toLowerCase().includes(q));
       }
       return true;
     });
@@ -169,7 +180,7 @@ export default function DatabaseExplorerPage() {
               placeholder={
                 activeTab === "tables"
                   ? `Filter rows in ${activeTable}...`
-                  : "Search images by filename or category..."
+                  : "Search images by ID, name, species, tracking code or category..."
               }
               className="w-full rounded-xl border border-[#dce8eb] bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#1e3a42]"
             />
@@ -372,9 +383,30 @@ export default function DatabaseExplorerPage() {
                   />
                 </div>
                 <div className="p-2.5 space-y-0.5">
-                  <div className="text-xs font-medium text-slate-900 truncate">
+                  <div className="text-xs font-medium text-slate-900 truncate" title={img.details || img.filename}>
                     {img.filename}
                   </div>
+                  {img.id && (
+                    <div className="flex items-center gap-1">
+                      <span className="flex-1 min-w-0 truncate text-[10px] font-mono text-slate-500 select-all" title={img.id}>
+                        {img.id}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Copy image ID ${img.id}`}
+                        title="Copy ID"
+                        onClick={(e) => {
+                          // the card is a link to the full image; don't open it when copying
+                          e.preventDefault();
+                          e.stopPropagation();
+                          copyImageId(img.id!);
+                        }}
+                        className="shrink-0 p-1 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100"
+                      >
+                        {copiedId === img.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                      </button>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
                     <span className="capitalize">{img.category}</span>
                     <span>{img.size_kb} KB</span>

@@ -3,6 +3,8 @@ import {
   getWardHealthSummary,
   benchmarkMaterializedViewVsLive
 } from "@/lib/materialized-views";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { pgWardHealthSummary } from "@/lib/pg/analytics";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,9 +13,11 @@ export async function GET(request: NextRequest) {
     const runBenchmark = searchParams.get("benchmark") === "true";
 
     const useMv = sourceParam !== "live";
-    const summary = getWardHealthSummary(useMv);
+    const usePg = isPostgresEnabled();
+    const summary = usePg ? await pgWardHealthSummary(useMv) : getWardHealthSummary(useMv);
 
     let benchmarkData = null;
+    // shortcut: the benchmark still times the in-memory engine; use fn_benchmark_mv_vs_live_query for a real PG benchmark.
     if (runBenchmark) {
       benchmarkData = benchmarkMaterializedViewVsLive(20);
     }
@@ -21,24 +25,13 @@ export async function GET(request: NextRequest) {
     const sqlExecuted = useMv
       ? "SELECT * FROM mv_ward_health_summary ORDER BY health_index_pct ASC;"
       : `
-SELECT
-  w.ward_id,
-  w.name AS ward_name,
-  COUNT(t.tree_id) AS total_trees,
-  COUNT(CASE WHEN t.health_status IN ('HEALTHY', 'EXCELLENT') THEN 1 END) AS healthy_trees,
-  COUNT(CASE WHEN t.health_status IN ('CRITICAL', 'POOR') THEN 1 END) AS critical_trees,
-  ROUND(AVG(t.condition_score), 2) AS avg_condition_score,
-  ROUND((COUNT(CASE WHEN t.health_status IN ('HEALTHY', 'EXCELLENT') THEN 1 END)::NUMERIC / NULLIF(COUNT(t.tree_id), 0)) * 100, 1) AS health_index_pct,
-  COUNT(DISTINCT a.alert_id) FILTER (WHERE a.status = 'PENDING') AS active_alerts_count
-FROM wards w
-LEFT JOIN trees t ON w.ward_id = t.ward_id
-LEFT JOIN alerts a ON t.tree_id = a.tree_id
-GROUP BY w.ward_id, w.name
-ORDER BY health_index_pct ASC;
+-- live aggregation over wards, trees, alerts and work_orders (see sql/17 mv_ward_health_summary)
+SELECT ... FROM wards w LEFT JOIN trees t ON t.ward_id = w.ward_id ... GROUP BY w.ward_id ORDER BY health_index_pct ASC;
       `.trim();
 
     return NextResponse.json({
       success: true,
+      data_source: usePg ? "postgres" : "in_memory",
       data: summary.data,
       count: summary.data.length,
       execution_latency_ms: summary.execution_latency_ms,

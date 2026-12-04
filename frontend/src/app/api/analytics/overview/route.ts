@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getExecutiveOverviewData } from "@/lib/executive-analytics";
 import { hydrateCitizenReports } from "@/lib/citizen-reports-persistence";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { pgExecutiveOverview } from "@/lib/pg/analytics";
 
-export async function GET(request: NextRequest) {
-  try {
-    hydrateCitizenReports();
-    const data = getExecutiveOverviewData();
-
-    const sqlExecuted = `
+const SQL_EXECUTED = `
 -- Executive City KPIs
 SELECT * FROM vw_executive_city_kpis;
 
@@ -19,21 +16,31 @@ SELECT * FROM vw_species_biodiversity_distribution;
 
 -- Materialized Ward Health Summary
 SELECT * FROM mv_ward_health_summary ORDER BY health_index_pct ASC;
-    `.trim();
+`.trim();
 
+export async function GET(_request: NextRequest) {
+  try {
+    if (isPostgresEnabled()) {
+      const data = await pgExecutiveOverview();
+      return NextResponse.json({ success: true, data_source: "postgres", ...data, sql_executed: SQL_EXECUTED });
+    }
+
+    hydrateCitizenReports();
+    const data = getExecutiveOverviewData();
     return NextResponse.json({
       success: true,
+      data_source: "in_memory",
       kpis: data.kpis,
       health_distribution: data.health_distribution,
       species_biodiversity: data.species_biodiversity,
       ward_summaries: data.ward_summaries,
-      sql_executed: sqlExecuted
+      sql_executed: SQL_EXECUTED
     });
   } catch (error: any) {
+    console.error("[analytics/overview]", error);
     return NextResponse.json(
       { success: false, error: error.message || "Failed to retrieve executive overview analytics" },
       { status: 500 }
     );
   }
 }
-

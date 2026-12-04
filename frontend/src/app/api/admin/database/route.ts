@@ -25,10 +25,12 @@ const ALLOWED_TABLES = [
 ] as const;
 
 interface ImageAsset {
+  id: string; // full blob UUID for stored images, the file path for bundled ones
   filename: string;
   category: string;
   url: string;
   size_kb: number;
+  details?: string; // extra searchable text: species, tracking code, author
 }
 
 function listAllPublicImages(): ImageAsset[] {
@@ -51,6 +53,7 @@ function listAllPublicImages(): ImageAsset[] {
     for (const f of files) {
       const stat = fs.statSync(path.join(catDir, f.name));
       assets.push({
+        id: `${cat}/${f.name}`,
         filename: f.name,
         category: cat,
         url: `/images/${cat}/${f.name}`,
@@ -95,24 +98,39 @@ async function pgSelectAll(table: string): Promise<{ columns: string[]; rows: Ro
 
 // Every photo stored in image_blobs, labelled by what references it.
 async function listDbImages(): Promise<ImageAsset[]> {
-  const { rows } = await query<{ blob_id: string; byte_size: number; category: string; label: string | null }>(
+  // reference_images (sql/24) is optional: only join it once it has been applied.
+  const { rows: reg } = await query<{ ok: boolean }>("SELECT to_regclass('reference_images') IS NOT NULL AS ok");
+  const hasRefs = reg[0]?.ok === true;
+  const { rows } = await query<{
+    blob_id: string; byte_size: number; category: string; label: string | null; details: string | null;
+  }>(
     `SELECT b.blob_id, b.byte_size,
             CASE WHEN cr.tracking_code IS NOT NULL THEN 'citizen (db)'
                  WHEN ii.image_id IS NOT NULL THEN 'inspection (db)'
+                 ${hasRefs ? "WHEN rf.species_name IS NOT NULL THEN 'species reference (db)'" : ""}
                  ELSE 'unlinked (db)' END AS category,
-            COALESCE(cr.tracking_code::text, ii.body_part::text) AS label
+            COALESCE(cr.tracking_code::text, ii.body_part::text ${hasRefs ? ", rf.species_name" : ""}) AS label,
+            concat_ws(' ', cr.tracking_code, ii.body_part::text, ii.tree_tag ${hasRefs ? ", rf.species_name, rf.scientific_name, rf.title, rf.author" : ""}) AS details
      FROM image_blobs b
      LEFT JOIN LATERAL (SELECT tracking_code FROM citizen_reports
                         WHERE photo_url = '/api/images/' || b.blob_id::text LIMIT 1) cr ON true
-     LEFT JOIN LATERAL (SELECT image_id, body_part FROM inspection_images
-                        WHERE blob_id = b.blob_id LIMIT 1) ii ON true
+     LEFT JOIN LATERAL (SELECT i.image_id, i.body_part, t.tag_number AS tree_tag
+                        FROM inspection_images i
+                        LEFT JOIN inspections ins ON ins.inspection_id = i.inspection_id
+                        LEFT JOIN trees t ON t.tree_id = ins.tree_id
+                        WHERE i.blob_id = b.blob_id LIMIT 1) ii ON true
+     ${hasRefs ? `LEFT JOIN LATERAL (SELECT s.common_name AS species_name, s.scientific_name, r.title, r.author
+                                     FROM reference_images r JOIN species s ON s.species_id = r.species_id
+                                     WHERE r.blob_id = b.blob_id) rf ON true` : ""}
      ORDER BY b.created_at DESC`
   );
   return rows.map((r) => ({
-    filename: `${r.label ? r.label + " · " : ""}${r.blob_id.slice(0, 8)}`,
+    id: r.blob_id,
+    filename: r.label || "Untitled image",
     category: r.category,
     url: imageUrl(r.blob_id),
     size_kb: Math.max(1, Math.round(r.byte_size / 1024)),
+    details: r.details || undefined,
   }));
 }
 

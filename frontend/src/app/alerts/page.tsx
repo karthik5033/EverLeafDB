@@ -67,6 +67,15 @@ export default function SupervisorTriagePage() {
     avg_similarity: 0
   });
 
+  // Disease/treatment options: the PostgreSQL catalog when the API sends one, else the seed lists
+  const [catalog, setCatalog] = useState<{
+    diseases: { disease_id: number; common_name: string; severity?: string }[];
+    treatments: { treatment_id: number; name: string; standard_cost: number }[];
+  }>({
+    diseases: DISEASES.map((d) => ({ disease_id: d.disease_id, common_name: d.common_name, severity: d.severity })),
+    treatments: TREATMENTS_SEED.map((t) => ({ treatment_id: t.treatment_id, name: t.name, standard_cost: t.standard_cost }))
+  });
+
   // Triage Form Controls State
   const [confirmedDiseaseId, setConfirmedDiseaseId] = useState<number>(1);
   const [confidenceSource, setConfidenceSource] = useState<"vector_suggested" | "manual" | "lab_confirmed">("vector_suggested");
@@ -91,6 +100,7 @@ export default function SupervisorTriagePage() {
       const data = await res.json();
       if (data.success) {
         setAlerts(data.alerts || []);
+        if (data.catalog) setCatalog(data.catalog);
         setKpis(data.kpis || {
           total_alerts: 0,
           pending_count: 0,
@@ -137,7 +147,7 @@ export default function SupervisorTriagePage() {
 
     try {
       setActionLoading(true);
-      const selectedTreatment = TREATMENTS_SEED.find(t => t.treatment_id === treatmentId);
+      const selectedTreatment = catalog.treatments.find(t => t.treatment_id === treatmentId);
 
       const payload = {
         alert_id: selectedAlert.alert_id,
@@ -576,9 +586,9 @@ export default function SupervisorTriagePage() {
                           <SelectValue placeholder="Select Disease" />
                         </SelectTrigger>
                         <SelectContent>
-                          {DISEASES.map((d) => (
+                          {catalog.diseases.map((d) => (
                             <SelectItem key={d.disease_id} value={String(d.disease_id)} className="text-xs">
-                              {d.common_name} ({d.severity})
+                              {d.common_name}{d.severity ? ` (${d.severity})` : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -626,7 +636,7 @@ export default function SupervisorTriagePage() {
                           <SelectValue placeholder="Select Protocol" />
                         </SelectTrigger>
                         <SelectContent>
-                          {TREATMENTS_SEED.map((t) => (
+                          {catalog.treatments.map((t) => (
                             <SelectItem key={t.treatment_id} value={String(t.treatment_id)} className="text-xs">
                               {t.name} (${t.standard_cost})
                             </SelectItem>

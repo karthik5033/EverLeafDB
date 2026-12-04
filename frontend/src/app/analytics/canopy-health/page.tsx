@@ -165,9 +165,10 @@ export default function CanopyHealthAnalyticsPage() {
                     className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
                   >
                     <option value="all">All Administrative Wards (Municipal Fleet)</option>
-                    {WARDS.map((w) => (
+                    {/* PostgreSQL responses carry the live ward list; the in-memory engine uses the seed list */}
+                    {(overdueData?.available_wards ?? WARDS.map((w) => ({ ward_id: w.ward_id, name: `${w.name} (${w.zone})` }))).map((w) => (
                       <option key={w.ward_id} value={w.ward_id}>
-                        {w.name} ({w.zone})
+                        {w.name}
                       </option>
                     ))}
                   </select>

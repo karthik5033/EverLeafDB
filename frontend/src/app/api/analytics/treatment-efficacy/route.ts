@@ -1,25 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeTreatmentEfficacyRanking } from "@/lib/treatment-analytics";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { pgTreatmentEfficacy } from "@/lib/pg/analytics";
+
+async function run(diseaseRaw: unknown) {
+  const diseaseId = diseaseRaw === undefined || diseaseRaw === null || diseaseRaw === "" ? null : Number(diseaseRaw);
+  if (diseaseId !== null && !Number.isInteger(diseaseId)) {
+    return NextResponse.json({ success: false, error: "disease_id must be an integer." }, { status: 400 });
+  }
+  return NextResponse.json(
+    isPostgresEnabled() ? await pgTreatmentEfficacy(diseaseId) : executeTreatmentEfficacyRanking(diseaseId ?? undefined)
+  );
+}
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const diseaseId = searchParams.get("disease_id") ? parseInt(searchParams.get("disease_id")!, 10) : undefined;
-
-  const data = executeTreatmentEfficacyRanking(diseaseId);
-  return NextResponse.json(data);
+  try {
+    return await run(new URL(request.url).searchParams.get("disease_id"));
+  } catch (error) {
+    console.error("[analytics/treatment-efficacy]", error);
+    return NextResponse.json({ success: false, error: "Failed to execute treatment efficacy analytics query" }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
-    const diseaseId = body.disease_id ? Number(body.disease_id) : undefined;
-
-    const data = executeTreatmentEfficacyRanking(diseaseId);
-    return NextResponse.json(data);
+    return await run(body.disease_id);
   } catch (error) {
-    return NextResponse.json(
-      { success: false, error: "Failed to execute treatment efficacy analytics query" },
-      { status: 500 }
-    );
+    console.error("[analytics/treatment-efficacy]", error);
+    return NextResponse.json({ success: false, error: "Failed to execute treatment efficacy analytics query" }, { status: 500 });
   }
 }

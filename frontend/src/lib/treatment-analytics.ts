@@ -38,6 +38,7 @@ export interface HybridQuery4Response {
   } | null;
   records: TreatmentEfficacyRecord[];
   categories: TreatmentCategoryROI[];
+  available_diseases?: { disease_id: number; common_name: string }[];
   kpis: {
     overall_cure_rate: number;
     total_treated_trees: number;

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getWardHealthSummary } from "@/lib/materialized-views";
 import { generateExecutiveCsvReport } from "@/lib/executive-analytics";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { pgWardHealthSummary } from "@/lib/pg/analytics";
 
 export async function GET(request: NextRequest) {
   try {
-    const summary = getWardHealthSummary(true);
+    const summary = isPostgresEnabled() ? await pgWardHealthSummary(true) : getWardHealthSummary(true);
     const csvContent = generateExecutiveCsvReport(summary.data);
 
     const dateStr = new Date().toISOString().split("T")[0];

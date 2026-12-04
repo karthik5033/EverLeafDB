@@ -6,6 +6,8 @@ import {
   WorkOrderFilterParams
 } from "@/lib/work-order-engine";
 import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { pgKanbanBoard, pgTransitionWorkOrder, pgReassignCrew, WorkOrderError } from "@/lib/pg/work-orders";
 
 export async function GET(request: NextRequest) {
   const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
@@ -25,7 +27,8 @@ export async function GET(request: NextRequest) {
       search_query: searchQuery
     };
 
-    const boardData = getKanbanBoardData(filters);
+    const usePg = isPostgresEnabled();
+    const boardData = usePg ? await pgKanbanBoard(filters) : getKanbanBoardData(filters);
 
     const sqlExecuted = `
 SELECT * FROM vw_work_orders_kanban
@@ -40,6 +43,7 @@ ORDER BY
 
     return NextResponse.json({
       success: true,
+      data_source: usePg ? "postgres" : "in_memory",
       columns: boardData.columns,
       kpis: boardData.kpis,
       all_crews: boardData.all_crews,
@@ -69,6 +73,32 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    if (isPostgresEnabled()) {
+      // actor_id from the body is ignored: the signed-in staff user is the actor.
+      const session = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
+      try {
+        if (new_crew) {
+          const reassigned = await pgReassignCrew(String(order_id), String(new_crew), session);
+          return NextResponse.json({
+            ...reassigned,
+            sql_executed: `UPDATE work_orders SET assigned_crew = $2 WHERE order_id = $1; -- ('${order_id}', '${new_crew}')`
+          });
+        }
+        if (new_status) {
+          const result = await pgTransitionWorkOrder(String(order_id), String(new_status), notes, session);
+          return NextResponse.json({
+            ...result,
+            sql_executed: `SELECT * FROM fn_transition_work_order_status('${order_id}', '${new_status}', '${auth.userId}', ${notes ? "$notes" : "NULL"});`
+          });
+        }
+      } catch (error: any) {
+        if (error instanceof WorkOrderError) {
+          return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+        }
+        throw error;
+      }
+    }
+
     // Handle crew reassignment
     if (new_crew) {
       const reassigned = reassignWorkOrderCrew(order_id, new_crew, actor_id);
@@ -92,6 +122,7 @@ export async function PATCH(request: NextRequest) {
       { status: 400 }
     );
   } catch (error: any) {
+    console.error("[work-orders PATCH]", error);
     return NextResponse.json(
       { success: false, error: error.message || "Failed to update work order" },
       { status: 500 }

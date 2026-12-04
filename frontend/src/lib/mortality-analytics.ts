@@ -38,6 +38,7 @@ export interface HybridQuery5Response {
   total_overdue_trees: number;
   ward_summaries: OverdueWardSummary[];
   overdue_trees: OverdueTreeRecord[];
+  available_wards?: { ward_id: string; name: string }[];
   sql_executed: string;
   execution_stats: {
     latency_ms: number;

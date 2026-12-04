@@ -184,7 +184,7 @@ export default function TreatmentEfficacyPage() {
             >
               All Diseases ({data?.records.length || 0})
             </button>
-            {DISEASES.slice(0, 7).map((d) => (
+            {(data?.available_diseases ?? DISEASES.slice(0, 7)).map((d) => (
               <button
                 key={d.disease_id}
                 onClick={() => setSelectedDiseaseId(d.disease_id)}

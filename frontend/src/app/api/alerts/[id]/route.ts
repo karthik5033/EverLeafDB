@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTriageAlertById } from "@/lib/triage-engine";
 import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { pgTriageAlertById } from "@/lib/pg/triage";
 
 export async function GET(
   request: NextRequest,
@@ -11,7 +13,7 @@ export async function GET(
 
   try {
     const { id } = await params;
-    const alert = getTriageAlertById(id);
+    const alert = isPostgresEnabled() ? await pgTriageAlertById(id) : getTriageAlertById(id);
 
     if (!alert) {
       return NextResponse.json(

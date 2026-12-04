@@ -40,23 +40,18 @@ SELECT
     ) AS health_index_pct,
     
     -- Active Outbreaks & Biosecurity Risk Alerts
-    COALESCE(COUNT(DISTINCT a.alert_id) FILTER (WHERE a.status = 'PENDING'), 0)::INT AS active_alerts_count,
-    CASE
-        WHEN COUNT(DISTINCT a.alert_id) FILTER (WHERE a.status = 'PENDING') >= 2 THEN TRUE
-        ELSE FALSE
-    END AS active_outbreak_flag,
+    -- (alerts/work orders are pre-aggregated per tree below so each tree row is counted once)
+    COALESCE(SUM(a.pending_alerts), 0)::INT AS active_alerts_count,
+    COALESCE(SUM(a.pending_alerts), 0) >= 2 AS active_outbreak_flag,
     
     -- Operational Overdue Inspections (> 180 days since last transect)
     COALESCE(
-        COUNT(CASE WHEN t.last_inspected_at IS NULL OR t.last_inspected_at < (CURRENT_DATE - INTERVAL '180 days') THEN 1 END),
+        COUNT(CASE WHEN t.tree_id IS NOT NULL AND (t.last_inspected_at IS NULL OR t.last_inspected_at < (CURRENT_DATE - INTERVAL '180 days')) THEN 1 END),
         0
     )::INT AS overdue_inspections_count,
     
     -- Open Work Orders Queue
-    COALESCE(
-        COUNT(DISTINCT wo.order_id) FILTER (WHERE wo.status IN ('PENDING', 'IN_PROGRESS', 'DISPATCHED')),
-        0
-    )::INT AS open_work_orders_count,
+    COALESCE(SUM(wo.open_orders), 0)::INT AS open_work_orders_count,
     
     -- Total Ecological Biomass Aggregate
     COALESCE(ROUND(SUM(t.girth_cm / pi())::NUMERIC, 1), 0.0) AS total_dbh_biomass_cm,
@@ -66,8 +61,14 @@ SELECT
     CURRENT_TIMESTAMP AS refreshed_at
 FROM wards w
 LEFT JOIN trees t ON w.ward_id = t.ward_id
-LEFT JOIN alerts a ON t.tree_id = a.tree_id
-LEFT JOIN work_orders wo ON t.tree_id = wo.tree_id
+LEFT JOIN (
+    SELECT tree_id, COUNT(*) FILTER (WHERE status = 'PENDING') AS pending_alerts
+    FROM alerts GROUP BY tree_id
+) a ON a.tree_id = t.tree_id
+LEFT JOIN (
+    SELECT tree_id, COUNT(*) FILTER (WHERE status IN ('PENDING', 'IN_PROGRESS', 'DISPATCHED')) AS open_orders
+    FROM work_orders GROUP BY tree_id
+) wo ON wo.tree_id = t.tree_id
 GROUP BY w.ward_id, w.name, w.zone
 ORDER BY health_index_pct ASC, total_trees DESC;
 
