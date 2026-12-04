@@ -184,6 +184,37 @@ export default function ConsolePage() {
   const [activeTab, setActiveTab] = useState<"RESULTS" | "EXPLAIN" | "BUFFERS">("RESULTS");
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | "HYBRID" | "SPATIAL" | "RELATIONAL">("ALL");
   const [copied, setCopied] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [isAsking, setIsAsking] = useState(false);
+  const [askInfo, setAskInfo] = useState<{ explanation?: string; model?: string; error?: string } | null>(null);
+
+  // Plain-English question -> Gemini-written read-only SQL, shown in the editor and run.
+  const askQuestion = async (q: string = question) => {
+    const text = q.trim();
+    if (!text || isAsking) return;
+    setQuestion(text);
+    setIsAsking(true);
+    setAskInfo(null);
+    try {
+      const res = await fetch("/api/console/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: text })
+      });
+      const data = await res.json();
+      if (data.sql) setQueryText(data.sql);
+      // Results panel only when the SQL actually ran (success or a database error).
+      if (Array.isArray(data.columns)) {
+        setResults(data);
+        setActiveTab("RESULTS");
+      }
+      setAskInfo({ explanation: data.explanation, model: data.model, error: data.success ? undefined : data.error });
+    } catch {
+      setAskInfo({ error: "Could not reach the text search service." });
+    } finally {
+      setIsAsking(false);
+    }
+  };
 
   const runQuery = async (customQuery?: string) => {
     setIsLoading(true);
@@ -326,6 +357,66 @@ export default function ConsolePage() {
 
           {/* Right Editor & Results (8 cols) */}
           <div className="lg:col-span-8 flex flex-col gap-4">
+            {/* Ask in plain English (Gemini -> read-only SQL) */}
+            <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-white/90 p-4 flex flex-col gap-3">
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  askQuestion();
+                }}
+              >
+                <div className="flex-1 flex items-center gap-2 bg-white border border-[#cfe0e4] rounded-full px-4">
+                  <Sparkles className="w-4 h-4 text-[#1e3a42] shrink-0" />
+                  <input
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    maxLength={500}
+                    aria-label="Ask a question in plain English"
+                    placeholder="Ask in plain English, e.g. diseased trees in Cubbon Park not inspected in 90 days"
+                    className="flex-1 bg-transparent py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isAsking || !question.trim()}
+                  className="px-5 py-2 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full transition-colors disabled:opacity-50"
+                >
+                  {isAsking ? "Thinking..." : "Ask"}
+                </button>
+              </form>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Top 5 species by tree count",
+                  "Diseased or critical trees not inspected in the last 90 days",
+                  "Pending citizen reports with photos",
+                  "Wards with the most open work orders"
+                ].map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    disabled={isAsking}
+                    onClick={() => askQuestion(example)}
+                    className="px-3 py-1 rounded-full text-[11px] bg-white/80 border border-[#dce8eb] text-slate-600 hover:text-slate-950 hover:bg-white transition-colors disabled:opacity-50"
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
+              {askInfo?.error && (
+                <p className="text-xs text-red-600 flex items-start gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  {askInfo.error}
+                </p>
+              )}
+              {!askInfo?.error && askInfo?.explanation && (
+                <p className="text-xs text-slate-600">
+                  {askInfo.explanation}
+                  {askInfo.model && <span className="ml-2 font-mono text-slate-400">· SQL written by {askInfo.model}, run read-only</span>}
+                </p>
+              )}
+            </div>
+
             {/* SQL Textarea (Light Ice-Blue Editor) */}
             <div className="bg-white/85 backdrop-blur-sm text-slate-800 rounded-2xl border border-white/90 overflow-hidden flex flex-col">
               <div className="bg-[#eaf3f5]/80 px-4 py-2.5 border-b border-[#dce8eb] flex items-center justify-between text-xs font-mono">

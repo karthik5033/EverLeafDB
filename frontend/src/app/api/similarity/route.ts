@@ -1,13 +1,95 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { isUuid } from "@/lib/pg/ids";
+import { extractTextNotesEmbedding, extractVisualEmbedding, GEMINI_EMBEDDING_MODEL } from "@/lib/embedding";
+import { MAX_FILE_SIZE_BYTES, prepareUploadedImage } from "@/lib/storage";
+import { blobBytes, findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob } from "@/lib/pg/similarity";
 
-export async function POST(_request: NextRequest) {
-  return NextResponse.json(
-    {
-      success: false,
-      similarity_available: false,
-      error:
-        "Clinical visual similarity search is unavailable: no real aligned CLIP model is configured, and hash-based synthetic vectors are disabled."
-    },
-    { status: 503 }
-  );
+const ROLES: Parameters<typeof requireStaffAuth>[1] = ["admin", "supervisor", "field_inspector"];
+const MAX_TEXT_CHARS = 300;
+
+const fail = (error: string, status: number) => NextResponse.json({ success: false, error }, { status });
+
+// Field photos available as query specimens.
+export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ROLES);
+  if (!auth.ok) return auth.response;
+  if (!isPostgresEnabled()) return fail("The Similarity Lab needs the PostgreSQL database.", 503);
+  try {
+    return NextResponse.json({ success: true, model: GEMINI_EMBEDDING_MODEL, specimens: await listSpecimenPhotos() });
+  } catch (error) {
+    console.error("[similarity GET]", error);
+    return fail("Failed to load specimen photos.", 500);
+  }
+}
+
+// Search: JSON { blob_id } | JSON { text } | multipart { file }, each with optional organ.
+export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ROLES);
+  if (!auth.ok) return auth.response;
+  if (!isPostgresEnabled()) return fail("The Similarity Lab needs the PostgreSQL database.", 503);
+
+  const started = performance.now();
+  try {
+    let vector: number[] | null = null;
+    let excludeBlobId: string | null = null;
+    let organ: string | null = null;
+    let queryKind: "stored_photo" | "uploaded_photo" | "text";
+
+    if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
+      const form = await request.formData();
+      const file = form.get("file");
+      organ = isOrgan(form.get("organ")) ? (form.get("organ") as string) : null;
+      if (!(file instanceof File)) return fail("Attach a photo.", 400);
+      if (file.size > MAX_FILE_SIZE_BYTES) return fail("Photo exceeds the 10MB limit.", 413);
+      const img = await prepareUploadedImage(Buffer.from(await file.arrayBuffer()), file.type || "image/jpeg").catch((e: Error) => e);
+      if (img instanceof Error) return fail(img.message, 400);
+      const emb = await extractVisualEmbedding(img.cleanBuffer, file.name);
+      if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the photo.", 503);
+      vector = emb.embedding;
+      queryKind = "uploaded_photo";
+    } else {
+      const body = await request.json().catch(() => null);
+      organ = isOrgan(body?.organ) ? body.organ : null;
+      if (typeof body?.blob_id === "string") {
+        if (!isUuid(body.blob_id)) return fail("Invalid blob_id.", 400);
+        excludeBlobId = body.blob_id.toLowerCase();
+        vector = await storedEmbeddingForBlob(excludeBlobId!);
+        if (!vector) {
+          const bytes = await blobBytes(excludeBlobId!);
+          if (!bytes) return fail("Photo not found.", 404);
+          const emb = await extractVisualEmbedding(bytes);
+          if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the photo.", 503);
+          vector = emb.embedding;
+        }
+        queryKind = "stored_photo";
+      } else if (typeof body?.text === "string" && body.text.trim()) {
+        const text = body.text.trim();
+        if (text.length > MAX_TEXT_CHARS) return fail(`Keep the description under ${MAX_TEXT_CHARS} characters.`, 400);
+        const emb = await extractTextNotesEmbedding(text);
+        if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the description.", 503);
+        vector = emb.embedding;
+        queryKind = "text";
+      } else {
+        return fail("Provide a stored photo (blob_id), an uploaded photo or a symptom description.", 400);
+      }
+    }
+
+    const { matches, recommendation, query_case, sql } = await findPrecedents({ vector, kind: queryKind, excludeBlobId, organ });
+    return NextResponse.json({
+      success: true,
+      query_kind: queryKind,
+      model: GEMINI_EMBEDDING_MODEL,
+      organ_filter: organ,
+      elapsed_ms: Math.round(performance.now() - started),
+      query_case,
+      recommendation,
+      matches,
+      sql_executed: sql,
+    });
+  } catch (error) {
+    console.error("[similarity POST]", error);
+    return fail((error as Error).message || "Similarity search failed.", 500);
+  }
 }

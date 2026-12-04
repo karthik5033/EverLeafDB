@@ -14,16 +14,14 @@ export async function POST(request: NextRequest) {
       const { text, notes, image_url } = body;
 
       if (text || notes) {
-        const res = extractTextNotesEmbedding(text || notes);
-        return NextResponse.json(
-          {
-            success: false,
-            available: false,
-            type: "text_notes_embedding",
-            error: res.reason
-          },
-          { status: 503 }
-        );
+        const res = await extractTextNotesEmbedding(String(text || notes));
+        if (!res.available) {
+          return NextResponse.json(
+            { success: false, available: false, type: "text_notes_embedding", error: res.reason },
+            { status: 503 }
+          );
+        }
+        return NextResponse.json({ success: true, type: "text_notes_embedding", ...res });
       }
 
       if (image_url) {
