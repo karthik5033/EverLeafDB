@@ -34,3 +34,6 @@ backups/*.gz
 # Dynamic uploads
 public/uploads/
 backups/
+
+# Claude Code local settings and worktrees
+.claude/
