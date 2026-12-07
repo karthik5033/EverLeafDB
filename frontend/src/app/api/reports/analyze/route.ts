@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isPostgresEnabled } from "@/lib/pg/pool";
 import { blobIdFromUrl, getImageBlob } from "@/lib/pg/images";
-import { analyzeHazardPhoto } from "@/lib/report-vision";
+import { analyzeHazardPhoto, checkSymptoms } from "@/lib/report-vision";
+import { extractVisualEmbedding } from "@/lib/embedding";
+import { findPrecedents } from "@/lib/pg/similarity";
 
 // Public (citizen portal): suggests report fields from a photo already stored via /api/reports/upload.
 // shortcut: in-memory per-IP limit, resets on restart and is per server instance; use a shared store if deployed.
@@ -30,8 +32,47 @@ export async function POST(request: NextRequest) {
   if (!blob) return NextResponse.json({ success: false, error: "Photo not found." }, { status: 404 });
 
   try {
-    const analysis = await analyzeHazardPhoto(blob.content, blob.mime_type);
-    return NextResponse.json({ success: true, analysis });
+    const lat = typeof body?.latitude === "number" && Number.isFinite(body.latitude) ? body.latitude : null;
+    const lng = typeof body?.longitude === "number" && Number.isFinite(body.longitude) ? body.longitude : null;
+
+    const [hazardResult, symptomResult, embResult] = await Promise.allSettled([
+      analyzeHazardPhoto(blob.content, blob.mime_type),
+      checkSymptoms(blob.content, blob.mime_type),
+      extractVisualEmbedding(blob.content),
+    ]);
+    if (hazardResult.status === "rejected") throw hazardResult.reason;
+
+    const analysis = hazardResult.value;
+    const symptom_check = symptomResult.status === "fulfilled" ? symptomResult.value : null;
+    const emb = embResult.status === "fulfilled" ? embResult.value : null;
+
+    let similarity_analysis = null;
+    if (analysis.shows_tree && emb?.available && emb.embedding) {
+      const diseasedHint =
+        symptom_check?.symptomatic ||
+        analysis.hazard_category === "TRUNK_DECAY_FUNGUS" ||
+        analysis.hazard_category === "PEST_INFESTATION" ||
+        analysis.hazard_category === "DEAD_TREE_HAZARD";
+      try {
+        const sim = await findPrecedents({
+          vector: emb.embedding,
+          kind: "uploaded_photo",
+          excludeBlobId: blobId,
+          health: diseasedHint ? "diseased" : null,
+          context: {
+            lat,
+            lng,
+            species: analysis.species || null,
+            symptomatic: symptom_check?.symptomatic ?? diseasedHint,
+          },
+        });
+        similarity_analysis = sim.analysis;
+      } catch (simErr) {
+        console.warn("[reports analyze] similarity lookup skipped:", (simErr as Error).message);
+      }
+    }
+
+    return NextResponse.json({ success: true, analysis, symptom_check, similarity_analysis });
   } catch (error) {
     console.error("[reports analyze]", error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 502 });

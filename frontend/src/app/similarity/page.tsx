@@ -2,6 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { Badge } from "@/components/ui/badge";
+import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
+import type { SimilarityAnalysis } from "@/lib/similarity-types";
 import {
   Camera,
   CheckCircle2,
@@ -11,8 +14,6 @@ import {
   MapPin,
   Search,
   ShieldAlert,
-  Sparkles,
-  Stethoscope,
   Type,
   Upload,
 } from "lucide-react";
@@ -36,7 +37,9 @@ interface Recommendation {
 interface SearchResult {
   success: boolean; error?: string; query_kind: "stored_photo" | "uploaded_photo" | "text";
   model: string; elapsed_ms: number; query_case: Diagnosis[];
-  recommendation: Recommendation | null; healthy_support?: number | null; symptom_check?: { symptomatic: boolean; symptoms: string } | null; matches: Match[]; sql_executed: string;
+  recommendation: Recommendation | null; healthy_support?: number | null; symptom_check?: { symptomatic: boolean; symptoms: string } | null;
+  analysis?: SimilarityAnalysis | null;
+  matches: Match[]; sql_executed: string;
 }
 
 type Mode = "stored" | "upload" | "text";
@@ -53,13 +56,6 @@ const STRENGTH_STYLE: Record<Match["strength"], string> = {
   strong: "bg-emerald-50 text-emerald-800 border-emerald-200",
   moderate: "bg-amber-50 text-amber-800 border-amber-200",
   weak: "bg-slate-50 text-slate-600 border-slate-200",
-};
-const SEVERITY_STYLE: Record<string, string> = {
-  CRITICAL: "bg-red-50 text-red-700 border-red-200",
-  HIGH: "bg-orange-50 text-orange-700 border-orange-200",
-  MODERATE: "bg-amber-50 text-amber-700 border-amber-200",
-  MEDIUM: "bg-amber-50 text-amber-700 border-amber-200",
-  LOW: "bg-slate-50 text-slate-600 border-slate-200",
 };
 
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -319,68 +315,34 @@ export default function SimilarityPage() {
 
             {result && !loading && (
               <>
+                {isOnFile && (
+                  <div className="bg-white rounded-2xl border border-[#dce8eb] px-4 py-3 flex items-center gap-2 text-xs text-slate-700">
+                    <CheckCircle2 className="w-4 h-4 text-slate-700 shrink-0" />
+                    <span>
+                      Confirmed on file:{" "}
+                      <strong className="text-slate-950">{result.query_case.map((d) => d.disease_name).join(", ")}</strong>
+                    </span>
+                  </div>
+                )}
+
                 {!result.recommendation && result.healthy_support != null && (
-                  <div className="bg-white rounded-2xl border border-[#dce8eb] p-5 flex items-start gap-4">
-                    {queryImage && <img src={queryImage} alt="Your specimen" className="w-24 h-24 rounded-xl object-cover border border-slate-200 shrink-0" />}
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        Most similar cases had no disease
-                      </div>
-                      <h2 className="text-xl font-semibold text-slate-950 mt-1">Looks healthy</h2>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {Math.round(result.healthy_support * 100)}% of the weighted evidence comes from trees inspected with no disease found. A field inspector should confirm.
-                      </p>
+                  <div className="bg-white rounded-2xl border border-[#dce8eb] p-4 flex items-center gap-3 text-xs text-slate-700">
+                    <CheckCircle2 className="w-4 h-4 text-slate-700 shrink-0" />
+                    <div>
+                      <span className="font-semibold text-slate-950">Looks healthy: </span>
+                      {Math.round(result.healthy_support * 100)}% of the weighted evidence comes from trees inspected with no disease found. A field inspector should confirm.
                     </div>
                   </div>
                 )}
-                {result.recommendation && (
-                  <div className="bg-white rounded-2xl border border-[#dce8eb] p-5">
-                    <div className="flex items-start gap-4">
-                      {queryImage && <img src={queryImage} alt="Your specimen" className="w-24 h-24 rounded-xl object-cover border border-slate-200 shrink-0" />}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                          {isOnFile ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Sparkles className="w-3.5 h-3.5 text-[#1e3a42]" />}
-                          {isOnFile ? "Confirmed diagnosis on file for this photo" : "Most likely diagnosis from similar cases"}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <h2 className="text-xl font-semibold text-slate-950">{result.recommendation.disease_name}</h2>
-                          <span className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${SEVERITY_STYLE[result.recommendation.severity] ?? SEVERITY_STYLE.LOW}`}>
-                            {result.recommendation.severity}
-                          </span>
-                        </div>
-                        {!isOnFile && (
-                          <p className="text-xs text-slate-500 mt-1">
-                            {Math.round(result.recommendation.support * 100)}% of the weighted evidence from the top matches. A field inspector should confirm.
-                          </p>
-                        )}
-                        {result.recommendation.symptoms && <p className="text-xs text-slate-600 mt-2 leading-relaxed">{result.recommendation.symptoms}</p>}
-                      </div>
-                    </div>
 
-                    {result.recommendation.best_treatment && (
-                      <div className="mt-4 p-3 rounded-xl bg-[#f4f8f9] border border-[#e5eef0]">
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
-                          <Stethoscope className="w-3.5 h-3.5" /> Best-performing treatment in the city
-                        </div>
-                        <div className="text-sm font-medium text-slate-950 mt-1">{result.recommendation.best_treatment.name}</div>
-                        <div className="text-xs text-slate-600 mt-1 font-mono">
-                          {result.recommendation.best_treatment.success_rate_percent}% success over {result.recommendation.best_treatment.total_administered} trees ·
-                          avg {money(result.recommendation.best_treatment.avg_cost)} · ~{Math.round(result.recommendation.best_treatment.avg_duration_days)} days
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                {result.analysis && (
+                  <SimilarityAnalysisCard
+                    analysis={result.analysis}
+                    symptomCheck={result.symptom_check}
+                    queryImage={queryImage}
+                  />
                 )}
 
-                {result.symptom_check && (
-                  <p className="px-1 text-xs text-slate-600">
-                    Gemini sees: <span className="font-medium text-slate-800">{result.symptom_check.symptoms}</span>.{" "}
-                    {result.symptom_check.symptomatic
-                      ? "Compared only with photos of diagnosed trees."
-                      : "Compared with all photos, healthy and diseased."}
-                  </p>
-                )}
                 <div className="flex items-center justify-between px-1">
                   <h3 className="text-sm font-medium text-slate-900">
                     {isOnFile ? "Look-alikes to rule out" : "Most similar cases"}
@@ -407,8 +369,11 @@ export default function SimilarityPage() {
                           {m.score != null && (
                             <span className="text-[11px] font-mono text-slate-400" title="Raw pgvector cosine similarity (1 - <=>)">cosine {m.similarity.toFixed(3)}</span>
                           )}
+                          <Badge variant={m.source === "reference" ? "outline" : "secondary"} className="text-[10px]">
+                            {m.source === "reference" ? "Reference" : "Field"}
+                          </Badge>
                           <span className="text-[11px] font-mono text-slate-500 capitalize">
-                            {m.reference ? "Reference photo · Wikimedia Commons" : `${m.body_part} photo · ${m.cases} confirmed cases`}
+                            {m.reference ? "Wikimedia Commons" : `${m.body_part} photo · ${m.cases} confirmed cases`}
                           </span>
                         </div>
 

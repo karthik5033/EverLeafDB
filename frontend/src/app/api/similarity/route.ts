@@ -6,9 +6,18 @@ import { extractTextNotesEmbedding, extractVisualEmbedding, GEMINI_EMBEDDING_MOD
 import { MAX_FILE_SIZE_BYTES, prepareUploadedImage } from "@/lib/storage";
 import { checkSymptoms, type SymptomCheck } from "@/lib/report-vision";
 import { getImageBlob } from "@/lib/pg/images";
-import { findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob } from "@/lib/pg/similarity";
+import { findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob, type AnalysisContext } from "@/lib/pg/similarity";
 
 const ROLES: Parameters<typeof requireStaffAuth>[1] = ["admin", "supervisor", "field_inspector"];
+const parseNum = (v: unknown): number | null => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+};
+
 const MAX_TEXT_CHARS = 300;
 
 const fail = (error: string, status: number) => NextResponse.json({ success: false, error }, { status });
@@ -38,6 +47,7 @@ export async function POST(request: NextRequest) {
     let excludeBlobId: string | null = null;
     let organ: string | null = null;
     let queryKind: "stored_photo" | "uploaded_photo" | "text";
+    let context: AnalysisContext = {};
     // Photo queries: Gemini first says whether disease signs are visible. Whole-photo embeddings weigh
     // leaf shape and colour more than small lesions, so a healthy look-alike can outscore a real precedent.
     let symptomCheck: Promise<SymptomCheck | null> = Promise.resolve(null);
@@ -52,6 +62,12 @@ export async function POST(request: NextRequest) {
       const form = await request.formData();
       const file = form.get("file");
       organ = isOrgan(form.get("organ")) ? (form.get("organ") as string) : null;
+      context = {
+        lat: parseNum(form.get("lat")),
+        lng: parseNum(form.get("lng")),
+        wardId: typeof form.get("ward_id") === "string" ? (form.get("ward_id") as string) : null,
+        species: typeof form.get("species") === "string" ? (form.get("species") as string) : null,
+      };
       if (!(file instanceof File)) return fail("Attach a photo.", 400);
       if (file.size > MAX_FILE_SIZE_BYTES) return fail("Photo exceeds the 10MB limit.", 413);
       const img = await prepareUploadedImage(Buffer.from(await file.arrayBuffer()), file.type || "image/jpeg").catch((e: Error) => e);
@@ -64,6 +80,12 @@ export async function POST(request: NextRequest) {
     } else {
       const body = await request.json().catch(() => null);
       organ = isOrgan(body?.organ) ? body.organ : null;
+      context = {
+        lat: parseNum(body?.lat),
+        lng: parseNum(body?.lng),
+        wardId: typeof body?.ward_id === "string" || typeof body?.ward_id === "number" ? body.ward_id : null,
+        species: typeof body?.species === "string" ? body.species : null,
+      };
       if (typeof body?.blob_id === "string") {
         if (!isUuid(body.blob_id)) return fail("Invalid blob_id.", 400);
         excludeBlobId = body.blob_id.toLowerCase();
@@ -93,7 +115,14 @@ export async function POST(request: NextRequest) {
     const symptom_check = await symptomCheck;
     // Only a positive verdict narrows the search: a missed symptom must never hide a diseased precedent.
     const health = symptom_check?.symptomatic ? "diseased" : null;
-    const { matches, recommendation, healthy_support, query_case, sql } = await findPrecedents({ vector, kind: queryKind, excludeBlobId, organ, health });
+    const { matches, recommendation, healthy_support, query_case, analysis, sql } = await findPrecedents({
+      vector,
+      kind: queryKind,
+      excludeBlobId,
+      organ,
+      health,
+      context: { ...context, symptomatic: symptom_check?.symptomatic ?? null },
+    });
     return NextResponse.json({
       success: true,
       query_kind: queryKind,
@@ -104,6 +133,7 @@ export async function POST(request: NextRequest) {
       recommendation,
       healthy_support,
       symptom_check,
+      analysis,
       matches,
       sql_executed: sql,
     });

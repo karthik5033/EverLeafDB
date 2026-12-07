@@ -27,6 +27,7 @@ const timed = async <T>(fn: () => Promise<T>) => {
 const HEALTH_LABELS: Record<string, string> = {
   healthy: "Healthy & Vigorous",
   monitor: "Under Monitoring / Moderate Stress",
+  under_treatment: "Under Treatment",
   diseased: "Diseased (Active Pathogen)",
   critical: "Critical Structural / Root Decay",
   dead: "Dead Specimen (Hazard)",

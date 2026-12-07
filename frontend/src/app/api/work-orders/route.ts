@@ -7,7 +7,16 @@ import {
 } from "@/lib/work-order-engine";
 import { requireStaffAuth } from "@/lib/request-auth";
 import { isPostgresEnabled } from "@/lib/pg/pool";
-import { pgKanbanBoard, pgTransitionWorkOrder, pgReassignCrew, WorkOrderError } from "@/lib/pg/work-orders";
+import {
+  pgKanbanBoard,
+  pgTransitionWorkOrder,
+  pgReassignCrew,
+  pgAssignWorkOrder,
+  pgInspectorAction,
+  pgReviewWorkOrder,
+  WorkOrderError
+} from "@/lib/pg/work-orders";
+import { recordAuditTrail } from "@/lib/audit";
 
 export async function GET(request: NextRequest) {
   const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
@@ -64,7 +73,19 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json().catch(() => ({}));
-    const { order_id, new_status, new_crew, actor_id = "user_supervisor_01", notes } = body;
+    const {
+      order_id,
+      new_status,
+      new_crew,
+      assigned_to_user_id,
+      priority,
+      due_date,
+      action,
+      inspection_id,
+      review_action,
+      review_comment,
+      notes
+    } = body;
 
     if (!order_id) {
       return NextResponse.json(
@@ -74,9 +95,41 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (isPostgresEnabled()) {
-      // actor_id from the body is ignored: the signed-in staff user is the actor.
       const session = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
       try {
+        if (review_action === "approve" || review_action === "send_back") {
+          const reviewed = await pgReviewWorkOrder(
+            String(order_id),
+            { review_action, review_comment: typeof review_comment === "string" ? review_comment : undefined },
+            session
+          );
+          return NextResponse.json(reviewed);
+        }
+        if (action === "accept" || action === "start" || action === "complete") {
+          const updated = await pgInspectorAction(
+            String(order_id),
+            {
+              action,
+              notes: typeof notes === "string" ? notes : undefined,
+              inspection_id: typeof inspection_id === "string" ? inspection_id : undefined
+            },
+            session
+          );
+          return NextResponse.json(updated);
+        }
+        if (assigned_to_user_id) {
+          const assigned = await pgAssignWorkOrder(
+            String(order_id),
+            {
+              assigned_to_user_id: String(assigned_to_user_id),
+              priority: typeof priority === "string" ? priority : undefined,
+              due_date: typeof due_date === "string" ? due_date : undefined,
+              notes: typeof notes === "string" ? notes : undefined
+            },
+            session
+          );
+          return NextResponse.json(assigned);
+        }
         if (new_crew) {
           const reassigned = await pgReassignCrew(String(order_id), String(new_crew), session);
           return NextResponse.json({
@@ -99,21 +152,43 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    // Handle crew reassignment
+    // In-memory fallback with server-side RBAC enforcement
+    if (auth.role === "field_inspector" && (new_crew || assigned_to_user_id || review_action)) {
+      return NextResponse.json(
+        { success: false, error: "Inspectors cannot assign or review work orders." },
+        { status: 403 }
+      );
+    }
+
     if (new_crew) {
-      const reassigned = reassignWorkOrderCrew(order_id, new_crew, actor_id);
+      const reassigned = reassignWorkOrderCrew(order_id, new_crew, auth.userId);
+      recordAuditTrail({
+        user_id: auth.userId,
+        action: "UPDATE",
+        table_name: "work_orders",
+        record_id: String(order_id),
+        new_values: { assigned_crew: new_crew }
+      });
       return NextResponse.json({
         ...reassigned,
         sql_executed: `UPDATE work_orders SET assigned_crew = '${new_crew}' WHERE order_id = '${order_id}';`
       });
     }
 
-    // Handle status transition
-    if (new_status) {
-      const result = transitionWorkOrderStatus(order_id, new_status, actor_id, notes);
+    const targetStatus =
+      action === "accept" ? "DISPATCHED" : action === "start" ? "IN_PROGRESS" : action === "complete" ? "COMPLETED" : new_status;
+    if (targetStatus) {
+      const result = transitionWorkOrderStatus(order_id, targetStatus, auth.userId, notes);
+      recordAuditTrail({
+        user_id: auth.userId,
+        action: "UPDATE",
+        table_name: "work_orders",
+        record_id: String(order_id),
+        new_values: { status: targetStatus, notes: notes ?? null }
+      });
       return NextResponse.json({
         ...result,
-        sql_executed: `SELECT * FROM fn_transition_work_order_status('${order_id}', '${new_status}', '${actor_id}', ${notes ? `'${notes}'` : 'NULL'});`
+        sql_executed: `SELECT * FROM fn_transition_work_order_status('${order_id}', '${targetStatus}', '${auth.userId}', ${notes ? `'${notes}'` : 'NULL'});`
       });
     }
 

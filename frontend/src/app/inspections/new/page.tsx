@@ -50,6 +50,7 @@ function InspectionForm() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const initialTreeId = searchParams.get("tree_id") || "tree_1084";
+  const workOrderId = searchParams.get("order_id");
   const [selectedTreeId, setSelectedTreeId] = useState(initialTreeId);
   const [conditionScore, setConditionScore] = useState(1);
   const [organ, setOrgan] = useState("leaf");
@@ -85,7 +86,9 @@ function InspectionForm() {
 
   useEffect(() => {
     if (trees.length > 0 && !trees.some((t) => t.tree_id === selectedTreeId)) {
-      setSelectedTreeId(trees[0].tree_id);
+      // Work-order links pass the database UUID; the picker uses tag-based codes.
+      const byUuid = trees.find((t) => (t as { tree_uuid?: string }).tree_uuid === selectedTreeId);
+      setSelectedTreeId((byUuid ?? trees[0]).tree_id);
     }
   }, [trees, selectedTreeId]);
 
@@ -176,10 +179,27 @@ function InspectionForm() {
         throw new Error(data.error || "Failed to submit field inspection");
       }
 
+      if (workOrderId) {
+        const woRes = await fetch("/api/work-orders", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            order_id: workOrderId,
+            action: "complete",
+            notes: fieldNotes,
+            inspection_id: data.inspection?.inspection_id,
+          }),
+        });
+        if (!woRes.ok) {
+          const woData = await woRes.json().catch(() => ({}));
+          throw new Error(woData.error || "Inspection saved, but failed to mark work order complete.");
+        }
+      }
+
       if (data.alert) {
         setResultAlert(data.alert);
       } else {
-        router.push("/inspections");
+        router.push(workOrderId ? "/inspector" : "/inspections");
       }
     } catch (err: any) {
       setErrorMsg(err.message || "Failed to record inspection");

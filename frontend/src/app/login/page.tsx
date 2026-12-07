@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Trees, ArrowRight, User, ShieldCheck } from "lucide-react";
-import { SYSTEM_USERS } from "@/lib/auth-rbac";
+import { SYSTEM_USERS, homePathForRole, type UserRole } from "@/lib/auth-rbac";
 
 const AUTHORITY_USERS = SYSTEM_USERS.filter((u) => u.role !== "citizen_reporter");
 
@@ -40,11 +40,12 @@ export default function LoginPage() {
           passcode,
         }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Unable to authenticate authority account.");
       }
-      router.push("/analytics");
+      const role = (data?.session?.user?.role as UserRole | undefined) ?? "admin";
+      router.push(homePathForRole(role));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Sign-in failed.");
     } finally {

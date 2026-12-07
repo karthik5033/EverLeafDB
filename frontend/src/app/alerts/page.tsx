@@ -50,6 +50,8 @@ import {
 import { TriageAlertItem, TriageActionResult } from "@/lib/triage-engine";
 import { useCatalog } from "@/lib/use-catalog";
 import { DashboardShell } from "@/components/DashboardShell";
+import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
+import type { SimilarityAnalysis } from "@/lib/similarity-types";
 
 export default function SupervisorTriagePage() {
   const [alerts, setAlerts] = useState<TriageAlertItem[]>([]);
@@ -89,6 +91,9 @@ export default function SupervisorTriagePage() {
   // Transaction Receipt Modal State
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [transactionResult, setTransactionResult] = useState<TriageActionResult | null>(null);
+  const [triageAnalysis, setTriageAnalysis] = useState<SimilarityAnalysis | null>(null);
+  const [triageSymptomCheck, setTriageSymptomCheck] = useState<{ symptomatic: boolean; symptoms: string } | null>(null);
+  const [triageAnalysisLoading, setTriageAnalysisLoading] = useState(false);
 
   // Fetch Triage Queue
   const fetchTriageQueue = async () => {
@@ -131,6 +136,48 @@ export default function SupervisorTriagePage() {
   useEffect(() => {
     fetchTriageQueue();
   }, [statusFilter, severityFilter]);
+
+  useEffect(() => {
+    const url = selectedAlert?.suspicious_image_url ?? "";
+    const match = url.match(/^\/api\/images\/([0-9a-f-]{36})$/i);
+    if (!selectedAlert || !match) {
+      setTriageAnalysis(null);
+      setTriageSymptomCheck(null);
+      setTriageAnalysisLoading(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    setTriageAnalysisLoading(true);
+    fetch("/api/similarity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        blob_id: match[1].toLowerCase(),
+        organ: selectedAlert.suspicious_body_part,
+        lat: selectedAlert.latitude,
+        lng: selectedAlert.longitude,
+        ward_id: selectedAlert.ward_id,
+        species: selectedAlert.species_common,
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (ctrl.signal.aborted) return;
+        setTriageAnalysis(data?.success ? data.analysis ?? null : null);
+        setTriageSymptomCheck(data?.success ? data.symptom_check ?? null : null);
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) {
+          setTriageAnalysis(null);
+          setTriageSymptomCheck(null);
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setTriageAnalysisLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [selectedAlert?.alert_id]);
 
   const handleSelectAlert = (alert: TriageAlertItem) => {
     setSelectedAlert(alert);
@@ -419,6 +466,20 @@ export default function SupervisorTriagePage() {
                   </span>
                 </div>
               </div>
+
+              {triageAnalysisLoading && (
+                <div className="rounded-2xl bg-white border border-[#dce8eb] px-4 py-3 text-xs text-slate-500">
+                  Analyzing visual precedents and local spread patterns…
+                </div>
+              )}
+
+              {!triageAnalysisLoading && triageAnalysis && (
+                <SimilarityAnalysisCard
+                  analysis={triageAnalysis}
+                  symptomCheck={triageSymptomCheck}
+                  compact
+                />
+              )}
 
               {/* Side-by-Side Visual Comparison Card */}
               <Card className="bg-white/85 backdrop-blur-sm border-white/90 rounded-2xl overflow-hidden">

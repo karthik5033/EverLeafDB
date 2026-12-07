@@ -316,3 +316,44 @@ SET LOCAL app.current_user_ward = '${user.assigned_ward_id || ""}';
   };
 }
 
+export function homePathForRole(role: UserRole): string {
+  switch (role) {
+    case "admin":
+      return "/analytics";
+    case "supervisor":
+      return "/supervisor";
+    case "field_inspector":
+      return "/inspector";
+    case "citizen_reporter":
+    default:
+      return "/report";
+  }
+}
+
+export function isRouteAllowedForRole(pathname: string, role: UserRole): boolean {
+  if (role === "admin") {
+    return !pathname.startsWith("/supervisor") && !pathname.startsWith("/inspector");
+  }
+  if (role === "supervisor") {
+    return (
+      !pathname.startsWith("/admin") &&
+      !pathname.startsWith("/inspector") &&
+      !pathname.startsWith("/console") &&
+      !pathname.startsWith("/analytics")
+    );
+  }
+  if (role === "field_inspector") {
+    return (
+      !pathname.startsWith("/admin") &&
+      !pathname.startsWith("/supervisor") &&
+      !pathname.startsWith("/console") &&
+      !pathname.startsWith("/analytics") &&
+      !pathname.startsWith("/alerts") &&
+      !pathname.startsWith("/work-orders") &&
+      !pathname.startsWith("/similarity")
+    );
+  }
+  return false;
+}
+
+

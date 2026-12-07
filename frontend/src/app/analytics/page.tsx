@@ -90,7 +90,7 @@ export default function ExecutiveAnalyticsDashboard() {
     window.location.href = "/api/analytics/export";
   };
 
-  const filteredWards = wardSummaries.filter(
+  const filteredWards = wardSummaries.filter((w) => w.total_trees > 0).filter(
     (w) =>
       w.ward_name.toLowerCase().includes(wardSearch.toLowerCase()) ||
       w.ward_id.toLowerCase().includes(wardSearch.toLowerCase())
@@ -196,7 +196,7 @@ export default function ExecutiveAnalyticsDashboard() {
       {/* Visualizations Grid: Health Distribution Donut & Species Biodiversity Bars */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column (5 cols): Health Distribution Donut Chart */}
-        <Card className="lg:col-span-5 border-border/60 shadow-sm flex flex-col h-[480px]">
+        <Card className="lg:col-span-5 border-border/60 shadow-sm flex flex-col">
           <CardHeader className="pb-3 border-b border-border/30 shrink-0">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-2">

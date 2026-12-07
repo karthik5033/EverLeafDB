@@ -28,8 +28,10 @@ import {
   Flame,
   Clock,
   Megaphone,
-  Activity
+  Activity,
+  Users
 } from "lucide-react";
+import { homePathForRole, isRouteAllowedForRole, type UserRole } from "@/lib/auth-rbac";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -39,6 +41,7 @@ interface NavItem {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
+  roles: UserRole[];
   badge?: string;
   badgeVariant?: "default" | "secondary" | "destructive" | "outline" | "emerald" | "critical";
 }
@@ -55,32 +58,50 @@ const NAV_SECTIONS: NavSection[] = [
       {
         title: "Analytics",
         href: "/analytics",
-        icon: Activity
+        icon: Activity,
+        roles: ["admin"]
+      },
+      {
+        title: "Supervisor Console",
+        href: "/supervisor",
+        icon: ShieldCheck,
+        roles: ["supervisor"]
+      },
+      {
+        title: "My Work",
+        href: "/inspector",
+        icon: Wrench,
+        roles: ["field_inspector"]
       },
       {
         title: "Trees",
         href: "/trees",
-        icon: Trees
+        icon: Trees,
+        roles: ["admin", "supervisor", "field_inspector"]
       },
       {
         title: "Spatial Map",
         href: "/map",
-        icon: Compass
+        icon: Compass,
+        roles: ["admin", "supervisor", "field_inspector"]
       },
       {
         title: "Inspections",
         href: "/inspections",
-        icon: Stethoscope
+        icon: Stethoscope,
+        roles: ["admin", "supervisor", "field_inspector"]
       },
       {
         title: "Triage",
         href: "/alerts",
-        icon: ShieldAlert
+        icon: ShieldAlert,
+        roles: ["admin", "supervisor"]
       },
       {
         title: "Work Orders",
         href: "/work-orders",
-        icon: Wrench
+        icon: Wrench,
+        roles: ["admin", "supervisor"]
       }
     ]
   },
@@ -88,29 +109,40 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Administration",
     items: [
       {
+        title: "Staff & Assignments",
+        href: "/admin/staff",
+        icon: Users,
+        roles: ["admin"]
+      },
+      {
         title: "SQL Console",
         href: "/console",
-        icon: Database
+        icon: Database,
+        roles: ["admin"]
       },
       {
         title: "Similarity Lab",
         href: "/similarity",
-        icon: Layers
+        icon: Layers,
+        roles: ["admin", "supervisor"]
       },
       {
         title: "Database",
         href: "/admin/database",
-        icon: ClipboardList
+        icon: ClipboardList,
+        roles: ["admin"]
       },
       {
         title: "Citizen Reports",
         href: "/admin/reports",
-        icon: Megaphone
+        icon: Megaphone,
+        roles: ["admin"]
       },
       {
         title: "System Audit",
         href: "/admin/audit",
-        icon: ShieldCheck
+        icon: ShieldCheck,
+        roles: ["admin"]
       }
     ]
   }
@@ -121,8 +153,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [sessionUser, setSessionUser] = useState<{
+    user_id: string;
     name: string;
-    role: string;
+    role: UserRole;
+    assigned_ward_id: string | null;
     assigned_ward_name: string | null;
   } | null>(null);
 
@@ -140,6 +174,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           router.replace("/login");
           return;
         }
+        if (!isRouteAllowedForRole(pathname, user.role as UserRole)) {
+          router.replace(homePathForRole(user.role as UserRole));
+          return;
+        }
         setSessionUser(user);
       })
       .catch(() => {
@@ -148,7 +186,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, pathname]);
+
+  const visibleSections = sessionUser
+    ? NAV_SECTIONS.map((s) => ({
+        ...s,
+        items: s.items.filter((i) => i.roles.includes(sessionUser.role))
+      })).filter((s) => s.items.length > 0)
+    : [];
+
+  const routeAllowed = sessionUser ? isRouteAllowedForRole(pathname, sessionUser.role) : false;
 
   const handleSignOut = async () => {
     await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
@@ -192,7 +239,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </div>
                 <div className="p-3 space-y-4 overflow-y-auto max-h-[calc(100vh-4rem)]">
-                  {NAV_SECTIONS.map((section) => (
+                  {visibleSections.map((section) => (
                     <div key={section.title} className="space-y-1">
                       <div className="px-3 text-xs font-medium text-slate-400 mb-1">
                         {section.title}
@@ -249,11 +296,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               {sessionUser ? `${sessionUser.name} · ${sessionUser.role}` : "Verifying session..."}
             </span>
 
-            <Link href="/console">
-              <Button size="sm" className="bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs h-8 px-4 rounded-full">
-                SQL Console
-              </Button>
-            </Link>
+            {sessionUser?.role === "admin" && (
+              <Link href="/console">
+                <Button size="sm" className="bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs h-8 px-4 rounded-full">
+                  SQL Console
+                </Button>
+              </Link>
+            )}
           </div>
         </header>
 
@@ -267,7 +316,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           >
             {/* Sidebar Navigation Items */}
             <div className="p-3 pb-6 space-y-5 flex-1 overflow-y-auto custom-scrollbar">
-              {NAV_SECTIONS.map((section) => (
+              {visibleSections.map((section) => (
                 <div key={section.title} className="space-y-0.5">
                   {!isCollapsed && (
                     <div className="px-3 text-[11px] font-medium text-slate-400 mb-1.5">
@@ -345,7 +394,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </aside>
 
           {/* Main Content Viewport */}
-          <main className="flex-1 min-w-0 overflow-y-auto bg-transparent [&_h1]:font-serif [&_h1]:font-normal [&_h1]:tracking-tight">{children}</main>
+          <main className="flex-1 min-w-0 overflow-y-auto bg-transparent [&_h1]:font-serif [&_h1]:font-normal [&_h1]:tracking-tight">
+            {routeAllowed ? (
+              children
+            ) : (
+              <div className="p-8 text-xs text-slate-500">Loading workspace...</div>
+            )}
+          </main>
         </div>
         </div>
       </div>

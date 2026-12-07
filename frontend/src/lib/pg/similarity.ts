@@ -4,6 +4,28 @@
 // and each matching photo is returned with what it was diagnosed as and how treatment went.
 import { query, toVectorLiteral } from "./pool";
 import { GEMINI_EMBEDDING_MODEL } from "../embedding";
+import { wardIdFromCode } from "./ids";
+import { contagionClusters } from "./hybrid";
+import { HISTORICAL_PRECEDENTS } from "../precedent-engine";
+import type {
+  ActiveClusterSummary,
+  AnalysisPatterns,
+  AnalysisVerdict,
+  LikelyDisease,
+  SimilarityAnalysis,
+  SpeciesAgreement,
+  TreatmentOutcomeSummary,
+} from "../similarity-types";
+
+export type {
+  ActiveClusterSummary,
+  AnalysisPatterns,
+  AnalysisVerdict,
+  LikelyDisease,
+  SimilarityAnalysis,
+  SpeciesAgreement,
+  TreatmentOutcomeSummary,
+};
 
 const ORGANS = new Set(["leaf", "bark", "trunk", "root", "canopy"]);
 export const isOrgan = (v: unknown): v is string => typeof v === "string" && ORGANS.has(v);
@@ -92,6 +114,14 @@ export interface Recommendation {
   best_treatment: { name: string; type: string; success_rate_percent: number; total_administered: number; avg_cost: number; avg_duration_days: number } | null;
 }
 
+export interface AnalysisContext {
+  lat?: number | null;
+  lng?: number | null;
+  wardId?: string | number | null;
+  species?: string | null;
+  symptomatic?: boolean | null;
+}
+
 export async function findPrecedents(params: {
   vector: number[];
   kind: QueryKind;
@@ -100,7 +130,8 @@ export async function findPrecedents(params: {
   limit?: number;
   /** "diseased": only photos of diagnosed inspections or of a disease (reference gallery). */
   health?: "diseased" | null;
-}): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; sql: string }> {
+  context?: AnalysisContext;
+}): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; analysis: SimilarityAnalysis; sql: string }> {
   const limit = Math.min(Math.max(params.limit ?? 6, 1), 12);
   const v = toVectorLiteral(params.vector);
 
@@ -133,7 +164,16 @@ LIMIT $5`;
   const top = await query<{ blob_id: string; body_part: string | null; source: "field" | "reference"; similarity: number }>(topSql, [
     v, GEMINI_EMBEDDING_MODEL, params.excludeBlobId ?? null, params.organ ?? null, limit, params.health ?? null,
   ]);
-  if (top.rows.length === 0) return { matches: [], recommendation: null, healthy_support: null, query_case: [], sql: topSql.trim() };
+  if (top.rows.length === 0) {
+    return {
+      matches: [],
+      recommendation: null,
+      healthy_support: null,
+      query_case: [],
+      analysis: emptyAnalysis(params.context?.symptomatic ?? null),
+      sql: topSql.trim(),
+    };
+  }
   const blobIds = top.rows.map((r) => r.blob_id);
   // A stored query photo has its own confirmed diagnoses: load them alongside, as ground truth.
   const diagBlobIds = params.excludeBlobId ? [...blobIds, params.excludeBlobId] : blobIds;
@@ -220,11 +260,23 @@ LIMIT $5`;
     };
   });
 
+  const refSpeciesByBlobId = new Map<string, string | null>(refs.rows.map((r) => [r.blob_id, r.species]));
   const query_case = params.excludeBlobId
     ? diag.rows.filter((d) => d.blob_id === params.excludeBlobId).map(({ blob_id: _b, ...d }) => d)
     : [];
   const { recommendation, healthy_support } = await recommend(matches, query_case);
-  return { matches, recommendation, healthy_support, query_case, sql: topSql.trim() };
+  const analysis = await buildAnalysis({
+    matches,
+    recommendation,
+    refSpeciesByBlobId,
+    vectorLiteral: v,
+    kind: params.kind,
+    excludeBlobId: params.excludeBlobId ?? null,
+    organ: params.organ ?? null,
+    health: params.health ?? null,
+    context: params.context,
+  });
+  return { matches, recommendation, healthy_support, query_case, analysis, sql: topSql.trim() };
 }
 
 // Likely diagnosis. A photo already on file answers with its own confirmed diagnoses (its
@@ -292,4 +344,489 @@ async function recommend(
         }
       : null,
   } };
+}
+
+function emptyAnalysis(symptomatic: boolean | null): SimilarityAnalysis {
+  return {
+    verdict: "no relevant images found",
+    best_score: null,
+    best_similarity: null,
+    relevant_match_count: 0,
+    likely_diseases: [],
+    species_agreement: {
+      dominant_species: null,
+      agreed_count: 0,
+      total_with_species: 0,
+      agreement_percent: null,
+      matches_query_species: null,
+      summary: "No relevant matches to compare species.",
+    },
+    patterns: {
+      same_ward_90d_count: 0,
+      ward_name: null,
+      within_1km_90d_count: null,
+      recent_90d_count: 0,
+      dominant_ward_name: null,
+      dominant_ward_90d_count: 0,
+      active_cluster_nearby: false,
+      active_cluster: null,
+      treatments_worked: [],
+      bullets: [],
+    },
+    recommended_next_step: symptomatic
+      ? "No visual match in confirmed cases. Log a field inspection with close-up symptom photos for supervisor review."
+      : "No relevant precedents found. Verify photo clarity or have a field inspector confirm on site.",
+  };
+}
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function speciesMatch(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  return x === y || x.includes(y) || y.includes(x);
+}
+
+async function resolveQueryContext(excludeBlobId: string | null, context?: AnalysisContext) {
+  let lat = typeof context?.lat === "number" && Number.isFinite(context.lat) ? context.lat : null;
+  let lng = typeof context?.lng === "number" && Number.isFinite(context.lng) ? context.lng : null;
+  let wardId = wardIdFromCode(context?.wardId);
+  let wardName: string | null = null;
+  let species = context?.species?.trim() || null;
+
+  if (excludeBlobId && (lat === null || lng === null || wardId === null || !species)) {
+    const { rows } = await query<{ ward_id: number; ward_name: string; lat: number; lng: number; species: string }>(
+      `SELECT t.ward_id, w.name AS ward_name, ST_Y(t.location_geom) AS lat, ST_X(t.location_geom) AS lng, s.common_name AS species
+       FROM inspection_images ii
+       JOIN inspections i ON i.inspection_id = ii.inspection_id
+       JOIN trees t ON t.tree_id = i.tree_id
+       JOIN wards w ON w.ward_id = t.ward_id
+       JOIN species s ON s.species_id = t.species_id
+       WHERE ii.blob_id = $1::uuid
+       ORDER BY i.inspected_at DESC
+       LIMIT 1`,
+      [excludeBlobId]
+    ).catch(() => ({ rows: [] }));
+    const row = rows[0];
+    if (row) {
+      if (wardId === null) wardId = row.ward_id;
+      if (!wardName) wardName = row.ward_name;
+      if (lat === null) lat = Number(row.lat);
+      if (lng === null) lng = Number(row.lng);
+      if (!species) species = row.species;
+    }
+  }
+
+  if (wardId === null && lat !== null && lng !== null) {
+    const { rows } = await query<{ ward_id: number; name: string }>(
+      `SELECT w.ward_id, w.name FROM wards w WHERE w.ward_id = (SELECT ward_id FROM fn_detect_ward_for_coordinate($1::float8, $2::float8))`,
+      [lng, lat]
+    ).catch(() => ({ rows: [] }));
+    if (rows[0]) {
+      wardId = rows[0].ward_id;
+      wardName = rows[0].name;
+    }
+  } else if (wardId !== null && !wardName) {
+    const { rows } = await query<{ name: string }>("SELECT name FROM wards WHERE ward_id = $1", [wardId]).catch(() => ({ rows: [] }));
+    wardName = rows[0]?.name ?? null;
+  }
+
+  return { lat, lng, wardId, wardName, species };
+}
+
+function summarizeTreatments(
+  relevantMatches: PrecedentMatch[],
+  recommendation: Recommendation | null,
+  likelyDiseases: LikelyDisease[]
+): TreatmentOutcomeSummary[] {
+  const byName = new Map<
+    string,
+    { treatment_name: string; treatment_type: string; total: number; successful: number; partial: number; failed: number; costSum: number }
+  >();
+  for (const m of relevantMatches) {
+    for (const t of m.treatments) {
+      const cur = byName.get(t.treatment_name) ?? {
+        treatment_name: t.treatment_name,
+        treatment_type: t.treatment_type,
+        total: 0,
+        successful: 0,
+        partial: 0,
+        failed: 0,
+        costSum: 0,
+      };
+      cur.total += t.total;
+      cur.successful += t.successful;
+      cur.partial += t.partial;
+      cur.failed += t.failed;
+      cur.costSum += t.avg_cost * t.total;
+      byName.set(t.treatment_name, cur);
+    }
+  }
+
+  const summaries: TreatmentOutcomeSummary[] = [...byName.values()]
+    .filter((t) => t.total > 0 && (t.successful > 0 || t.partial > 0))
+    .map((t) => ({
+      treatment_name: t.treatment_name,
+      treatment_type: t.treatment_type,
+      total: t.total,
+      successful: t.successful,
+      partial: t.partial,
+      failed: t.failed,
+      success_rate_percent: Math.round((t.successful / t.total) * 100),
+      avg_cost: Math.round((t.costSum / t.total) * 100) / 100,
+      avg_duration_days: null,
+      source: "precedent_cases" as const,
+    }))
+    .sort((a, b) => b.success_rate_percent - a.success_rate_percent || b.successful - a.successful);
+
+  const best = recommendation?.best_treatment;
+  if (best && !summaries.some((s) => s.treatment_name.toLowerCase() === best.name.toLowerCase())) {
+    summaries.push({
+      treatment_name: best.name,
+      treatment_type: best.type,
+      total: best.total_administered,
+      successful: Math.round((best.success_rate_percent / 100) * best.total_administered),
+      partial: 0,
+      failed: 0,
+      success_rate_percent: best.success_rate_percent,
+      avg_cost: best.avg_cost,
+      avg_duration_days: best.avg_duration_days,
+      source: "city_ranking" as const,
+    });
+  }
+
+  if (summaries.length === 0 && likelyDiseases.length > 0) {
+    const words = likelyDiseases[0].disease_name.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+    const match = HISTORICAL_PRECEDENTS.find(
+      (p) => p.outcome_status === "SUCCESSFUL" && words.some((w) => p.disease_name.toLowerCase().includes(w))
+    );
+    if (match) {
+      summaries.push({
+        treatment_name: match.treatment_name,
+        treatment_type: match.treatment_type,
+        total: 1,
+        successful: 1,
+        partial: 0,
+        failed: 0,
+        success_rate_percent: 100,
+        avg_cost: match.typical_cost,
+        avg_duration_days: match.cure_duration_days,
+        source: "historical_precedents" as const,
+      });
+    }
+  }
+
+  return summaries.slice(0, 3);
+}
+
+async function buildAnalysis(args: {
+  matches: PrecedentMatch[];
+  recommendation: Recommendation | null;
+  refSpeciesByBlobId: Map<string, string | null>;
+  vectorLiteral: string;
+  kind: QueryKind;
+  excludeBlobId: string | null;
+  organ: string | null;
+  health: "diseased" | null;
+  context?: AnalysisContext;
+}): Promise<SimilarityAnalysis> {
+  const { matches, recommendation, refSpeciesByBlobId, vectorLiteral, kind, excludeBlobId, organ, health, context } = args;
+  const relevantMatches = matches.filter((m) => m.strength !== "weak");
+  const verdict: AnalysisVerdict = relevantMatches.some((m) => m.strength === "strong")
+    ? "strong match"
+    : relevantMatches.length > 0
+      ? "possible match"
+      : "no relevant images found";
+
+  const best_score = matches[0]?.score ?? null;
+  const best_similarity = matches[0]?.similarity ?? null;
+
+  if (verdict === "no relevant images found") {
+    const base = emptyAnalysis(context?.symptomatic ?? null);
+    return { ...base, best_score, best_similarity };
+  }
+
+  // 1. Top-3 likely diseases ranked by score-weighted vote
+  const voteMap = new Map<
+    number,
+    { d: PrecedentMatch["diagnoses"][number]; voteScore: number; blobs: Set<string>; bestScore: number; bestSimilarity: number }
+  >();
+  let totalVoteScore = 0;
+  for (const m of relevantMatches) {
+    if (m.cases === 0 || m.diagnoses.length === 0) continue;
+    const numericScore = m.score ?? Math.round(m.similarity * 100);
+    for (const d of m.diagnoses) {
+      const weight = numericScore * (d.cases / m.cases);
+      totalVoteScore += weight;
+      const cur = voteMap.get(d.disease_id);
+      if (cur) {
+        cur.voteScore += weight;
+        cur.blobs.add(m.blob_id);
+        cur.bestScore = Math.max(cur.bestScore, numericScore);
+        cur.bestSimilarity = Math.max(cur.bestSimilarity, m.similarity);
+      } else {
+        voteMap.set(d.disease_id, {
+          d,
+          voteScore: weight,
+          blobs: new Set([m.blob_id]),
+          bestScore: numericScore,
+          bestSimilarity: m.similarity,
+        });
+      }
+    }
+  }
+  const likely_diseases: LikelyDisease[] = [...voteMap.values()]
+    .sort((a, b) => b.voteScore - a.voteScore || b.bestScore - a.bestScore || b.blobs.size - a.blobs.size)
+    .slice(0, 3)
+    .map((entry) => ({
+      disease_id: entry.d.disease_id,
+      disease_name: entry.d.disease_name,
+      severity: entry.d.severity,
+      category: entry.d.category,
+      match_count: entry.blobs.size,
+      best_score: entry.bestScore,
+      best_similarity: entry.bestSimilarity,
+      confidence: totalVoteScore > 0 ? Math.round((entry.voteScore / totalVoteScore) * 100) : 0,
+    }));
+
+  // 2. Species agreement
+  const ctx = await resolveQueryContext(excludeBlobId, context);
+  const speciesCounts = new Map<string, { label: string; count: number }>();
+  let totalWithSpecies = 0;
+  for (const m of relevantMatches) {
+    const sp = m.source === "reference" ? refSpeciesByBlobId.get(m.blob_id) ?? null : m.trees[0]?.species ?? null;
+    if (!sp) continue;
+    totalWithSpecies++;
+    const key = sp.trim().toLowerCase();
+    const cur = speciesCounts.get(key);
+    speciesCounts.set(key, { label: cur?.label ?? sp, count: (cur?.count ?? 0) + 1 });
+  }
+  const topSpecies = [...speciesCounts.values()].sort((a, b) => b.count - a.count)[0] ?? null;
+  const agreementPercent = topSpecies && totalWithSpecies > 0 ? Math.round((topSpecies.count / totalWithSpecies) * 100) : null;
+  const matchesQuerySpecies = ctx.species && topSpecies ? speciesMatch(topSpecies.label, ctx.species) : null;
+  const species_agreement: SpeciesAgreement = {
+    dominant_species: topSpecies?.label ?? null,
+    agreed_count: topSpecies?.count ?? 0,
+    total_with_species: totalWithSpecies,
+    agreement_percent: agreementPercent,
+    matches_query_species: matchesQuerySpecies,
+    summary:
+      totalWithSpecies === 0
+        ? "No species metadata on matched photos."
+        : matchesQuerySpecies === true
+          ? `${topSpecies!.count}/${totalWithSpecies} matched cases are ${topSpecies!.label} (${agreementPercent}%), matching query species.`
+          : matchesQuerySpecies === false
+            ? `${topSpecies!.count}/${totalWithSpecies} matched cases are ${topSpecies!.label} (${agreementPercent}%), vs query ${ctx.species}.`
+            : `${topSpecies!.count}/${totalWithSpecies} matched cases are ${topSpecies!.label} (${agreementPercent}%).`,
+  };
+
+  // 3. Spatial & temporal patterns (last 90 days, same ward, within 1 km, active contagion cluster)
+  const minSim = BANDS[kind][1];
+  const [countsRes, topWardRes, clusterRes, nearbyAlertRes] = await Promise.all([
+    query<{ recent_90d_count: number; same_ward_90d_count: number; within_1km_90d_count: number }>(
+      `SELECT COUNT(DISTINCT t.tree_id) FILTER (WHERE i.inspected_at >= NOW() - INTERVAL '90 days')::int AS recent_90d_count,
+              COUNT(DISTINCT t.tree_id) FILTER (WHERE $7::int IS NOT NULL AND t.ward_id = $7::int AND i.inspected_at >= NOW() - INTERVAL '90 days')::int AS same_ward_90d_count,
+              COUNT(DISTINCT t.tree_id) FILTER (
+                WHERE $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL
+                  AND i.inspected_at >= NOW() - INTERVAL '90 days'
+                  AND ST_DWithin(t.location_geom::geography, ST_SetSRID(ST_Point($9::float8, $8::float8), 4326)::geography, 1000)
+              )::int AS within_1km_90d_count
+       FROM inspection_images ii
+       JOIN inspections i ON i.inspection_id = ii.inspection_id
+       JOIN trees t ON t.tree_id = i.tree_id
+       WHERE ii.embedding_model = $2
+         AND ii.image_embedding IS NOT NULL
+         AND ii.blob_id IS DISTINCT FROM $3::uuid
+         AND (1 - (ii.image_embedding <=> $1::vector)) >= $4
+         AND ($5::organ_body_part IS NULL OR ii.body_part = $5::organ_body_part)
+         AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM diagnoses d WHERE d.inspection_id = ii.inspection_id))`,
+      [vectorLiteral, GEMINI_EMBEDDING_MODEL, excludeBlobId, minSim, organ, health, ctx.wardId, ctx.lat, ctx.lng]
+    ).catch(() => ({ rows: [] })),
+    query<{ ward_id: number; ward_name: string; cases_90d: number; span_days: number }>(
+      `SELECT w.ward_id, w.name AS ward_name,
+              COUNT(DISTINCT t.tree_id)::int AS cases_90d,
+              GREATEST(1, EXTRACT(DAY FROM (NOW() - MIN(i.inspected_at)))::int) AS span_days
+       FROM inspection_images ii
+       JOIN inspections i ON i.inspection_id = ii.inspection_id
+       JOIN trees t ON t.tree_id = i.tree_id
+       JOIN wards w ON w.ward_id = t.ward_id
+       WHERE ii.embedding_model = $2
+         AND ii.image_embedding IS NOT NULL
+         AND ii.blob_id IS DISTINCT FROM $3::uuid
+         AND (1 - (ii.image_embedding <=> $1::vector)) >= $4
+         AND i.inspected_at >= NOW() - INTERVAL '90 days'
+         AND ($5::organ_body_part IS NULL OR ii.body_part = $5::organ_body_part)
+         AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM diagnoses d WHERE d.inspection_id = ii.inspection_id))
+       GROUP BY w.ward_id, w.name
+       ORDER BY cases_90d DESC, span_days ASC
+       LIMIT 1`,
+      [vectorLiteral, GEMINI_EMBEDDING_MODEL, excludeBlobId, minSim, organ, health]
+    ).catch(() => ({ rows: [] })),
+    contagionClusters({ dangerRadiusMeters: 1000, similarityThreshold: BANDS.uploaded_photo[1], untreatedDays: 365 }).catch(() => null),
+    ctx.lat !== null || ctx.wardId !== null
+      ? query<{ alert_id: string; epicenter_tag: string; detected_disease: string; severity: string; distance_meters: number | null }>(
+          `SELECT a.alert_id, t.tag_number AS epicenter_tag, a.reason AS detected_disease, a.severity::text AS severity,
+                  CASE WHEN $1::float8 IS NOT NULL AND $2::float8 IS NOT NULL
+                       THEN ROUND(ST_Distance(t.location_geom::geography, ST_SetSRID(ST_Point($2::float8, $1::float8), 4326)::geography)::numeric, 0)::float
+                       ELSE NULL END AS distance_meters
+           FROM alerts a
+           JOIN trees t ON t.tree_id = a.tree_id
+           WHERE a.status = 'PENDING'
+             AND a.severity IN ('CRITICAL', 'HIGH')
+             AND (
+               ($1::float8 IS NOT NULL AND $2::float8 IS NOT NULL AND ST_DWithin(t.location_geom::geography, ST_SetSRID(ST_Point($2::float8, $1::float8), 4326)::geography, 1000))
+               OR ($3::int IS NOT NULL AND t.ward_id = $3::int)
+             )
+           ORDER BY (a.severity = 'CRITICAL') DESC, distance_meters ASC NULLS LAST, a.created_at DESC
+           LIMIT 1`,
+          [ctx.lat, ctx.lng, ctx.wardId]
+        ).catch(() => ({ rows: [] }))
+      : Promise.resolve({ rows: [] }),
+  ]);
+
+  const counts = countsRes.rows[0] ?? { recent_90d_count: 0, same_ward_90d_count: 0, within_1km_90d_count: 0 };
+  const topWard = topWardRes.rows[0] ?? null;
+  const within1kmCount = ctx.lat !== null && ctx.lng !== null ? counts.within_1km_90d_count : null;
+
+  let active_cluster: ActiveClusterSummary | null = null;
+  if (clusterRes && clusterRes.hazard_zones.length > 0) {
+    if (ctx.lat !== null && ctx.lng !== null) {
+      const nearby = clusterRes.hazard_zones
+        .map((z) => ({ z, dist: haversineMeters(ctx.lat!, ctx.lng!, z.epicenter_lat, z.epicenter_lng) }))
+        .filter((x) => x.dist <= Math.max(1000, x.z.radius_meters))
+        .sort((a, b) => a.dist - b.dist)[0];
+      if (nearby) {
+        active_cluster = {
+          alert_id: nearby.z.alert_id,
+          epicenter_tag: nearby.z.epicenter_tag,
+          detected_disease: nearby.z.detected_disease.replace(/^Vector match:\s*/i, ""),
+          distance_meters: Math.round(nearby.dist),
+          endangered_trees_count: nearby.z.endangered_trees_count,
+          highest_priority: nearby.z.highest_priority,
+        };
+      }
+    } else {
+      const matchedTags = new Set(relevantMatches.flatMap((m) => m.trees.map((t) => t.tag_number)));
+      const matchedDiseaseNames = new Set(likely_diseases.map((d) => d.disease_name.toLowerCase()));
+      const matchingZone = clusterRes.hazard_zones.find(
+        (z) =>
+          matchedTags.has(z.epicenter_tag) ||
+          matchedDiseaseNames.has(z.detected_disease.replace(/^Vector match:\s*/i, "").toLowerCase())
+      );
+      if (matchingZone) {
+        active_cluster = {
+          alert_id: matchingZone.alert_id,
+          epicenter_tag: matchingZone.epicenter_tag,
+          detected_disease: matchingZone.detected_disease.replace(/^Vector match:\s*/i, ""),
+          distance_meters: null,
+          endangered_trees_count: matchingZone.endangered_trees_count,
+          highest_priority: matchingZone.highest_priority,
+        };
+      }
+    }
+  }
+  if (!active_cluster && nearbyAlertRes.rows[0]) {
+    const a = nearbyAlertRes.rows[0];
+    active_cluster = {
+      alert_id: a.alert_id,
+      epicenter_tag: a.epicenter_tag,
+      detected_disease: a.detected_disease.replace(/^Vector match:\s*/i, ""),
+      distance_meters: a.distance_meters,
+      endangered_trees_count: 0,
+      highest_priority: a.severity === "CRITICAL" ? "EMERGENCY_ISOLATE" : "HIGH_QUARANTINE",
+    };
+  }
+
+  const treatments_worked = summarizeTreatments(relevantMatches, recommendation, likely_diseases);
+
+  const bullets: string[] = [];
+  if (ctx.wardId !== null && counts.same_ward_90d_count > 0) {
+    const label = ctx.wardName ?? `Ward ${ctx.wardId}`;
+    bullets.push(
+      `${counts.same_ward_90d_count} similar ${counts.same_ward_90d_count === 1 ? "case" : "cases"} in ${label} in the last 90 days${counts.same_ward_90d_count >= 3 ? " — possible spread" : ""}`
+    );
+  } else if (topWard && topWard.cases_90d >= 2) {
+    bullets.push(
+      `${topWard.cases_90d} similar cases in ${topWard.ward_name} in the last ${Math.min(90, topWard.span_days)} days${topWard.cases_90d >= 3 ? " — possible spread" : ""}`
+    );
+  } else if (counts.recent_90d_count > 0) {
+    bullets.push(
+      `${counts.recent_90d_count} similar ${counts.recent_90d_count === 1 ? "case" : "cases"} in the last 90 days`
+    );
+  }
+
+  if (within1kmCount !== null) {
+    bullets.push(
+      within1kmCount > 0
+        ? `${within1kmCount} similar ${within1kmCount === 1 ? "case" : "cases"} within 1 km in the last 90 days`
+        : "No similar cases within 1 km in the last 90 days"
+    );
+  }
+
+  bullets.push(
+    active_cluster
+      ? `Active contagion cluster nearby: ${active_cluster.detected_disease} (${active_cluster.epicenter_tag}${active_cluster.distance_meters !== null ? `, ${active_cluster.distance_meters} m away` : ""})`
+      : "No active contagion cluster nearby"
+  );
+
+  if (totalWithSpecies > 0) {
+    bullets.push(`Species agreement: ${species_agreement.summary}`);
+  }
+
+  if (treatments_worked.length > 0) {
+    const topT = treatments_worked[0];
+    bullets.push(
+      `Closest precedent treatment: ${topT.treatment_name} (${topT.success_rate_percent}% success${topT.total > 0 ? `, ${topT.successful}/${topT.total} cured` : ""})`
+    );
+  }
+
+  const patterns: AnalysisPatterns = {
+    same_ward_90d_count: counts.same_ward_90d_count,
+    ward_name: ctx.wardName,
+    within_1km_90d_count: within1kmCount,
+    recent_90d_count: counts.recent_90d_count,
+    dominant_ward_name: topWard?.ward_name ?? null,
+    dominant_ward_90d_count: topWard?.cases_90d ?? 0,
+    active_cluster_nearby: active_cluster !== null,
+    active_cluster,
+    treatments_worked,
+    bullets,
+  };
+
+  const topDisease = likely_diseases[0] ?? null;
+  const bestTreatmentName = treatments_worked[0]?.treatment_name ?? null;
+  let recommended_next_step: string;
+  if (verdict === "strong match" && topDisease) {
+    if (active_cluster || counts.same_ward_90d_count >= 3 || (topWard?.cases_90d ?? 0) >= 3) {
+      recommended_next_step = `Prioritize urgent field confirmation for ${topDisease.disease_name} and inspect neighboring trees within 1 km for spread${bestTreatmentName ? `; stage ${bestTreatmentName}` : ""}.`;
+    } else if (topDisease.severity === "CRITICAL" || topDisease.severity === "HIGH") {
+      recommended_next_step = `Escalate for priority field confirmation of ${topDisease.disease_name}${bestTreatmentName ? ` and prepare ${bestTreatmentName}` : ""}.`;
+    } else {
+      recommended_next_step = `Have a field inspector confirm ${topDisease.disease_name}${bestTreatmentName ? ` and evaluate ${bestTreatmentName}` : ""}.`;
+    }
+  } else if (topDisease) {
+    recommended_next_step = `Possible match to ${topDisease.disease_name}. Have a field inspector verify symptoms on site before prescribing treatment.`;
+  } else {
+    recommended_next_step = "Matched cases have no confirmed disease diagnosis on file. Have a field inspector verify on site.";
+  }
+
+  return {
+    verdict,
+    best_score,
+    best_similarity,
+    relevant_match_count: relevantMatches.length,
+    likely_diseases,
+    species_agreement,
+    patterns,
+    recommended_next_step,
+  };
 }

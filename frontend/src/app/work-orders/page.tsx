@@ -343,7 +343,7 @@ export default function WorkOrdersKanbanPage() {
         </div>
 
         {/* 4-Column Kanban Board - Natural Adaptive Height */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
           {COLUMN_CONFIG.map((col) => {
             const items = boardData ? boardData.columns[col.id] : [];
             const Icon = col.icon;
@@ -365,7 +365,7 @@ export default function WorkOrdersKanbanPage() {
                 </div>
 
                 {/* Card List Container */}
-                <div className="space-y-2.5">
+                <div className="space-y-2.5 overflow-y-auto pr-1 custom-scrollbar" style={{ maxHeight: "70vh" }}>
                   {items.length === 0 ? (
                     <div className="p-4 text-center text-xs text-muted-foreground border border-dashed border-border/40 rounded-xl bg-card/20">
                       No orders in this stage

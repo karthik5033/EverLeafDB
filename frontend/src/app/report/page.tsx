@@ -39,6 +39,8 @@ import {
   CitizenReport
 } from "@/lib/citizen-reporting";
 import { CitizenShell } from "@/components/CitizenShell";
+import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
+import type { SimilarityAnalysis } from "@/lib/similarity-types";
 
 const HAZARD_CATEGORIES: { id: CitizenHazardCategory; label: string; desc: string }[] = [
   { id: "FALLING_BRANCH", label: "Falling / Hanging Bough", desc: "Heavy broken branch dangling precariously over road or pathway." },
@@ -73,16 +75,22 @@ export default function CitizenReportingPage() {
   // Gemini reads the stored photo and suggests category, urgency and description; the citizen can edit all of them.
   const [aiNote, setAiNote] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [similarityAnalysis, setSimilarityAnalysis] = useState<SimilarityAnalysis | null>(null);
+  const [symptomCheck, setSymptomCheck] = useState<{ symptomatic: boolean; symptoms: string } | null>(null);
+  const [visionDescription, setVisionDescription] = useState<string | null>(null);
   const lastAiDescription = useRef("");
 
   const analyzePhoto = async (url: string) => {
     setIsAnalyzing(true);
     setAiNote(null);
+    setSimilarityAnalysis(null);
+    setSymptomCheck(null);
+    setVisionDescription(null);
     try {
       const res = await fetch("/api/reports/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photo_url: url }),
+        body: JSON.stringify({ photo_url: url, latitude, longitude }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -100,6 +108,9 @@ export default function CitizenReportingPage() {
       // Never overwrite something the citizen typed themselves.
       setDescription((current) => (!current.trim() || current === lastAiDescription.current ? text : current));
       lastAiDescription.current = text;
+      setSimilarityAnalysis(data.similarity_analysis ?? null);
+      setSymptomCheck(data.symptom_check ?? null);
+      setVisionDescription(a.description ?? null);
       setAiNote({ tone: "ok", text: `Filled by Gemini from your photo (${a.confidence.toLowerCase()} confidence). Please check and correct anything that is wrong.` });
     } catch {
       setAiNote({ tone: "warn", text: "Automatic fill unavailable. Please fill the fields yourself." });
@@ -148,6 +159,9 @@ export default function CitizenReportingPage() {
     setUploadError(null);
     setLinkPreviewFailed(false);
     setAiNote(null);
+    setSimilarityAnalysis(null);
+    setSymptomCheck(null);
+    setVisionDescription(null);
   };
 
   // Geo status
@@ -592,6 +606,14 @@ export default function CitizenReportingPage() {
                   {isAnalyzing && <p className="text-xs text-slate-500">Gemini is reading the photo to fill the report…</p>}
                   {aiNote && (
                     <p className={`text-xs ${aiNote.tone === "ok" ? "text-emerald-700" : "text-amber-700"}`}>{aiNote.text}</p>
+                  )}
+                  {similarityAnalysis && (
+                    <SimilarityAnalysisCard
+                      analysis={similarityAnalysis}
+                      symptomCheck={symptomCheck}
+                      fallbackDescription={visionDescription}
+                      compact
+                    />
                   )}
                 </CardContent>
               </Card>
