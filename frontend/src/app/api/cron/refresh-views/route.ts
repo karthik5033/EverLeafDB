@@ -39,7 +39,21 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// Vercel schedules call GET with "Authorization: Bearer $CRON_SECRET" (see vercel.json).
+function isScheduledCall(request: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET;
+  return Boolean(secret) && secret!.length >= 16 && request.headers.get("authorization") === `Bearer ${secret}`;
+}
+
 export async function GET(request: NextRequest) {
+  if (isScheduledCall(request) && isPostgresEnabled()) {
+    try {
+      return NextResponse.json({ ...(await refreshWardHealthSummary({ userId: null })), data_source: "postgres", trigger: "schedule" });
+    } catch (error: any) {
+      console.error("[cron/refresh-views]", error);
+      return NextResponse.json({ success: false, error: "Scheduled refresh failed" }, { status: 500 });
+    }
+  }
   const auth = requireStaffAuth(request, ["admin", "supervisor"]);
   if (!auth.ok) return auth.response;
 

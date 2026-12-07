@@ -146,7 +146,7 @@ export function LandingHero() {
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label="Toggle navigation"
-            className="md:hidden inline-flex items-center justify-center rounded-full bg-white/85 p-2 text-slate-800 border border-black/5"
+            className="md:hidden inline-flex items-center justify-center rounded-full bg-white/85 min-h-10 min-w-10 p-2 text-slate-800 border border-black/5"
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -162,7 +162,7 @@ export function LandingHero() {
                 key={item.label}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="min-h-10 flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
                 {item.label}
               </Link>
@@ -170,7 +170,7 @@ export function LandingHero() {
             <Link
               href="/login"
               onClick={() => setMobileOpen(false)}
-              className="mt-1 inline-flex items-center justify-center rounded-full bg-[#141618] px-4 py-2 text-xs font-medium text-white"
+              className="mt-1 min-h-10 inline-flex items-center justify-center rounded-full bg-[#141618] px-4 py-2 text-xs font-medium text-white"
             >
               Sign in
             </Link>

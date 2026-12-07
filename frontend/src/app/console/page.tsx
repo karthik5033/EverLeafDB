@@ -262,7 +262,7 @@ export default function ConsolePage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-[1400px] w-full mx-auto flex flex-col gap-6">
+      <div className="p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto flex flex-col gap-6">
         {/* Console Header */}
         <div className="pb-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -274,11 +274,11 @@ export default function ConsolePage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => runQuery()}
               disabled={isLoading}
-              className="px-5 py-2 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full flex items-center gap-2 transition-colors disabled:opacity-50"
+              className="min-h-10 sm:min-h-0 px-5 py-2 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full flex items-center gap-2 transition-colors disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               {isLoading ? "Executing..." : "Run Query (Ctrl+Enter)"}
@@ -288,7 +288,7 @@ export default function ConsolePage() {
                 setQueryText(selectedPreset.query);
                 runQuery(selectedPreset.query);
               }}
-              className="p-2 text-slate-600 hover:text-slate-950 bg-white/80 border border-[#cfe0e4] rounded-full hover:bg-white transition-colors"
+              className="min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-2 text-slate-600 hover:text-slate-950 bg-white/80 border border-[#cfe0e4] rounded-full hover:bg-white transition-colors"
               title="Reset query"
             >
               <RotateCcw className="w-4 h-4" />
@@ -316,7 +316,7 @@ export default function ConsolePage() {
                   <button
                     key={cat}
                     onClick={() => setCategoryFilter(cat)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                    className={`min-h-9 sm:min-h-0 shrink-0 px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
                       categoryFilter === cat
                         ? "bg-[#1e3a42] text-white"
                         : "bg-white/80 border border-[#dce8eb] text-slate-600 hover:text-slate-950 hover:bg-white"
@@ -360,7 +360,7 @@ export default function ConsolePage() {
             {/* Ask in plain English (Gemini -> read-only SQL) */}
             <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-white/90 p-4 flex flex-col gap-3">
               <form
-                className="flex gap-2"
+                className="flex flex-col sm:flex-row gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
                   askQuestion();
@@ -374,13 +374,13 @@ export default function ConsolePage() {
                     maxLength={500}
                     aria-label="Ask a question in plain English"
                     placeholder="Ask in plain English, e.g. diseased trees in Cubbon Park not inspected in 90 days"
-                    className="flex-1 bg-transparent py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                    className="flex-1 min-w-0 bg-transparent py-2.5 text-base sm:text-sm text-slate-800 outline-none placeholder:text-slate-400"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isAsking || !question.trim()}
-                  className="px-5 py-2 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full transition-colors disabled:opacity-50"
+                  className="min-h-10 sm:min-h-0 px-5 py-2 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full transition-colors disabled:opacity-50"
                 >
                   {isAsking ? "Thinking..." : "Ask"}
                 </button>
@@ -438,7 +438,7 @@ export default function ConsolePage() {
                 onChange={(e) => setQueryText(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={7}
-                className="w-full bg-transparent p-4 font-mono text-xs text-slate-800 outline-none resize-none leading-relaxed selection:bg-[#d3e6e9] flex-1 min-h-[185px] custom-scrollbar"
+                className="w-full bg-transparent p-4 font-mono text-base sm:text-xs text-slate-800 outline-none resize-none leading-relaxed selection:bg-[#d3e6e9] flex-1 min-h-[185px] custom-scrollbar"
                 placeholder="Enter SQL, PostGIS, or pgvector query..."
               />
             </div>

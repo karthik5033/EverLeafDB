@@ -89,8 +89,8 @@ export default function InspectorConsolePage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 max-w-6xl mx-auto space-y-6">
-        <div className="flex items-center justify-between border-b border-border pb-4">
+      <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <h1 className="text-2xl text-slate-900">My Work</h1>
             <p className="text-xs text-slate-500 mt-1">
@@ -206,7 +206,7 @@ export default function InspectorConsolePage() {
         </div>
 
         <div className="bg-white border border-border rounded-lg overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
+          <div className="px-4 py-2.5 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-700">Incoming in my ward</span>
             <span className="text-[11px] text-slate-500">Read-only · {incomingReports.length} open</span>
           </div>

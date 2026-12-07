@@ -86,7 +86,7 @@ export default function CoordinatePicker({
               setLat(preset.lat);
               setLng(preset.lng);
             }}
-            className={`text-xs px-2.5 py-1 rounded-full border transition-all ${
+            className={`min-h-10 sm:min-h-0 text-xs px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full border transition-all ${
               lat === preset.lat && lng === preset.lng
                 ? "bg-slate-900 text-white border-slate-900 shadow-xs font-bold"
                 : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
@@ -151,7 +151,7 @@ export default function CoordinatePicker({
         </div>
 
         {/* Bottom Helper Bar */}
-        <div className="absolute bottom-2 inset-x-2 flex items-center justify-between text-xs text-gray-300 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 pointer-events-none font-mono">
+        <div className="absolute bottom-2 inset-x-2 flex flex-wrap items-center justify-between gap-1 text-xs text-gray-300 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 pointer-events-none font-mono">
           <span>Click anywhere to drop coordinates</span>
           <span className="text-slate-300 font-bold">PostGIS GiST Active</span>
         </div>
@@ -166,7 +166,7 @@ export default function CoordinatePicker({
             step="0.0001"
             value={lat}
             onChange={(e) => setLat(parseFloat(e.target.value) || 0)}
-            className="w-full font-mono text-sm font-bold bg-transparent border-none p-0 focus:outline-hidden text-gray-900"
+            className="w-full font-mono text-base sm:text-sm font-bold bg-transparent border-none p-0 focus:outline-hidden text-gray-900"
           />
         </div>
 
@@ -177,7 +177,7 @@ export default function CoordinatePicker({
             step="0.0001"
             value={lng}
             onChange={(e) => setLng(parseFloat(e.target.value) || 0)}
-            className="w-full font-mono text-sm font-bold bg-transparent border-none p-0 focus:outline-hidden text-gray-900"
+            className="w-full font-mono text-base sm:text-sm font-bold bg-transparent border-none p-0 focus:outline-hidden text-gray-900"
           />
         </div>
 

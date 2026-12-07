@@ -21,7 +21,9 @@ export async function databaseStatus() {
 
 /** CALL sp_refresh_ward_health_summary_concurrently (sql/17) and fn_escalate_overdue() (sql/30). */
 export async function refreshWardHealthSummary(session: AppSessionContext) {
-  return withAppSession(session, async (client) => {
+  // System job: REFRESH needs the view owner, so run without the scoped role (callers check auth);
+  // the user id is still set for the audit trail.
+  return withAppSession({ userId: session.userId }, async (client) => {
     const { rows } = await client.query<{ p_execution_status: string; p_rows_refreshed: number; p_duration_ms: number }>(
       "CALL sp_refresh_ward_health_summary_concurrently($1)",
       [session.userId ?? null]

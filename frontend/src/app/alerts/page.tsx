@@ -236,7 +236,7 @@ export default function SupervisorTriagePage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
+      <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div>
@@ -263,7 +263,7 @@ export default function SupervisorTriagePage() {
         </div>
 
         {/* Flat Overview Summary Strip */}
-        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-5 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x md:divide-[#dce8eb]">
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-4 sm:p-5 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-0 md:divide-x md:divide-[#dce8eb]">
           <div className="md:pr-5">
             <div className="text-xs text-slate-500">Pending Triage</div>
             <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
@@ -298,31 +298,31 @@ export default function SupervisorTriagePage() {
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white/80 backdrop-blur-sm p-2.5 rounded-2xl border border-white/90">
-        <Tabs value={statusFilter} onValueChange={setStatusFilter} className="w-auto">
-          <TabsList className="bg-[#f4f8f9]">
-            <TabsTrigger value="PENDING" className="gap-1.5 text-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white/80 backdrop-blur-sm p-2.5 rounded-2xl border border-white/90">
+        <Tabs value={statusFilter} onValueChange={setStatusFilter} className="w-full sm:w-auto">
+          <TabsList className="bg-[#f4f8f9] w-full sm:w-auto justify-start overflow-x-auto no-scrollbar h-auto min-h-10 sm:min-h-9 max-w-full">
+            <TabsTrigger value="PENDING" className="min-h-9 sm:min-h-7 gap-1.5 text-xs shrink-0">
               <Clock className="h-3.5 w-3.5 text-slate-500" />
               Pending ({kpis.pending_count})
             </TabsTrigger>
-            <TabsTrigger value="ACTIONED" className="gap-1.5 text-xs">
+            <TabsTrigger value="ACTIONED" className="min-h-9 sm:min-h-7 gap-1.5 text-xs shrink-0">
               <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" />
               Actioned ({kpis.actioned_count})
             </TabsTrigger>
-            <TabsTrigger value="DISMISSED" className="gap-1.5 text-xs">
+            <TabsTrigger value="DISMISSED" className="min-h-9 sm:min-h-7 gap-1.5 text-xs shrink-0">
               <XCircle className="h-3.5 w-3.5 text-slate-400" />
               Dismissed ({kpis.dismissed_count})
             </TabsTrigger>
-            <TabsTrigger value="ALL" className="text-xs">
+            <TabsTrigger value="ALL" className="min-h-9 sm:min-h-7 text-xs shrink-0">
               All ({kpis.total_alerts})
             </TabsTrigger>
           </TabsList>
         </Tabs>
 
-        <div className="flex items-center gap-2 pr-1">
-          <span className="text-xs text-slate-500 font-medium">Severity:</span>
+        <div className="flex items-center gap-2 pr-1 w-full sm:w-auto">
+          <span className="text-xs text-slate-500 font-medium shrink-0">Severity:</span>
           <Select value={severityFilter} onValueChange={setSeverityFilter}>
-            <SelectTrigger className="w-[140px] h-8 text-xs bg-white border-[#dce8eb] rounded-full">
+            <SelectTrigger className="flex-1 sm:w-[140px] h-10 sm:h-8 text-base sm:text-xs bg-white border-[#dce8eb] rounded-full">
               <SelectValue placeholder="All Severities" />
             </SelectTrigger>
             <SelectContent>
@@ -439,7 +439,7 @@ export default function SupervisorTriagePage() {
               <div className="p-4 sm:p-5 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-sm font-semibold text-slate-950 whitespace-nowrap">
+                    <span className="font-mono text-sm font-semibold text-slate-950 break-all">
                       Case File: {selectedAlert.alert_id}
                     </span>
                     <span className="rounded-full border border-[#dce8eb] bg-[#f4f8f9] px-2.5 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
@@ -454,13 +454,13 @@ export default function SupervisorTriagePage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs bg-[#f4f8f9] px-3.5 py-2 rounded-xl border border-[#dce8eb] font-mono shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs bg-[#f4f8f9] px-3.5 py-2 rounded-xl border border-[#dce8eb] font-mono max-w-full">
                   <span className="whitespace-nowrap">
                     <span className="text-slate-500">Tree: </span>
                     <span className="font-semibold text-slate-900">{selectedAlert.tree_tag}</span>
                   </span>
-                  <span className="text-slate-300">|</span>
-                  <span className="truncate max-w-[180px]">
+                  <span className="text-slate-300 hidden sm:inline">|</span>
+                  <span className="truncate max-w-full sm:max-w-[180px]">
                     <span className="text-slate-500">Ward: </span>
                     <span className="text-slate-900">{selectedAlert.ward_name}</span>
                   </span>
@@ -530,7 +530,7 @@ export default function SupervisorTriagePage() {
 
                       {/* Metadata */}
                       <div className="space-y-2 text-xs">
-                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-muted/40 p-2.5 rounded-lg border border-border/40">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] bg-muted/40 p-2.5 rounded-lg border border-border/40">
                           <div>
                             <span className="text-muted-foreground block">Scientific Name:</span>
                             <span className="font-semibold italic text-foreground">{selectedAlert.species_scientific}</span>
@@ -586,7 +586,7 @@ export default function SupervisorTriagePage() {
 
                       {/* Precedent Metadata */}
                       <div className="space-y-2 text-xs">
-                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-lg border border-slate-200">
                           <div>
                             <span className="text-muted-foreground block">Confirmed Pathogen:</span>
                             <span className="font-bold text-foreground">{selectedAlert.precedent_match.disease_name}</span>
@@ -610,7 +610,7 @@ export default function SupervisorTriagePage() {
                           <p className="text-[11px] leading-relaxed text-foreground/80">
                             {selectedAlert.precedent_match.inspector_notes}
                           </p>
-                          <div className="mt-2 pt-1.5 border-t border-slate-200 flex items-center justify-between text-[10px] font-mono">
+                          <div className="mt-2 pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
                             <span>Cost: ${selectedAlert.precedent_match.typical_cost} USD</span>
                             <span>Cure Duration: {selectedAlert.precedent_match.cure_duration_days} days</span>
                           </div>
@@ -792,20 +792,20 @@ export default function SupervisorTriagePage() {
                       rows={3}
                       placeholder="Enter clinical rationale, safety directives, or quarantine instructions..."
                       disabled={selectedAlert.status === "ACTIONED"}
-                      className="text-xs bg-background"
+                      className="text-base sm:text-xs bg-background"
                     />
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border/40">
-                    <div className="flex items-center gap-2">
+                  <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-border/40">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         disabled={actionLoading || selectedAlert.status !== "PENDING"}
                         onClick={() => handleSubmitAction("DISMISS")}
-                        className="text-xs text-muted-foreground hover:text-foreground gap-1.5"
+                        className="w-full sm:w-auto text-xs text-muted-foreground hover:text-foreground gap-1.5"
                       >
                         <XCircle className="h-4 w-4" />
                         Dismiss False Positive
@@ -817,7 +817,7 @@ export default function SupervisorTriagePage() {
                         size="sm"
                         disabled={actionLoading || selectedAlert.status !== "PENDING"}
                         onClick={() => handleSubmitAction("ESCALATE_LAB")}
-                        className="text-xs text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 gap-1.5"
+                        className="w-full sm:w-auto text-xs text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 gap-1.5"
                       >
                         <Microscope className="h-4 w-4" />
                         Escalate for Lab PCR
@@ -829,7 +829,7 @@ export default function SupervisorTriagePage() {
                       size="sm"
                       disabled={actionLoading || selectedAlert.status === "ACTIONED"}
                       onClick={() => handleSubmitAction("CONFIRM_AND_DISPATCH")}
-                      className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold gap-2 shadow-sm"
+                      className="w-full sm:w-auto text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold gap-2 shadow-sm"
                     >
                       <Check className="h-4 w-4" />
                       {selectedAlert.status === "ACTIONED"
@@ -883,19 +883,19 @@ export default function SupervisorTriagePage() {
 
               {transactionResult.work_order && (
                 <div className="bg-muted/40 p-3 rounded-lg border border-border/40 space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-muted-foreground">Generated Work Order:</span>
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-mono font-bold text-foreground break-all">
                       {transactionResult.work_order.order_id}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-muted-foreground">Assigned Crew:</span>
                     <span className="font-medium text-foreground">
                       {transactionResult.work_order.assigned_crew}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-muted-foreground">SLA Deadline:</span>
                     <span className="font-semibold text-amber-500">
                       {transactionResult.work_order.sla_hours} Hours (Priority: {transactionResult.work_order.priority})

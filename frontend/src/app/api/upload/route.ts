@@ -8,7 +8,7 @@ import {
   parseDeviceCaptureFromForm,
   resolveCaptureProvenance,
 } from "@/lib/pg/images";
-import { readExifGps } from "@/lib/exif-gps";
+import { exifFromForm, readExifGps } from "@/lib/exif-gps";
 
 const NO_VECTOR = {
   available: false,
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
     }
 
     const rawBuffer = Buffer.from(await file.arrayBuffer());
-    const exifGps = readExifGps(new Uint8Array(rawBuffer));
+    const exifGps = readExifGps(new Uint8Array(rawBuffer)) ?? exifFromForm(formData);
     const capture = resolveCaptureProvenance(exifGps, parsedDevice.device);
 
     if (isPostgresEnabled()) {

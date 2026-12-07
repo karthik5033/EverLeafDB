@@ -86,24 +86,24 @@ export default function TreeDetailPage() {
     <DashboardShell>
       <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-6">
         {/* Back Button & Top Navigation */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Link
             href="/trees"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Tree Directory</span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <Link href={`/inspections/new?tree_id=${tree.tree_id}`}>
-              <Button size="sm" className="bg-slate-900 hover:bg-slate-800 text-white font-bold h-9 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={`/inspections/new?tree_id=${tree.tree_id}`} className="flex-1 sm:flex-initial">
+              <Button size="sm" className="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-bold h-10 sm:h-9 shadow-xs">
                 <Stethoscope className="w-4 h-4 mr-1.5" />
                 Log Inspection
               </Button>
             </Link>
-            <Link href={`/map?tree_id=${tree.tree_id}`}>
-              <Button variant="outline" size="sm" className="h-9 font-semibold text-slate-700">
+            <Link href={`/map?tree_id=${tree.tree_id}`} className="flex-1 sm:flex-initial">
+              <Button variant="outline" size="sm" className="w-full sm:w-auto h-10 sm:h-9 font-semibold text-slate-700">
                 <Compass className="w-4 h-4 mr-1.5 text-slate-700" />
                 View on GIS Map
               </Button>
@@ -138,7 +138,7 @@ export default function TreeDetailPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-mono border-t md:border-t-0 md:border-l border-border pt-4 md:pt-0 md:pl-6">
+          <div className="flex flex-wrap items-center gap-4 text-xs font-mono border-t md:border-t-0 md:border-l border-border pt-4 md:pt-0 md:pl-6">
             <div>
               <div className="text-muted-foreground uppercase text-[10px]">Height</div>
               <div className="text-base font-bold text-foreground">{tree.height_m}m</div>
@@ -168,21 +168,21 @@ export default function TreeDetailPage() {
               <CardDescription>Species characteristics and pathological vulnerabilities</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Binomial Taxon:</span>
                 <span className="font-semibold italic">{species?.scientific_name ?? tree.species_scientific}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Growth Rate:</span>
                 <Badge variant="outline" className="font-mono text-xs font-bold text-slate-800 bg-slate-100 border-slate-300">
                   {species?.growth_rate ?? "—"}
                 </Badge>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Typical Lifespan:</span>
                 <span className="font-bold">{species ? `${species.typical_lifespan_years} years` : "—"}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Foliage Classification:</span>
                 <span className="font-medium">{species?.foliage_type ?? "—"}</span>
               </div>
@@ -203,23 +203,23 @@ export default function TreeDetailPage() {
               <CardDescription>Spatial coordinates and ward polygon containment verification</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Designated Ward:</span>
                 <span className="font-bold text-foreground">
                   {ward ? `${ward.name} (#${ward.ward_number})` : tree.ward_name}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Administrative Zone:</span>
                 <span className="font-medium">{ward?.zone ? `${ward.zone} Zone` : "—"}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50 font-mono text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50 font-mono text-xs">
                 <span className="text-muted-foreground">Latitude / Longitude:</span>
                 <span className="font-bold text-slate-900">
                   {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/50 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-border/50 text-xs">
                 <span className="text-muted-foreground">Containment Check:</span>
                 <span className="inline-flex items-center gap-1 text-slate-800 font-bold">
                   <CheckCircle2 className="w-3.5 h-3.5 text-slate-800" />
@@ -239,7 +239,7 @@ export default function TreeDetailPage() {
         {/* Inspection History & Clinical Log */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Activity className="w-4 h-4 text-slate-700" />

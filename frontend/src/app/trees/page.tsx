@@ -71,7 +71,7 @@ export default function TreesDirectoryPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
+      <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
           <div>
@@ -83,8 +83,8 @@ export default function TreesDirectoryPage() {
             </p>
           </div>
 
-          <Link href="/trees/new">
-            <Button className="bg-[#1e3a42] hover:bg-[#162d33] text-white font-medium h-9 text-xs rounded-full px-5">
+          <Link href="/trees/new" className="w-full sm:w-auto">
+            <Button className="w-full sm:w-auto bg-[#1e3a42] hover:bg-[#162d33] text-white font-medium h-10 sm:h-9 text-xs rounded-full px-5">
               <Plus className="w-3.5 h-3.5 mr-1.5" />
               Register New Tree
             </Button>
@@ -135,15 +135,15 @@ export default function TreesDirectoryPage() {
                 placeholder="Search by specimen tag, common name, or scientific taxon..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-9 text-xs bg-white border-slate-200 text-slate-900 placeholder:text-slate-400"
+                className="pl-9 h-10 sm:h-9 text-base sm:text-xs bg-white border-slate-200 text-slate-900 placeholder:text-slate-400"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
               <select
                 value={selectedWard}
                 onChange={(e) => setSelectedWard(e.target.value)}
-                className="bg-white border border-slate-200 text-xs rounded-lg px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-400"
+                className="w-full sm:w-auto min-h-10 sm:min-h-0 bg-white border border-slate-200 text-base sm:text-xs rounded-lg px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-400"
               >
                 {wards.length !== 1 && <option value="all">All Wards in Scope</option>}
                 {catalogLoading && wards.length === 0 ? (
@@ -160,7 +160,7 @@ export default function TreesDirectoryPage() {
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="bg-white border border-slate-200 text-xs rounded-lg px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-400"
+                className="w-full sm:w-auto min-h-10 sm:min-h-0 bg-white border border-slate-200 text-base sm:text-xs rounded-lg px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-400"
               >
                 <option value="all">All Health States</option>
                 <option value="HEALTHY">HEALTHY</option>

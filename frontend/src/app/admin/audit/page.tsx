@@ -169,7 +169,7 @@ export default function AdminAuditPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
+      <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Top Banner Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
           <div>
@@ -181,12 +181,12 @@ export default function AdminAuditPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             <Button
               variant="outline"
               onClick={handleResetDemoData}
               disabled={isResettingDemo}
-              className="border-amber-300 text-amber-800 hover:bg-amber-50 gap-1.5 text-xs"
+              className="w-full sm:w-auto border-amber-300 text-amber-800 hover:bg-amber-50 gap-1.5 text-xs"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isResettingDemo ? "animate-spin" : ""}`} />
               Reset Demo Data (Viva)
@@ -195,14 +195,14 @@ export default function AdminAuditPage() {
               variant="outline"
               onClick={fetchLogs}
               disabled={isLoading}
-              className="border-slate-200 text-slate-700 hover:bg-slate-50 gap-1.5 text-xs"
+              className="w-full sm:w-auto border-slate-200 text-slate-700 hover:bg-slate-50 gap-1.5 text-xs"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
               Refresh Trail
             </Button>
             <Button
               onClick={handleTriggerBackup}
-              className="bg-slate-950 hover:bg-slate-800 text-white gap-2 text-xs font-medium shadow-xs"
+              className="w-full sm:w-auto bg-slate-950 hover:bg-slate-800 text-white gap-2 text-xs font-medium shadow-xs"
             >
               <Archive className="w-4 h-4" />
               Trigger Backup Snapshot (pg_dump)
@@ -283,12 +283,12 @@ export default function AdminAuditPage() {
                 placeholder="Search audit trail by record ID, user ID, or payload attributes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-9 text-xs font-mono"
+                className="pl-9 h-10 sm:h-9 text-base sm:text-xs font-mono"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Select value={selectedTable} onValueChange={setSelectedTable}>
-                <SelectTrigger className="w-36 h-9 text-xs bg-white">
+                <SelectTrigger className="w-full sm:w-36 h-10 sm:h-9 text-base sm:text-xs bg-white">
                   <SelectValue placeholder="All Tables" />
                 </SelectTrigger>
                 <SelectContent>
@@ -302,7 +302,7 @@ export default function AdminAuditPage() {
               </Select>
 
               <Select value={selectedAction} onValueChange={setSelectedAction}>
-                <SelectTrigger className="w-32 h-9 text-xs bg-white">
+                <SelectTrigger className="w-full sm:w-32 h-10 sm:h-9 text-base sm:text-xs bg-white">
                   <SelectValue placeholder="All Actions" />
                 </SelectTrigger>
                 <SelectContent>
@@ -321,7 +321,7 @@ export default function AdminAuditPage() {
       {/* Audit Logs Table */}
       <Card className="border-slate-200 shadow-sm overflow-hidden">
         <CardHeader className="py-3 px-4 bg-slate-50/80 border-b border-slate-200">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
               Immutable PostgreSQL Audit Log Records ({filteredLogs.length})
             </span>
@@ -353,7 +353,7 @@ export default function AdminAuditPage() {
                       className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
                       onClick={() => setExpandedLogId(isExpanded ? null : log.log_id)}
                     >
-                      <div className="flex items-start sm:items-center gap-3">
+                      <div className="flex flex-wrap items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
                         <button className="text-slate-400 hover:text-slate-600 mt-0.5 sm:mt-0">
                           {isExpanded ? (
                             <ChevronDown className="w-4 h-4" />
@@ -375,13 +375,13 @@ export default function AdminAuditPage() {
                           {log.action}
                         </Badge>
 
-                        <div>
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="font-mono text-xs font-semibold text-slate-900">
                               {log.table_name}
                             </span>
                             <span className="text-slate-300">•</span>
-                            <span className="font-mono text-xs text-slate-600">
+                            <span className="font-mono text-xs text-slate-600 break-all">
                               {log.record_id}
                             </span>
                           </div>
@@ -408,7 +408,7 @@ export default function AdminAuditPage() {
 
                     {/* Expanded JSONB Diff Viewer */}
                     {isExpanded && (
-                      <div className="px-6 pb-4 pt-1 bg-slate-50/50 border-t border-slate-100 space-y-3">
+                      <div className="px-3 sm:px-6 pb-4 pt-1 bg-slate-50/50 border-t border-slate-100 space-y-3">
                         <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                           <Layers className="w-3.5 h-3.5 text-slate-600" />
                           <span>JSONB Attribute Transition Diff</span>
@@ -489,7 +489,7 @@ export default function AdminAuditPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[11px]">Archive Filename:</span>
                   <span className="font-mono font-semibold text-slate-900 text-xs block truncate mt-0.5">
@@ -513,7 +513,7 @@ export default function AdminAuditPage() {
 
               <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
                 <span className="text-slate-500 block text-[11px]">Tables Snapshot Record Counts:</span>
-                <div className="grid grid-cols-4 gap-2 pt-1 font-mono text-[11px] text-slate-700">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px] text-slate-700">
                   <div>Trees: <strong>{backupResult.manifest.table_metrics.trees}</strong></div>
                   <div>Inspections: <strong>{backupResult.manifest.table_metrics.inspections}</strong></div>
                   <div>Work Orders: <strong>{backupResult.manifest.table_metrics.work_orders}</strong></div>

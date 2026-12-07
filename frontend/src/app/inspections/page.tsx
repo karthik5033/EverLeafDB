@@ -54,7 +54,7 @@ export default function InspectionsDirectoryPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
+      <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
           <div>
@@ -66,8 +66,8 @@ export default function InspectionsDirectoryPage() {
             </p>
           </div>
 
-          <Link href="/inspections/new">
-            <Button className="bg-[#1e3a42] hover:bg-[#162d33] text-white font-medium h-9 text-xs rounded-full px-5">
+          <Link href="/inspections/new" className="w-full sm:w-auto">
+            <Button className="w-full sm:w-auto bg-[#1e3a42] hover:bg-[#162d33] text-white font-medium h-10 sm:h-9 text-xs rounded-full px-5">
               <Plus className="w-3.5 h-3.5 mr-1.5" />
               Log Field Inspection
             </Button>
@@ -102,7 +102,7 @@ export default function InspectionsDirectoryPage() {
         </div>
 
         {/* Filter Toolbar */}
-        <Card className="p-3.5 bg-white/80 backdrop-blur-sm border-white/90 rounded-2xl flex items-center justify-between gap-4">
+        <Card className="p-3.5 bg-white/80 backdrop-blur-sm border-white/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-slate-500">Filter Condition Score:</span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -110,7 +110,7 @@ export default function InspectionsDirectoryPage() {
                 <button
                   key={score}
                   onClick={() => setFilterScore(score)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                  className={`min-h-10 sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-full text-xs font-medium transition-colors ${
                     filterScore === score
                       ? "bg-[#1e3a42] text-white"
                       : "bg-[#f4f8f9] text-slate-600 hover:text-slate-950 border border-[#dce8eb]"

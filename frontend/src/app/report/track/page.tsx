@@ -197,13 +197,13 @@ function ReportTrackerContent() {
                 placeholder="Enter municipal tracking code (e.g. CR-2025-7841)"
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value)}
-                className="pl-9 font-mono text-sm tracking-wider uppercase bg-white border-[#dce8eb]"
+                className="pl-9 font-mono text-base sm:text-sm tracking-wider uppercase bg-white border-[#dce8eb]"
               />
             </div>
             <Button
               type="submit"
               disabled={isLoading}
-              className="bg-[#1e3a42] hover:bg-[#162d33] text-white gap-2 font-medium rounded-full px-5"
+              className="bg-[#1e3a42] hover:bg-[#162d33] text-white gap-2 font-medium rounded-full px-5 w-full sm:w-auto"
             >
               <Search className="w-4 h-4" />
               {isLoading ? "Looking up..." : "Track Hazard"}
@@ -222,7 +222,7 @@ function ReportTrackerContent() {
                     setInputCode(item.tracking_code);
                     fetchReport(item.tracking_code);
                   }}
-                  className="font-mono text-slate-800 hover:text-slate-950 bg-[#eef5f7] px-2.5 py-0.5 rounded-full border border-[#cfe0e4]"
+                  className="min-h-10 sm:min-h-0 font-mono text-slate-800 hover:text-slate-950 bg-[#eef5f7] px-3 sm:px-2.5 py-1.5 sm:py-0.5 rounded-full border border-[#cfe0e4]"
                 >
                   {item.tracking_code}
                 </button>
@@ -240,7 +240,7 @@ function ReportTrackerContent() {
                   setInputCode(code);
                   fetchReport(code);
                 }}
-                className="font-mono text-slate-700 hover:text-slate-900 bg-[#f4f8f9] px-2.5 py-0.5 rounded-full border border-[#dce8eb]"
+                className="min-h-10 sm:min-h-0 font-mono text-slate-700 hover:text-slate-900 bg-[#f4f8f9] px-3 sm:px-2.5 py-1.5 sm:py-0.5 rounded-full border border-[#dce8eb]"
               >
                 {code}
               </button>
@@ -264,11 +264,11 @@ function ReportTrackerContent() {
           <Card className="border-slate-200 shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/80 border-b border-slate-200 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs uppercase font-semibold text-slate-500">Tracking Code:</span>
-                  <span className="font-mono font-bold text-base text-slate-900">{report.tracking_code}</span>
+                  <span className="font-mono font-bold text-base text-slate-900 break-all">{report.tracking_code}</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="font-mono text-xs">
                     {report.urgency_level} Priority
                   </Badge>
@@ -302,9 +302,9 @@ function ReportTrackerContent() {
                       >
                         {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div
-                          className={`text-xs font-semibold ${
+                          className={`text-xs font-semibold break-words ${
                             isCompleted || isCurrent ? "text-slate-900" : "text-slate-400"
                           }`}
                         >
@@ -344,7 +344,7 @@ function ReportTrackerContent() {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3 bg-white rounded-lg border border-slate-200">
                       <span className="text-slate-500 block">Hazard Category:</span>
                       <span className="font-semibold text-slate-900 mt-0.5 block">

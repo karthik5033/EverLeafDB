@@ -271,9 +271,9 @@ export default function Home() {
             </p>
             
             {/* Diagram Box */}
-            <div className="w-full mt-auto bg-[#fafafa] rounded-2xl border border-gray-100 overflow-hidden h-60 flex items-center p-4 relative gap-0">
+            <div className="w-full mt-auto bg-[#fafafa] rounded-2xl border border-gray-100 overflow-hidden h-60 flex items-center p-3 sm:p-4 relative gap-0">
               {/* Left Side: Infinite Vertical Marquee */}
-              <div className="w-28 h-full relative overflow-hidden mask-image-vertical flex-shrink-0 flex items-center justify-center">
+              <div className="w-24 sm:w-28 h-full relative overflow-hidden mask-image-vertical flex-shrink-0 flex items-center justify-center">
                 <div className="flex flex-col gap-3 animate-marquee-v py-4 w-full items-center">
                   <div className="px-4 py-1.5 bg-white border border-gray-200/80 rounded-full text-xs font-medium text-gray-700 shadow-sm whitespace-nowrap text-center">Ward 01 (Central)</div>
                   <div className="px-4 py-1.5 bg-white border border-gray-200/80 rounded-full text-xs font-medium text-gray-700 shadow-sm whitespace-nowrap text-center">Ward 02 (Lalbagh)</div>
@@ -296,7 +296,7 @@ export default function Home() {
               <div className="flex-1 h-[1px] bg-gray-200/80 mx-1"></div>
 
               {/* Right Side: Small Card */}
-              <div className="w-44 h-full bg-white border border-gray-200/80 rounded-xl p-3.5 shadow-sm flex flex-col justify-center flex-shrink-0">
+              <div className="w-36 sm:w-44 h-full bg-white border border-gray-200/80 rounded-xl p-3 sm:p-3.5 shadow-sm flex flex-col justify-center flex-shrink-0">
                 <div className="text-xs font-bold text-gray-900 mb-1">ST_Point (4326)</div>
                 <div className="text-xs text-gray-400 mb-1.5 leading-tight">Spatial GiST Index Accelerated</div>
                 <div className="text-xs text-gray-500 leading-relaxed font-mono">ST_DWithin(geom, 500m) &lt; 7.1ms</div>
@@ -563,7 +563,7 @@ export default function Home() {
         {/* Row 3: Security, Active Triggers, Alert Processing */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 border-b border-gray-100 border-dashed">
           {/* Column 1: Multi-Ward Sync & Audit Logging */}
-          <div className="border-r border-gray-100 border-dashed flex flex-col">
+          <div className="lg:border-r border-gray-100 border-dashed flex flex-col">
             {/* Row-Level Security Policy */}
             <div className="p-6 md:p-8 border-b border-gray-100 border-dashed flex flex-col h-full overflow-hidden">
               <div className="flex items-center justify-between mb-2">
@@ -619,19 +619,19 @@ export default function Home() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex justify-between bg-white p-2 rounded border border-gray-200 text-xs">
+                  <div className="flex flex-wrap justify-between gap-1 bg-white p-2 rounded border border-gray-200 text-xs">
                     <span className="text-gray-500">Operation:</span>
-                    <span className="font-bold text-slate-950">UPDATE on trees (tree_id = &apos;3b91...&apos;)</span>
+                    <span className="font-bold text-slate-950 break-all">UPDATE on trees (tree_id = &apos;3b91...&apos;)</span>
                   </div>
-                  <div className="flex justify-between bg-white p-2 rounded border border-gray-200 text-xs">
+                  <div className="flex flex-wrap justify-between gap-1 bg-white p-2 rounded border border-gray-200 text-xs">
                     <span className="text-gray-500">OLD_VALUES:</span>
-                    <span className="font-mono text-gray-700">{JSON.stringify({ status: "healthy", score: 4 })}</span>
+                    <span className="font-mono text-gray-700 break-all">{JSON.stringify({ status: "healthy", score: 4 })}</span>
                   </div>
-                  <div className="flex justify-between bg-white p-2 rounded border border-gray-200 text-xs">
+                  <div className="flex flex-wrap justify-between gap-1 bg-white p-2 rounded border border-gray-200 text-xs">
                     <span className="text-gray-500">NEW_VALUES:</span>
-                    <span className="font-mono text-slate-900 font-bold">{JSON.stringify({ status: "under_treatment", score: 1 })}</span>
+                    <span className="font-mono text-slate-900 font-bold break-all">{JSON.stringify({ status: "under_treatment", score: 1 })}</span>
                   </div>
-                  <div className="flex justify-between bg-white p-2 rounded border border-gray-200 text-xs">
+                  <div className="flex flex-wrap justify-between gap-1 bg-white p-2 rounded border border-gray-200 text-xs">
                     <span className="text-gray-500">Session Context:</span>
                     <span className="text-gray-700">user_id = inspector_04 | WAL: Archiving ON</span>
                   </div>
@@ -641,7 +641,7 @@ export default function Home() {
           </div>
 
           {/* Column 2: Autonomous Risk Trigger */}
-          <div className="border-r border-gray-100 border-dashed flex flex-col">
+          <div className="lg:border-r border-gray-100 border-dashed flex flex-col">
             {/* Trigger State Machine */}
             <div className="p-6 md:p-8 flex flex-col h-full border-b border-gray-100 border-dashed">
               <div className="flex items-center justify-between mb-2">
@@ -902,12 +902,12 @@ export default function Home() {
           {/* Right Live Application Flow Screen */}
           <div className="w-full lg:w-2/3 bg-white border border-gray-200/90 shadow-xl rounded-xl overflow-hidden flex flex-col min-h-[480px]">
             {/* Window Chrome */}
-            <div className="h-10 bg-gray-50 border-b border-gray-200 flex items-center justify-between px-4">
+            <div className="min-h-10 py-1.5 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 px-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
-                <span className="text-xs font-mono text-gray-600 ml-2">
+                <span className="text-xs font-mono text-gray-600 ml-2 truncate max-w-full">
                   {activeStep === 0 && "everleafdb://field-terminal/inspections/new"}
                   {activeStep === 1 && "everleafdb://engine/active-triggers/symptom-alert"}
                   {activeStep === 2 && "everleafdb://supervisor-console/triage-dispatch"}
@@ -1069,7 +1069,7 @@ export default function Home() {
 
                   {/* Stored Procedure Execution Details */}
                   <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl font-mono text-xs">
-                    <div className="text-slate-950 font-bold mb-2 text-xs">
+                    <div className="text-slate-950 font-bold mb-2 text-xs break-all">
                       CALL sp_confirm_diagnosis_and_dispatch_order(&apos;ALT-1049&apos;, &apos;inspector_04&apos;, 2, 4, &apos;crew_alpha&apos;, &apos;EMERGENCY&apos;, CURRENT_DATE + 2);
                     </div>
 

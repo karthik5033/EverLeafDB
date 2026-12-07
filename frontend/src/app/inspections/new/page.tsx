@@ -7,6 +7,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import type { Tree } from "@/lib/db";
 import { useCatalog } from "@/lib/use-catalog";
 import { haversineMetres } from "@/lib/exif-gps";
+import { prepareImageForUpload, appendPreparedUpload } from "@/lib/client-image";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +50,7 @@ function InspectionForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const initialTreeId = searchParams.get("tree_id") || "tree_1084";
   const workOrderId = searchParams.get("order_id");
@@ -122,6 +124,7 @@ function InspectionForm() {
   // Handle image upload from camera / file picker
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     setIsUploading(true);
@@ -134,9 +137,12 @@ function InspectionForm() {
     setUploadedFileName(file.name);
 
     try {
-      const deviceCoords = await getBrowserPosition();
+      const [prepared, deviceCoords] = await Promise.all([
+        prepareImageForUpload(file),
+        getBrowserPosition(),
+      ]);
       const formData = new FormData();
-      formData.append("file", file);
+      appendPreparedUpload(formData, prepared);
       if (deviceCoords) {
         formData.append("capture_lat", String(deviceCoords.lat));
         formData.append("capture_lng", String(deviceCoords.lng));
@@ -151,9 +157,13 @@ function InspectionForm() {
         body: formData
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Image upload failed");
+      if (res.status === 413) {
+        throw new Error("Photo is too large to upload (4.5 MB limit). Please choose a smaller photo or take another.");
+      }
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        throw new Error(data?.error || "Image upload failed");
       }
 
       if (data.file?.public_url) {
@@ -165,9 +175,11 @@ function InspectionForm() {
       }
       const effectiveLoc = data.exif_gps
         ? { lat: data.exif_gps.lat as number, lng: data.exif_gps.lng as number }
-        : deviceCoords
-          ? { lat: deviceCoords.lat, lng: deviceCoords.lng }
-          : null;
+        : prepared.exif
+          ? { lat: prepared.exif.lat, lng: prepared.exif.lng }
+          : deviceCoords
+            ? { lat: deviceCoords.lat, lng: deviceCoords.lng }
+            : null;
       setPhotoCaptureLocation(effectiveLoc);
     } catch (err: any) {
       setErrorMsg(err.message || "Failed to process photo upload");
@@ -308,7 +320,7 @@ function InspectionForm() {
                 <ShieldAlert className="w-6 h-6 animate-pulse" />
               </div>
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="critical">AUTOMATED RISK ALERT FIRED</Badge>
                   <span className="text-xs font-mono font-bold text-destructive">
                     Cosine Sim: {(resultAlert.cosine_similarity * 100).toFixed(1)}% &gt;= 93.0%
@@ -323,7 +335,7 @@ function InspectionForm() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
               <Link href="/alerts" className="w-full sm:w-auto">
                 <Button className="bg-destructive hover:bg-destructive/90 text-white font-bold h-10 w-full sm:w-auto">
                   View in Outbreak Alerts Queue
@@ -358,7 +370,7 @@ function InspectionForm() {
                 <select
                   value={selectedTreeId}
                   onChange={(e) => setSelectedTreeId(e.target.value)}
-                  className="w-full bg-background border border-border rounded-xl p-3 text-sm font-semibold focus:outline-hidden"
+                  className="w-full min-h-11 sm:min-h-0 bg-background border border-border rounded-xl p-3 text-base sm:text-sm font-semibold focus:outline-hidden"
                 >
                   {trees.length === 0 ? (
                     <option value="">{catalogLoading ? "Loading…" : "No trees available"}</option>
@@ -371,7 +383,7 @@ function InspectionForm() {
                   )}
                 </select>
 
-                <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono p-3 bg-muted/40 rounded-xl border border-border">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs font-mono p-3 bg-muted/40 rounded-xl border border-border">
                   <div>
                     <span className="text-muted-foreground text-[10px] uppercase block">Ward</span>
                     <span className="font-bold text-foreground">{targetTree?.ward_name ?? "—"}</span>
@@ -406,7 +418,15 @@ function InspectionForm() {
                   <input
                     type="file"
                     ref={fileInputRef}
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                  <input
+                    type="file"
+                    ref={cameraInputRef}
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
                     onChange={handleFileChange}
                     className="hidden"
                   />
@@ -434,38 +454,50 @@ function InspectionForm() {
                   </div>
 
                   {/* Bottom Info HUD */}
-                  <div className="absolute bottom-3 inset-x-3 flex items-center justify-between text-xs text-white/90 font-mono pointer-events-none">
-                    <div className="truncate max-w-[200px]">{uploadedFileName}</div>
-                    <div className="text-slate-200 font-bold">{vectorSource}</div>
+                  <div className="absolute bottom-3 inset-x-3 flex items-center justify-between gap-2 text-xs text-white/90 font-mono pointer-events-none">
+                    <div className="truncate max-w-36 sm:max-w-[200px]">{uploadedFileName}</div>
+                    <div className="text-slate-200 font-bold truncate">{vectorSource}</div>
                   </div>
                 </div>
 
                 {/* Upload & Quick Preset Action Buttons */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploading}
-                    className="h-9 text-xs font-semibold"
-                  >
-                    <Upload className="w-3.5 h-3.5 mr-1.5 text-slate-700" />
-                    {isUploading ? "Sanitizing & Vectorizing..." : "Upload from Device / Camera"}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploading}
+                      className="h-10 sm:h-9 text-xs font-semibold flex-1 sm:flex-initial"
+                    >
+                      <Upload className="w-3.5 h-3.5 mr-1.5 text-slate-700" />
+                      {isUploading ? "Sanitizing & Vectorizing..." : "Choose Photo"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => cameraInputRef.current?.click()}
+                      disabled={isUploading}
+                      className="h-10 sm:h-9 text-xs font-semibold flex-1 sm:flex-initial"
+                    >
+                      <Camera className="w-3.5 h-3.5 mr-1.5 text-slate-700" />
+                      {isUploading ? "Sanitizing..." : "Take Photo"}
+                    </Button>
+                  </div>
 
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     <span>Sample Presets:</span>
                     <button
                       type="button"
                       onClick={() => handleUsePreset("leaf")}
-                      className="px-2 py-1 rounded bg-muted hover:bg-muted/80 text-foreground text-xs font-mono font-medium"
+                      className="min-h-10 sm:min-h-0 px-3 sm:px-2 py-1 rounded bg-muted hover:bg-muted/80 text-foreground text-xs font-mono font-medium"
                     >
                       Leaf Necrosis
                     </button>
                     <button
                       type="button"
                       onClick={() => handleUsePreset("trunk")}
-                      className="px-2 py-1 rounded bg-muted hover:bg-muted/80 text-foreground text-xs font-mono font-medium"
+                      className="min-h-10 sm:min-h-0 px-3 sm:px-2 py-1 rounded bg-muted hover:bg-muted/80 text-foreground text-xs font-mono font-medium"
                     >
                       Bark Canker
                     </button>
@@ -501,7 +533,7 @@ function InspectionForm() {
                         key={item.id}
                         type="button"
                         onClick={() => setOrgan(item.id)}
-                        className={`p-2.5 rounded-xl border text-center transition-all ${
+                        className={`min-h-10 p-2.5 rounded-xl border text-center transition-all ${
                           organ === item.id
                             ? "bg-slate-100 border-slate-400 text-slate-950 font-bold shadow-xs ring-1 ring-slate-400"
                             : "bg-background border-border text-foreground hover:bg-muted/50"
@@ -519,13 +551,13 @@ function InspectionForm() {
                     <span>Visual Condition Score</span>
                     <span className="font-mono text-slate-900 font-bold">{conditionScore} / 5</span>
                   </label>
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                     {CONDITION_SCORES.map((s) => (
                       <button
                         key={s.score}
                         type="button"
                         onClick={() => setConditionScore(s.score)}
-                        className={`p-3 rounded-xl border text-center transition-all ${
+                        className={`p-2 sm:p-3 rounded-xl border text-center transition-all ${
                           conditionScore === s.score
                             ? s.score <= 2
                               ? "bg-rose-50 border-rose-300 text-rose-950 font-bold ring-2 ring-rose-400"
@@ -550,7 +582,7 @@ function InspectionForm() {
                     value={fieldNotes}
                     onChange={(e) => setFieldNotes(e.target.value)}
                     placeholder="Document symptoms, exudate, mycelium, insect exit holes, or structural hazards..."
-                    className="text-xs"
+                    className="text-base sm:text-xs"
                   />
                 </div>
               </CardContent>

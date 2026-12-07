@@ -26,7 +26,8 @@ export function getPool(): Pool {
   if (!globalForPg.__everleafPgPool) {
     globalForPg.__everleafPgPool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      max: Number(process.env.PG_POOL_MAX || 10),
+      // Serverless instances each hold a pool; keep it small there and use the provider's pooled URL.
+      max: Number(process.env.PG_POOL_MAX || (process.env.VERCEL ? 3 : 10)),
       idleTimeoutMillis: 30_000,
       application_name: "everleafdb-web",
     });

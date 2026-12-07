@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { PhotoProvenanceBadge, type PhotoLocationSource } from "@/components/PhotoProvenanceBadge";
 import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
 import type { SimilarityAnalysis } from "@/lib/similarity-types";
+import { prepareImageForUpload, appendPreparedUpload } from "@/lib/client-image";
 import {
   Camera,
   CheckCircle2,
@@ -88,10 +89,17 @@ export default function SimilarityPage() {
     setError(null);
     try {
       const res = await fetch("/api/similarity", { method: "POST", ...init });
-      const data = (await res.json()) as SearchResult;
+      if (res.status === 413) {
+        if (seq === requestSeq.current) {
+          setError("Photo is too large to upload (4.5 MB limit). Please choose a smaller photo.");
+          setResult(null);
+        }
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as SearchResult | null;
       if (seq !== requestSeq.current) return; // a newer search started meanwhile
-      if (!res.ok || !data.success) {
-        setError(data.error || "Search failed.");
+      if (!res.ok || !data?.success) {
+        setError(data?.error || "Search failed.");
         setResult(null);
       } else {
         setResult(data);
@@ -113,12 +121,20 @@ export default function SimilarityPage() {
     [organ, search]
   );
 
-  const searchUpload = () => {
+  const searchUpload = async () => {
     if (!file) return;
-    const form = new FormData();
-    form.append("file", file);
-    if (organ) form.append("organ", organ);
-    search({ body: form });
+    setLoading(true);
+    setError(null);
+    try {
+      const prepared = await prepareImageForUpload(file);
+      const form = new FormData();
+      appendPreparedUpload(form, prepared);
+      if (organ) form.append("organ", organ);
+      await search({ body: form });
+    } catch {
+      setLoading(false);
+      setError("Could not prepare photo for upload.");
+    }
   };
 
   const searchText = (q = text) => {
@@ -151,7 +167,7 @@ export default function SimilarityPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-[1400px] w-full mx-auto flex flex-col gap-6">
+      <div className="p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto flex flex-col gap-6">
         <div className="pb-5 border-b border-slate-200/80">
           <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">Similarity Lab</h1>
           <p className="text-sm text-slate-500 mt-1 max-w-3xl">
@@ -163,7 +179,7 @@ export default function SimilarityPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* ---------- Query ---------- */}
           <div className="lg:col-span-5 lg:sticky lg:top-6 flex flex-col gap-4">
-            <div className="bg-white/85 backdrop-blur-sm p-5 rounded-2xl border border-white/90 space-y-4">
+            <div className="bg-white/85 backdrop-blur-sm p-4 sm:p-5 rounded-2xl border border-white/90 space-y-4">
               <div role="tablist" aria-label="Search by" className="grid grid-cols-3 gap-1 p-1 bg-slate-100/80 rounded-xl">
                 {([
                   ["stored", "Photo on file", ImageIcon],
@@ -175,11 +191,11 @@ export default function SimilarityPage() {
                     role="tab"
                     aria-selected={mode === m}
                     onClick={() => setMode(m)}
-                    className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-colors ${
+                    className={`min-h-10 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 rounded-lg text-xs font-medium transition-colors text-center ${
                       mode === m ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" /> {label}
+                    <Icon className="w-3.5 h-3.5 shrink-0" /> <span>{label}</span>
                   </button>
                 ))}
               </div>
@@ -238,7 +254,7 @@ export default function SimilarityPage() {
                   <button
                     onClick={searchUpload}
                     disabled={!file || loading}
-                    className="w-full py-2.5 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full min-h-10 py-2.5 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <Search className="w-3.5 h-3.5" /> Find similar cases
                   </button>
@@ -261,11 +277,11 @@ export default function SimilarityPage() {
                     rows={3}
                     placeholder="e.g. yellow patches with dark centres on the leaves"
                     aria-label="Describe the symptoms"
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-slate-400 resize-none"
+                    className="w-full rounded-xl border border-slate-200 p-3 text-base sm:text-sm outline-none focus:border-slate-400 resize-none"
                   />
                   <div className="flex flex-wrap gap-1.5">
                     {EXAMPLES.map((ex) => (
-                      <button key={ex} onClick={() => searchText(ex)} className="px-2.5 py-1 rounded-full border border-slate-200 bg-white text-[11px] text-slate-600 hover:text-slate-950 hover:border-slate-400">
+                      <button key={ex} onClick={() => searchText(ex)} className="min-h-9 sm:min-h-0 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-[11px] text-slate-600 hover:text-slate-950 hover:border-slate-400 text-left">
                         {ex}
                       </button>
                     ))}
@@ -273,14 +289,14 @@ export default function SimilarityPage() {
                   <button
                     onClick={() => searchText()}
                     disabled={!text.trim() || loading}
-                    className="w-full py-2.5 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full min-h-10 py-2.5 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs font-medium rounded-full flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <Search className="w-3.5 h-3.5" /> Find matching cases
                   </button>
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
                 <label htmlFor="organ" className="text-xs text-slate-600">Only compare with</label>
                 <select
                   id="organ"
@@ -289,7 +305,7 @@ export default function SimilarityPage() {
                     setOrgan(e.target.value);
                     if (mode === "stored" && selected) searchStored(selected, e.target.value);
                   }}
-                  className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white capitalize"
+                  className="min-h-10 sm:min-h-0 text-base sm:text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white capitalize"
                 >
                   <option value="">any part of the tree</option>
                   {ORGANS.map((o) => <option key={o} value={o}>{o} photos</option>)}
@@ -349,7 +365,7 @@ export default function SimilarityPage() {
                   />
                 )}
 
-                <div className="flex items-center justify-between px-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                   <h3 className="text-sm font-medium text-slate-900">
                     {isOnFile ? "Look-alikes to rule out" : "Most similar cases"}
                   </h3>
@@ -365,7 +381,7 @@ export default function SimilarityPage() {
                 {result.matches.map((m, i) => (
                   <article key={m.blob_id} className="bg-white rounded-2xl border border-[#dce8eb] overflow-hidden">
                     <div className="flex flex-col sm:flex-row">
-                      <img src={m.photo_url} alt={m.diagnoses.map((d) => d.disease_name).join(", ") || "Matched field photo"} className="sm:w-44 h-40 sm:h-auto object-cover" loading="lazy" />
+                      <img src={m.photo_url} alt={m.diagnoses.map((d) => d.disease_name).join(", ") || "Matched field photo"} className="w-full sm:w-44 h-44 sm:h-auto object-cover" loading="lazy" />
                       <div className="p-4 flex-1 min-w-0 space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-mono text-slate-400">#{i + 1}</span>

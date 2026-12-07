@@ -537,17 +537,17 @@ export default function GisMapExplorer({
       } ${className}`}
     >
       {/* Top Map Floating HUD & Controls Bar */}
-      <div className="absolute top-4 inset-x-4 z-20 flex flex-col items-start gap-2 pointer-events-none">
+      <div className="absolute top-2 inset-x-2 sm:top-4 sm:inset-x-4 z-20 flex flex-col items-start gap-2 pointer-events-none">
         <div className="w-full flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
         {/* Left Side: Map Controls & Search */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           {/* Navigation Buttons */}
-          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1.5 shadow-md flex items-center gap-1">
+          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-md flex items-center gap-1">
             <Button
               variant="ghost"
               size="sm"
               onClick={handleZoomIn}
-              className="h-8 w-8 p-0 hover:bg-slate-100"
+              className="h-9 w-9 sm:h-8 sm:w-8 p-0 hover:bg-slate-100"
               title="Zoom In"
             >
               <Plus className="w-4 h-4 text-slate-800" />
@@ -556,7 +556,7 @@ export default function GisMapExplorer({
               variant="ghost"
               size="sm"
               onClick={handleZoomOut}
-              className="h-8 w-8 p-0 hover:bg-slate-100"
+              className="h-9 w-9 sm:h-8 sm:w-8 p-0 hover:bg-slate-100"
               title="Zoom Out"
             >
               <Minus className="w-4 h-4 text-slate-800" />
@@ -566,7 +566,7 @@ export default function GisMapExplorer({
               variant="ghost"
               size="sm"
               onClick={handleReset}
-              className="h-8 w-8 p-0 hover:bg-slate-100"
+              className="h-9 w-9 sm:h-8 sm:w-8 p-0 hover:bg-slate-100"
               title="Reset Bangalore View"
             >
               <RotateCcw className="w-3.5 h-3.5 text-slate-800" />
@@ -575,7 +575,7 @@ export default function GisMapExplorer({
               variant="ghost"
               size="sm"
               onClick={handleFitAllTrees}
-              className="h-8 w-8 p-0 hover:bg-slate-100"
+              className="h-9 w-9 sm:h-8 sm:w-8 p-0 hover:bg-slate-100"
               title="Fit All Specimen Trees"
             >
               <Compass className="w-4 h-4 text-slate-700" />
@@ -592,7 +592,7 @@ export default function GisMapExplorer({
                 <button
                   key={key}
                   onClick={() => setBasemap(key)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  className={`flex items-center gap-1.5 min-h-9 sm:min-h-0 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
                     isActive
                       ? "bg-slate-900 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
@@ -607,10 +607,10 @@ export default function GisMapExplorer({
           </div>
 
           {/* ST_DWithin Buffer Radius Picker */}
-          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-2.5 py-1 shadow-md flex items-center gap-1.5 text-xs">
+          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-2.5 py-1 shadow-md flex flex-wrap items-center gap-1.5 text-xs max-w-full">
             <button
               onClick={() => setShowRadius(!showRadius)}
-              className={`p-1 rounded flex items-center gap-1 font-mono font-semibold transition-colors ${
+              className={`min-h-8 sm:min-h-0 p-1 rounded flex items-center gap-1 font-mono font-semibold transition-colors ${
                 showRadius ? "text-slate-900" : "text-slate-400"
               }`}
               title="Toggle ST_DWithin Proximity Circle"
@@ -620,12 +620,12 @@ export default function GisMapExplorer({
             </button>
 
             {showRadius && (
-              <div className="flex items-center gap-1 border-l border-slate-200 pl-1.5">
+              <div className="flex flex-wrap items-center gap-1 border-l border-slate-200 pl-1.5">
                 {[100, 200, 500, 1000].map((r) => (
                   <button
                     key={r}
                     onClick={() => setRadiusMeters(r)}
-                    className={`px-2 py-0.5 rounded font-mono text-xs font-bold transition-all ${
+                    className={`min-h-8 sm:min-h-0 px-2 py-0.5 rounded font-mono text-xs font-bold transition-all ${
                       radiusMeters === r
                         ? "bg-slate-900 text-white shadow-xs"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -640,31 +640,31 @@ export default function GisMapExplorer({
         </div>
 
         {/* Right Side: Search, Health Filter & Ward Selector */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-w-full w-full sm:w-auto">
           {/* Quick Search Input */}
-          <div className="relative bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl shadow-md flex items-center h-9 px-2.5 w-44 sm:w-56">
+          <div className="relative bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl shadow-md flex items-center h-10 sm:h-9 px-2.5 w-full sm:w-56">
             <Search className="w-3.5 h-3.5 text-slate-400 mr-2 shrink-0" />
             <input
               type="text"
               placeholder="Tree ID, species or report code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
+              className="bg-transparent text-base sm:text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery("")} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => setSearchQuery("")} className="text-slate-400 hover:text-slate-600 p-1">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
           {/* Health Filter Dropdown / Toggle */}
-          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-md flex items-center gap-1 text-xs">
+          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-md flex flex-wrap items-center gap-1 text-xs max-w-full">
             {(["ALL", "HEALTHY", "MONITOR", "CRITICAL"] as const).map((filter) => (
               <button
                 key={filter}
                 onClick={() => setHealthFilter(filter)}
-                className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold transition-all ${
+                className={`min-h-8 sm:min-h-0 px-2 py-1 rounded-lg font-mono text-xs font-bold transition-all ${
                   healthFilter === filter
                     ? filter === "CRITICAL"
                       ? "bg-red-600 text-white"
@@ -682,12 +682,12 @@ export default function GisMapExplorer({
           </div>
 
           {/* Ward Quick Select Dropdown */}
-          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-2.5 py-1 shadow-md flex items-center gap-1 text-xs">
-            <MapPin className="w-3.5 h-3.5 text-slate-700" />
+          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-2.5 py-1 min-h-10 sm:min-h-0 shadow-md flex items-center gap-1 text-xs max-w-full min-w-0 flex-1 sm:flex-initial">
+            <MapPin className="w-3.5 h-3.5 text-slate-700 shrink-0" />
             <select
               value={selectedWardId}
               onChange={(e) => handleSelectWard(e.target.value)}
-              className="bg-transparent font-medium text-slate-800 text-xs outline-none cursor-pointer"
+              className="bg-transparent font-medium text-slate-800 text-base sm:text-xs outline-none cursor-pointer w-full sm:w-auto truncate"
             >
               {catalogLoading && wards.length === 0 ? (
                 <option value="">Loading…</option>
@@ -706,7 +706,7 @@ export default function GisMapExplorer({
             variant="outline"
             size="sm"
             onClick={() => setIsFullscreen(!isFullscreen)}
-            className="h-9 w-9 p-0 bg-white/95 backdrop-blur-md border-slate-200/90 shadow-md"
+            className="h-10 w-10 sm:h-9 sm:w-9 p-0 bg-white/95 backdrop-blur-md border-slate-200/90 shadow-md shrink-0"
             title="Toggle Fullscreen"
           >
             <Maximize2 className="w-4 h-4 text-slate-700" />
@@ -716,7 +716,7 @@ export default function GisMapExplorer({
 
         {/* Floating Spatial Buffer Analysis Badge */}
         {spatialBufferStats && (
-          <div className="pointer-events-auto bg-slate-950/85 backdrop-blur-md text-white border border-slate-700/80 rounded-xl px-3.5 py-2 shadow-xl flex items-center gap-3 animate-in fade-in-50">
+          <div className="pointer-events-auto bg-slate-950/85 backdrop-blur-md text-white border border-slate-700/80 rounded-xl px-3 py-2 shadow-xl flex flex-wrap items-center gap-2.5 max-w-full animate-in fade-in-50">
             <div className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
               <Crosshair className="w-4 h-4" />
             </div>
@@ -756,7 +756,7 @@ export default function GisMapExplorer({
 
       {/* Hovered Ward Quick Dossier Card */}
       {hoveredWard && (
-        <div className="absolute top-20 right-4 z-20 pointer-events-auto bg-slate-950/90 backdrop-blur-md border border-slate-700/80 text-white rounded-xl p-3 shadow-xl max-w-xs animate-in fade-in-50 font-sans">
+        <div className="hidden sm:block absolute top-20 right-4 z-20 pointer-events-auto bg-slate-950/90 backdrop-blur-md border border-slate-700/80 text-white rounded-xl p-3 shadow-xl max-w-xs animate-in fade-in-50 font-sans">
           <div className="flex items-center justify-between pb-1.5 border-b border-slate-800 mb-2">
             <span className="text-xs font-bold text-slate-200 uppercase tracking-wide">
               {hoveredWard.name}
@@ -790,12 +790,11 @@ export default function GisMapExplorer({
       {/* Main Leaflet Map Viewport Canvas */}
       <div
         ref={mapContainerRef}
-        className="w-full flex-1 relative z-10 bg-slate-950 cursor-grab active:cursor-grabbing"
-        style={{ minHeight: "580px" }}
+        className="w-full flex-1 min-h-80 relative z-10 bg-slate-950 cursor-grab active:cursor-grabbing"
       />
 
       {/* Bottom Telemetry HUD Bar */}
-      <div className="absolute bottom-3 inset-x-3 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200 font-mono bg-slate-950/85 backdrop-blur-md px-4 py-2 rounded-xl border border-slate-800 shadow-xl">
+      <div className="absolute bottom-2 inset-x-2 sm:bottom-3 sm:inset-x-3 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200 font-mono bg-slate-950/85 backdrop-blur-md px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-slate-800 shadow-xl">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span>

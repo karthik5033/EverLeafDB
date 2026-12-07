@@ -63,7 +63,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-transparent flex flex-col font-sans text-slate-900 relative overflow-hidden">
       {/* Minimal Floating Top Bar */}
-      <header className="relative z-10 h-16 px-5 sm:px-8 flex items-center justify-between max-w-6xl w-full mx-auto">
+      <header className="relative z-10 h-16 px-4 sm:px-8 flex items-center justify-between max-w-6xl w-full mx-auto">
         <Link
           href="/"
           className="flex items-center gap-2 hover:opacity-80 transition-opacity"
@@ -78,14 +78,14 @@ export default function LoginPage() {
 
         <Link
           href="/"
-          className="inline-flex items-center justify-center rounded-full bg-white/95 hover:bg-white px-4 py-2 text-xs font-medium text-slate-900 border border-black/5 transition-colors"
+          className="inline-flex items-center justify-center min-h-10 sm:min-h-0 rounded-full bg-white/95 hover:bg-white px-4 py-2 text-xs font-medium text-slate-900 border border-black/5 transition-colors"
         >
           Back to home
         </Link>
       </header>
 
       {/* Centered Login Card */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-6 sm:py-10">
         <div className="w-full max-w-md">
           <div className="text-center mb-6">
             <h1 className="font-serif text-4xl sm:text-[44px] leading-tight tracking-tight text-[#14171a]">
@@ -96,7 +96,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/80 bg-white/98 shadow-[0_24px_70px_-20px_rgba(15,23,42,0.16)] p-6 sm:p-7">
+          <div className="rounded-2xl border border-white/80 bg-white/98 shadow-[0_24px_70px_-20px_rgba(15,23,42,0.16)] p-5 sm:p-7">
             {/* Portal Switcher */}
             <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#f5f5f3] p-1 border border-border mb-6">
               <button
@@ -105,7 +105,7 @@ export default function LoginPage() {
                   setPortal("citizen");
                   setError(null);
                 }}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
+                className={`min-h-10 sm:min-h-0 flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
                   portal === "citizen"
                     ? "bg-white text-slate-950 border border-border"
                     : "text-slate-600 hover:text-slate-950"
@@ -120,7 +120,7 @@ export default function LoginPage() {
                   setPortal("authority");
                   setError(null);
                 }}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
+                className={`min-h-10 sm:min-h-0 flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
                   portal === "authority"
                     ? "bg-white text-slate-950 border border-border"
                     : "text-slate-600 hover:text-slate-950"
@@ -146,7 +146,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors"
+                  className="w-full min-h-11 sm:min-h-10 inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors"
                 >
                   Continue to Citizen Portal
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -166,7 +166,7 @@ export default function LoginPage() {
                   <select
                     value={selectedAuthorityId}
                     onChange={(e) => setSelectedAuthorityId(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                    className="w-full min-h-11 sm:min-h-0 rounded-lg border border-border bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   >
                     <optgroup label="Admin">
                       {ADMIN_USERS.map((u) => (
@@ -197,7 +197,7 @@ export default function LoginPage() {
                     <div className="font-medium text-slate-900">
                       {selectedAuthority.title}
                     </div>
-                    <div className="font-mono text-[11px] text-slate-500">
+                    <div className="font-mono text-[11px] text-slate-500 break-words">
                       {selectedAuthority.email} ·{" "}
                       {selectedAuthority.assigned_ward_name}
                     </div>
@@ -214,14 +214,14 @@ export default function LoginPage() {
                     onChange={(e) => setPasscode(e.target.value)}
                     placeholder="Enter staff password"
                     required
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                    className="w-full min-h-11 sm:min-h-0 rounded-lg border border-border bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors disabled:opacity-50"
+                  className="w-full min-h-11 sm:min-h-10 inline-flex items-center justify-center gap-2 rounded-full bg-[#1e3a42] hover:bg-[#162d33] text-white py-2.5 px-4 text-xs font-medium transition-colors disabled:opacity-50"
                 >
                   {submitting
                     ? "Signing in..."

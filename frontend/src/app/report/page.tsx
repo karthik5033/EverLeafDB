@@ -41,6 +41,7 @@ import {
 import { CitizenShell } from "@/components/CitizenShell";
 import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
 import type { SimilarityAnalysis } from "@/lib/similarity-types";
+import { prepareImageForUpload, appendPreparedUpload } from "@/lib/client-image";
 
 const HAZARD_CATEGORIES: { id: CitizenHazardCategory; label: string; desc: string }[] = [
   { id: "FALLING_BRANCH", label: "Falling / Hanging Bough", desc: "Heavy broken branch dangling precariously over road or pathway." },
@@ -133,22 +134,29 @@ export default function CitizenReportingPage() {
     setUploadError(null);
     try {
       let init: RequestInit;
+      let clientExif: { lat: number; lng: number; capturedAt: string | null } | null = null;
       if (typeof input === "string") {
         init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: input }) };
       } else {
+        const prepared = await prepareImageForUpload(input);
+        clientExif = prepared.exif;
         const formData = new FormData();
-        formData.append("file", input);
+        appendPreparedUpload(formData, prepared);
         init = { method: "POST", body: formData };
       }
       const res = await fetch("/api/reports/upload", init);
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setUploadError(data.error || "Failed to upload image.");
+      if (res.status === 413) {
+        setUploadError("Photo is too large to upload (4.5 MB limit). Please choose a smaller photo or take another.");
+        return null;
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setUploadError(data?.error || "Failed to upload image.");
         return null;
       }
       setPhotoUrl(data.url);
       setPhotoBlobId(data.blob_id ?? null);
-      setPhotoExifGps(data.exif_gps ?? null);
+      setPhotoExifGps(data.exif_gps ?? clientExif ?? null);
       setUploadInfo(
         `Stored in PostgreSQL image_blobs · ${data.mime_type} · ${data.size_kb} KB${data.deduplicated ? " · identical image already stored, reused" : ""}`
       );
@@ -467,9 +475,9 @@ export default function CitizenReportingPage() {
             </p>
           </div>
 
-        <div className="flex items-center gap-2">
-          <Link href="/report/track">
-            <Button variant="outline" className="gap-2 rounded-full">
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <Link href="/report/track" className="w-full sm:w-auto">
+            <Button variant="outline" className="w-full sm:w-auto gap-2 rounded-full">
               <Search className="w-4 h-4 text-slate-600" />
               Track Existing Report
             </Button>
@@ -497,8 +505,8 @@ export default function CitizenReportingPage() {
                   <span className="text-xs uppercase font-semibold text-slate-500 tracking-wider">
                     Your Municipal Tracking Code
                   </span>
-                  <div className="flex items-center justify-center gap-3 mt-1 mb-2">
-                    <span className="text-3xl font-mono font-bold text-slate-900 tracking-wider">
+                  <div className="flex flex-wrap items-center justify-center gap-3 mt-1 mb-2">
+                    <span className="text-2xl sm:text-3xl font-mono font-bold text-slate-900 tracking-wider break-all">
                       {submittedReport.tracking_code}
                     </span>
                     <Button
@@ -516,7 +524,7 @@ export default function CitizenReportingPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 bg-white rounded-lg border border-slate-200">
                     <span className="text-slate-500 block">Assigned Ward:</span>
                     <span className="font-semibold text-slate-900 mt-0.5 block">
@@ -584,7 +592,7 @@ export default function CitizenReportingPage() {
                     <label className="text-xs font-medium text-slate-700 block mb-1">
                       Paste Image Link:
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <Input
                         type="url"
                         placeholder="https://example.com/tree-photo.jpg"
@@ -598,14 +606,14 @@ export default function CitizenReportingPage() {
                           setUploadInfo(null);
                           setUploadError(null);
                         }}
-                        className="text-sm font-mono"
+                        className="text-base sm:text-sm font-mono"
                       />
                       <Button
                         type="button"
                         variant="outline"
                         disabled={!imageLink.trim() || isUploadingImage || linkPreviewFailed || !!photoUrl}
                         onClick={() => uploadEvidence(imageLink.trim())}
-                        className="shrink-0"
+                        className="shrink-0 w-full sm:w-auto"
                       >
                         <Upload className="w-3.5 h-3.5 mr-1.5" />
                         {isUploadingImage ? "Uploading..." : photoUrl ? "Uploaded" : "Upload"}
@@ -617,24 +625,45 @@ export default function CitizenReportingPage() {
                     <label className="text-xs font-medium text-slate-700 block mb-1.5">
                       Or Upload from Device:
                     </label>
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-800 cursor-pointer w-fit">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{isUploadingImage ? "Uploading..." : "Choose Image (JPEG, PNG, WebP)"}</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        disabled={isUploadingImage}
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = "";
-                          if (f) {
-                            setImageLink("");
-                            uploadEvidence(f);
-                          }
-                        }}
-                      />
-                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center justify-center gap-2 min-h-10 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-800 cursor-pointer w-full sm:w-fit">
+                        <Upload className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isUploadingImage ? "Uploading..." : "Choose Image (JPEG, PNG, WebP)"}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={isUploadingImage}
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = "";
+                            if (f) {
+                              setImageLink("");
+                              uploadEvidence(f);
+                            }
+                          }}
+                        />
+                      </label>
+                      <label className="inline-flex items-center justify-center gap-2 min-h-10 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-800 cursor-pointer w-full sm:w-fit">
+                        <Camera className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isUploadingImage ? "Uploading..." : "Take Photo"}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          capture="environment"
+                          disabled={isUploadingImage}
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = "";
+                            if (f) {
+                              setImageLink("");
+                              uploadEvidence(f);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   {(photoUrl || imageLink.trim()) && (
@@ -701,17 +730,17 @@ export default function CitizenReportingPage() {
               {/* Spatial Location Card */}
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <CardTitle className="text-lg flex items-center gap-2 text-slate-900">
-                        <MapPin className="w-5 h-5 text-slate-700" />
-                        2. Hazard Location & Spatial Ward Routing
+                        <MapPin className="w-5 h-5 text-slate-700 shrink-0" />
+                        2. Hazard Location &amp; Spatial Ward Routing
                       </CardTitle>
                       <CardDescription className="text-xs text-slate-500">
                         Coordinates are analyzed via PostGIS ST_Contains to route directly to the local ward office.
                       </CardDescription>
                     </div>
-                    <Badge variant="outline" className="border-[#dce8eb] bg-[#f4f8f9] text-slate-800 font-mono text-xs whitespace-nowrap">
+                    <Badge variant="outline" className="border-[#dce8eb] bg-[#f4f8f9] text-slate-800 font-mono text-xs whitespace-normal sm:whitespace-nowrap text-left w-fit">
                       {latitude === null || longitude === null
                         ? "Ward: pick location"
                         : !assignedWard
@@ -731,7 +760,7 @@ export default function CitizenReportingPage() {
                         variant="outline"
                         onClick={handleDetectLocation}
                         disabled={isLocating}
-                        className="text-xs h-7 gap-1 rounded-full"
+                        className="text-xs min-h-10 sm:h-7 gap-1 rounded-full"
                       >
                         <Compass className={`w-3.5 h-3.5 ${isLocating ? "animate-spin" : ""}`} />
                         {isLocating ? "Detecting GPS..." : "Detect Current GPS"}
@@ -742,7 +771,7 @@ export default function CitizenReportingPage() {
                           size="sm"
                           variant="outline"
                           onClick={handleUsePhotoLocation}
-                          className="text-xs h-7 gap-1 rounded-full"
+                          className="text-xs min-h-10 sm:h-7 gap-1 rounded-full"
                         >
                           <MapPin className="w-3.5 h-3.5" />
                           Use photo&apos;s location
@@ -776,7 +805,7 @@ export default function CitizenReportingPage() {
                           setLocationAccuracyM(null);
                         }}
                         required
-                        className="font-mono text-sm"
+                        className="font-mono text-base sm:text-sm"
                       />
                     </div>
                     <div>
@@ -796,7 +825,7 @@ export default function CitizenReportingPage() {
                           setLocationAccuracyM(null);
                         }}
                         required
-                        className="font-mono text-sm"
+                        className="font-mono text-base sm:text-sm"
                       />
                     </div>
                     <div>
@@ -809,7 +838,7 @@ export default function CitizenReportingPage() {
                           value={addressLandmark}
                           onChange={(e) => setAddressLandmark(e.target.value)}
                           required
-                          className="text-sm"
+                          className="text-base sm:text-sm"
                         />
                         <Button
                           type="button"
@@ -818,7 +847,7 @@ export default function CitizenReportingPage() {
                           onClick={handleLookupAddress}
                           disabled={isLocating}
                           title="Fetch latitude & longitude for this address"
-                          className="shrink-0 h-9 px-2.5 text-xs"
+                          className="shrink-0 h-10 w-10 sm:h-9 sm:w-auto px-2.5 text-xs"
                         >
                           <Search className="w-3.5 h-3.5" />
                         </Button>
@@ -868,7 +897,7 @@ export default function CitizenReportingPage() {
                     <label className="text-xs font-medium text-slate-700 block mb-1.5">
                       Estimated Urgency Level:
                     </label>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {(["LOW", "MODERATE", "HIGH", "EMERGENCY"] as CitizenUrgencyLevel[]).map((level) => {
                         const colors: Record<CitizenUrgencyLevel, string> = {
                           LOW: "hover:border-slate-400 text-slate-700",
@@ -887,7 +916,7 @@ export default function CitizenReportingPage() {
                             key={level}
                             type="button"
                             onClick={() => setUrgencyLevel(level)}
-                            className={`py-2 px-3 text-xs rounded-lg border text-center transition-all ${
+                            className={`min-h-10 py-2 px-3 text-xs rounded-lg border text-center transition-all ${
                               urgencyLevel === level ? activeColors[level] : `bg-white border-slate-200 ${colors[level]}`
                             }`}
                           >
@@ -909,7 +938,7 @@ export default function CitizenReportingPage() {
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       required
-                      className="text-sm"
+                      className="text-base sm:text-sm"
                     />
                   </div>
                 </CardContent>
@@ -937,7 +966,7 @@ export default function CitizenReportingPage() {
                         placeholder="e.g. Ramesh Kumar"
                         value={reporterName}
                         onChange={(e) => setReporterName(e.target.value)}
-                        className="text-sm"
+                        className="text-base sm:text-sm"
                       />
                     </div>
                     <div>
@@ -948,7 +977,7 @@ export default function CitizenReportingPage() {
                         placeholder="+91-9876543210"
                         value={reporterPhone}
                         onChange={(e) => setReporterPhone(e.target.value)}
-                        className="text-sm font-mono"
+                        className="text-base sm:text-sm font-mono"
                       />
                     </div>
                     <div>
@@ -960,7 +989,7 @@ export default function CitizenReportingPage() {
                         placeholder="citizen@example.com"
                         value={reporterEmail}
                         onChange={(e) => setReporterEmail(e.target.value)}
-                        className="text-sm"
+                        className="text-base sm:text-sm"
                       />
                     </div>
                   </div>
@@ -976,16 +1005,16 @@ export default function CitizenReportingPage() {
               )}
 
               {/* Submit Action */}
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <Link href="/report/track">
-                  <Button variant="ghost" type="button" className="text-slate-600">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2">
+                <Link href="/report/track" className="w-full sm:w-auto">
+                  <Button variant="ghost" type="button" className="w-full sm:w-auto text-slate-600">
                     Cancel
                   </Button>
                 </Link>
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="bg-slate-900 hover:bg-slate-800 text-white px-8 gap-2 shadow-sm font-medium"
+                  className="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white px-8 gap-2 shadow-sm font-medium min-h-11 sm:min-h-10"
                 >
                   <Send className="w-4 h-4" />
                   {isSubmitting ? "Routing Report..." : "Submit Hazard Report"}

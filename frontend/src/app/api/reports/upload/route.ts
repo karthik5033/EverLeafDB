@@ -9,7 +9,7 @@ import {
   resolveCaptureProvenance,
   storeImageBlob,
 } from "@/lib/pg/images";
-import { readExifGps } from "@/lib/exif-gps";
+import { exifFromForm, readExifGps } from "@/lib/exif-gps";
 
 // Citizen evidence photos: accepts a file ("file") or a public image link ("url"),
 // verifies + re-encodes the bytes, and stores them in PostgreSQL image_blobs.
@@ -78,6 +78,7 @@ export async function POST(request: NextRequest) {
     let mime: string;
     let source: "file" | "url";
     let deviceCapture: { lat: number; lng: number; accuracyM: number | null } | null = null;
+    let clientExif: ReturnType<typeof exifFromForm> = null;
 
     if (contentType.toLowerCase().includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -93,6 +94,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: parsedDevice.error }, { status: 400 });
       }
       deviceCapture = parsedDevice.device;
+      clientExif = exifFromForm(formData);
       bytes = Buffer.from(await file.arrayBuffer());
       mime = file.type.toLowerCase();
       source = "file";
@@ -106,7 +108,7 @@ export async function POST(request: NextRequest) {
       source = "url";
     }
 
-    const exifGps = readExifGps(new Uint8Array(bytes));
+    const exifGps = readExifGps(new Uint8Array(bytes)) ?? clientExif;
     const capture = resolveCaptureProvenance(exifGps, deviceCapture);
 
     // Hosts often send a generic content-type; the signature check in prepareUploadedImage is what matters.

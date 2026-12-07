@@ -310,8 +310,8 @@ export default function SupervisorConsolePage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 max-w-6xl mx-auto space-y-6">
-        <div className="flex items-center justify-between border-b border-border pb-4">
+      <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <h1 className="text-2xl text-slate-900">Supervisor Console</h1>
             <p className="text-xs text-slate-500 mt-1">
@@ -349,14 +349,14 @@ export default function SupervisorConsolePage() {
         </div>
 
         <Tabs defaultValue="queue" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="queue">Unassigned Queue ({reports.length + alerts.length})</TabsTrigger>
-            <TabsTrigger value="active">Active Work Orders ({activeOrders.length})</TabsTrigger>
-            <TabsTrigger value="review">Verify &amp; Close ({reviewOrders.length})</TabsTrigger>
-            <TabsTrigger value="escalations">
+          <TabsList className="w-full justify-start overflow-x-auto no-scrollbar h-auto min-h-10 max-w-full">
+            <TabsTrigger value="queue" className="min-h-9 shrink-0">Unassigned Queue ({reports.length + alerts.length})</TabsTrigger>
+            <TabsTrigger value="active" className="min-h-9 shrink-0">Active Work Orders ({activeOrders.length})</TabsTrigger>
+            <TabsTrigger value="review" className="min-h-9 shrink-0">Verify &amp; Close ({reviewOrders.length})</TabsTrigger>
+            <TabsTrigger value="escalations" className="min-h-9 shrink-0">
               Escalations &amp; Overdue ({escalatedReports.length + overdueOrders.length})
             </TabsTrigger>
-            <TabsTrigger value="resolved">
+            <TabsTrigger value="resolved" className="min-h-9 shrink-0">
               Resolved &rarr; Sent up to Admin ({resolvedReports.length})
             </TabsTrigger>
           </TabsList>
@@ -528,25 +528,27 @@ export default function SupervisorConsolePage() {
                         <TableCell className="text-xs text-slate-600 max-w-sm">
                           {o.completion_notes || "No completion notes provided."}
                         </TableCell>
-                        <TableCell className="text-right space-x-2">
-                          <Button
-                            size="sm"
-                            onClick={() => handleReview(o.order_id, "approve")}
-                            disabled={submitting}
-                          >
-                            Approve
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSendBackOrder(o);
-                              setReviewComment("");
-                            }}
-                            disabled={submitting}
-                          >
-                            Send Back
-                          </Button>
+                        <TableCell className="text-right">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => handleReview(o.order_id, "approve")}
+                              disabled={submitting}
+                            >
+                              Approve
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSendBackOrder(o);
+                                setReviewComment("");
+                              }}
+                              disabled={submitting}
+                            >
+                              Send Back
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
@@ -709,7 +711,7 @@ export default function SupervisorConsolePage() {
                   <select
                     value={selectedTreeId}
                     onChange={(e) => setSelectedTreeId(e.target.value)}
-                    className="w-full rounded-md border border-border px-2.5 py-2 bg-white text-xs"
+                    className="w-full min-h-10 sm:min-h-0 rounded-md border border-border px-2.5 py-2 bg-white text-base sm:text-xs"
                   >
                     <option value="">Nearest tree in ward</option>
                     {treesInWard.map((t) => (
@@ -728,7 +730,7 @@ export default function SupervisorConsolePage() {
                 <select
                   value={selectedInspectorId}
                   onChange={(e) => setSelectedInspectorId(e.target.value)}
-                  className="w-full rounded-md border border-border px-2.5 py-2 bg-white text-xs"
+                  className="w-full min-h-10 sm:min-h-0 rounded-md border border-border px-2.5 py-2 bg-white text-base sm:text-xs"
                 >
                   {inspectorOptions.map((i) => (
                     <option key={i.user_id} value={i.user_id}>
@@ -738,13 +740,13 @@ export default function SupervisorConsolePage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">Priority</label>
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value)}
-                    className="w-full rounded-md border border-border px-2.5 py-2 bg-white text-xs"
+                    className="w-full min-h-10 sm:min-h-0 rounded-md border border-border px-2.5 py-2 bg-white text-base sm:text-xs"
                   >
                     <option value="LOW">LOW</option>
                     <option value="STANDARD">STANDARD</option>
@@ -759,7 +761,7 @@ export default function SupervisorConsolePage() {
                     type="date"
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
-                    className="h-9 text-xs"
+                    className="h-10 sm:h-9 text-base sm:text-xs"
                   />
                 </div>
               </div>
@@ -770,7 +772,7 @@ export default function SupervisorConsolePage() {
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="text-xs"
+                  className="text-base sm:text-xs"
                 />
               </div>
             </div>
@@ -799,7 +801,7 @@ export default function SupervisorConsolePage() {
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 placeholder="Explain what needs follow-up..."
-                className="text-xs"
+                className="text-base sm:text-xs"
               />
             </div>
             <DialogFooter>

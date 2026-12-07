@@ -241,8 +241,8 @@ export default function AdminStaffPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 max-w-6xl mx-auto space-y-6">
-        <div className="flex items-center justify-between border-b border-border pb-4">
+      <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <h1 className="text-2xl text-slate-900">Staff &amp; Command Hierarchy</h1>
             <p className="text-xs text-slate-500 mt-1">
@@ -265,9 +265,9 @@ export default function AdminStaffPage() {
           <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-slate-50">
             <div>
               <div className="text-xs text-slate-500">Level 1 · City Authority</div>
-              <div className="text-sm font-medium text-slate-900">
+              <div className="text-sm font-medium text-slate-900 break-words">
                 {admin?.full_name || "Dr. S. Ramanathan"}{" "}
-                <span className="font-mono text-xs text-slate-500">({admin?.email || "admin@everleaf.gov.in"})</span>
+                <span className="font-mono text-xs text-slate-500 break-all">({admin?.email || "admin@everleaf.gov.in"})</span>
               </div>
             </div>
             <div className="text-xs font-mono text-slate-700">
@@ -292,14 +292,14 @@ export default function AdminStaffPage() {
                 return (
                   <div key={sup.user_id} className="p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-xs text-slate-500">Level 2 · Zone Supervisor ({zoneName})</div>
-                        <div className="text-sm font-medium text-slate-900">
+                        <div className="text-sm font-medium text-slate-900 break-words">
                           {sup.full_name || sup.username}{" "}
-                          <span className="font-mono text-xs text-slate-500">({sup.email})</span>
+                          <span className="font-mono text-xs text-slate-500 break-all">({sup.email})</span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4">
+                      <div className="flex flex-wrap items-center gap-3">
                         <div className="text-xs font-mono text-slate-700">
                           Open: {zr?.open_count ?? 0} · Resolved: {zr?.resolved_count ?? 0} · Escalated: {zr?.escalated_count ?? 0}
                           {zr?.avg_resolution_hours != null ? ` · Avg ${zr.avg_resolution_hours}h` : ""}
@@ -310,7 +310,7 @@ export default function AdminStaffPage() {
                       </div>
                     </div>
 
-                    <div className="ml-4 border-l border-border pl-4">
+                    <div className="sm:ml-4 sm:border-l border-border sm:pl-4 overflow-x-auto">
                       <Table>
                         <TableHeader>
                           <TableRow>
@@ -371,7 +371,7 @@ export default function AdminStaffPage() {
 
         {/* Escalated to City Queue */}
         <div className="bg-white border border-border rounded-lg overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
+          <div className="px-4 py-2.5 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-700">Escalated to City ({escalatedReports.length})</span>
             <span className="text-[11px] text-slate-500">SLA-breached reports requiring city admin intervention</span>
           </div>
@@ -441,7 +441,7 @@ export default function AdminStaffPage() {
                 return (
                   <label
                     key={w.ward_id}
-                    className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50"
+                    className="flex items-center gap-3 px-3 py-2.5 min-h-10 text-xs cursor-pointer hover:bg-slate-50"
                   >
                     <input
                       type="checkbox"
@@ -481,7 +481,7 @@ export default function AdminStaffPage() {
                 <select
                   value={reassignInspectorId}
                   onChange={(e) => setReassignInspectorId(e.target.value)}
-                  className="w-full rounded-md border border-border px-2.5 py-2 bg-white text-xs"
+                  className="w-full min-h-10 sm:min-h-0 rounded-md border border-border px-2.5 py-2 bg-white text-base sm:text-xs"
                 >
                   {inspectors.map((i) => (
                     <option key={i.user_id} value={i.user_id}>
@@ -497,7 +497,7 @@ export default function AdminStaffPage() {
                   value={reassignNotes}
                   onChange={(e) => setReassignNotes(e.target.value)}
                   placeholder="Instructions for reassigned inspector..."
-                  className="text-xs"
+                  className="text-base sm:text-xs"
                 />
               </div>
             </div>
@@ -526,7 +526,7 @@ export default function AdminStaffPage() {
                 <select
                   value={closeStatus}
                   onChange={(e) => setCloseStatus(e.target.value as "RESOLVED" | "REJECTED")}
-                  className="w-full rounded-md border border-border px-2.5 py-2 bg-white text-xs"
+                  className="w-full min-h-10 sm:min-h-0 rounded-md border border-border px-2.5 py-2 bg-white text-base sm:text-xs"
                 >
                   <option value="RESOLVED">RESOLVED</option>
                   <option value="REJECTED">REJECTED</option>
@@ -539,7 +539,7 @@ export default function AdminStaffPage() {
                   value={closeSummary}
                   onChange={(e) => setCloseSummary(e.target.value)}
                   placeholder="Enter final city admin resolution note..."
-                  className="text-xs"
+                  className="text-base sm:text-xs"
                 />
               </div>
             </div>

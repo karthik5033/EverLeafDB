@@ -208,7 +208,7 @@ export default function WorkOrdersKanbanPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-5 pb-12">
+      <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-5 pb-12">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-5">
           <div>
@@ -227,7 +227,7 @@ export default function WorkOrdersKanbanPage() {
               size="sm"
               onClick={fetchBoardData}
               disabled={loading}
-              className="gap-1.5 rounded-full px-4 h-8 text-xs"
+              className="gap-1.5 rounded-full px-4 h-10 sm:h-8 text-xs w-full sm:w-auto"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh Board
@@ -237,7 +237,7 @@ export default function WorkOrdersKanbanPage() {
 
         {/* Flat Overview Summary Strip */}
         {boardData && (
-          <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-5 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x md:divide-[#dce8eb]">
+          <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-0 md:divide-x md:divide-[#dce8eb]">
             <div className="md:pr-5">
               <div className="text-xs text-slate-500">Total Managed</div>
               <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
@@ -273,13 +273,13 @@ export default function WorkOrdersKanbanPage() {
         )}
 
         {/* Filter and Search Bar */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-white/80 backdrop-blur-sm p-3 rounded-2xl border border-white/90">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white/80 backdrop-blur-sm p-3 rounded-2xl border border-white/90">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             {/* Crew Filter */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground font-medium">Crew:</span>
+            <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto">
+              <span className="text-muted-foreground font-medium shrink-0">Crew:</span>
               <Select value={selectedCrew} onValueChange={setSelectedCrew}>
-                <SelectTrigger className="w-[180px] h-8 text-xs bg-background">
+                <SelectTrigger className="w-full sm:w-[180px] h-10 sm:h-8 text-base sm:text-xs bg-background">
                   <SelectValue placeholder="All Crews" />
                 </SelectTrigger>
                 <SelectContent>
@@ -294,10 +294,10 @@ export default function WorkOrdersKanbanPage() {
             </div>
 
             {/* Ward Filter */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground font-medium">Ward:</span>
+            <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto">
+              <span className="text-muted-foreground font-medium shrink-0">Ward:</span>
               <Select value={selectedWard} onValueChange={setSelectedWard}>
-                <SelectTrigger className="w-[170px] h-8 text-xs bg-background">
+                <SelectTrigger className="w-full sm:w-[170px] h-10 sm:h-8 text-base sm:text-xs bg-background">
                   <SelectValue placeholder="All Wards" />
                 </SelectTrigger>
                 <SelectContent>
@@ -318,10 +318,10 @@ export default function WorkOrdersKanbanPage() {
             </div>
 
             {/* Priority Filter */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground font-medium">Priority:</span>
+            <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto">
+              <span className="text-muted-foreground font-medium shrink-0">Priority:</span>
               <Select value={selectedPriority} onValueChange={setSelectedPriority}>
-                <SelectTrigger className="w-[130px] h-8 text-xs bg-background">
+                <SelectTrigger className="w-full sm:w-[130px] h-10 sm:h-8 text-base sm:text-xs bg-background">
                   <SelectValue placeholder="All Priorities" />
                 </SelectTrigger>
                 <SelectContent>
@@ -337,13 +337,13 @@ export default function WorkOrdersKanbanPage() {
 
           {/* Text Search Input */}
           <div className="relative w-full md:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-3 sm:top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               type="text"
               placeholder="Search order ID, tree tag, species..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 h-8 text-xs bg-background"
+              className="pl-8 h-10 sm:h-8 text-base sm:text-xs bg-background"
             />
           </div>
         </div>
@@ -402,7 +402,7 @@ export default function WorkOrdersKanbanPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+                            className="h-10 w-10 sm:h-7 sm:w-7 text-muted-foreground hover:text-foreground shrink-0"
                             onClick={() => openDetailsModal(item)}
                           >
                             <Eye className="h-3.5 w-3.5" />
@@ -462,7 +462,7 @@ export default function WorkOrdersKanbanPage() {
                               size="sm"
                               disabled={actionLoading}
                               onClick={() => handleTransition(item.order_id, "IN_PROGRESS")}
-                              className="w-full h-8 text-xs font-medium bg-[#1e3a42] hover:bg-[#162d33] text-white rounded-full gap-1.5"
+                              className="w-full h-10 sm:h-8 text-xs font-medium bg-[#1e3a42] hover:bg-[#162d33] text-white rounded-full gap-1.5"
                             >
                               <Play className="h-3.5 w-3.5" />
                               Start Work
@@ -476,7 +476,7 @@ export default function WorkOrdersKanbanPage() {
                                 variant="outline"
                                 disabled={actionLoading}
                                 onClick={() => handleTransition(item.order_id, "PENDING")}
-                                className="h-8 text-xs font-medium px-2.5 text-muted-foreground hover:text-foreground"
+                                className="h-10 sm:h-8 text-xs font-medium px-2.5 text-muted-foreground hover:text-foreground"
                               >
                                 <RotateCcw className="h-3 w-3 mr-1" />
                                 Hold
@@ -485,7 +485,7 @@ export default function WorkOrdersKanbanPage() {
                                 size="sm"
                                 disabled={actionLoading}
                                 onClick={() => handleTransition(item.order_id, "COMPLETED")}
-                                className="flex-1 h-8 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white gap-1"
+                                className="flex-1 h-10 sm:h-8 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white gap-1"
                               >
                                 <Check className="h-3.5 w-3.5" />
                                 Complete
@@ -499,7 +499,7 @@ export default function WorkOrdersKanbanPage() {
                               variant="outline"
                               disabled={actionLoading}
                               onClick={() => handleTransition(item.order_id, "IN_PROGRESS")}
-                              className="w-full h-8 text-xs font-medium border-border/60 hover:bg-muted text-muted-foreground gap-1.5"
+                              className="w-full h-10 sm:h-8 text-xs font-medium border-border/60 hover:bg-muted text-muted-foreground gap-1.5"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               Reopen Case
@@ -512,7 +512,7 @@ export default function WorkOrdersKanbanPage() {
                               variant="outline"
                               disabled={actionLoading}
                               onClick={() => handleTransition(item.order_id, "PENDING")}
-                              className="w-full h-8 text-xs font-medium border-border/60 hover:bg-muted text-muted-foreground gap-1.5"
+                              className="w-full h-10 sm:h-8 text-xs font-medium border-border/60 hover:bg-muted text-muted-foreground gap-1.5"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               Reactivate Order
@@ -535,9 +535,9 @@ export default function WorkOrdersKanbanPage() {
           {activeItem && (
             <>
               <DialogHeader>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-base font-bold text-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="font-mono text-sm sm:text-base font-bold text-foreground break-all">
                       {activeItem.order_id}
                     </span>
                     {getPriorityBadge(activeItem.priority)}
@@ -553,7 +553,7 @@ export default function WorkOrdersKanbanPage() {
 
               <div className="space-y-4 py-2 text-xs">
                 {/* Botanical & Tree Info */}
-                <div className="bg-muted/40 p-3 rounded-lg border border-border/40 grid grid-cols-2 gap-2 text-[11px]">
+                <div className="bg-muted/40 p-3 rounded-lg border border-border/40 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div>
                     <span className="text-muted-foreground block">Specimen Tag:</span>
                     <span className="font-mono font-bold text-foreground">{activeItem.tree_tag}</span>
@@ -626,7 +626,7 @@ export default function WorkOrdersKanbanPage() {
                 </div>
               </div>
 
-              <DialogFooter className="flex flex-row items-center justify-between sm:justify-between w-full">
+              <DialogFooter className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between sm:justify-between gap-2 w-full">
                 <Button
                   variant="outline"
                   size="sm"

@@ -123,7 +123,7 @@ export default function DatabaseExplorerPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-[1500px] w-full mx-auto space-y-6 pb-20">
+      <div className="p-4 sm:p-6 md:p-8 max-w-[1500px] w-full mx-auto space-y-6 pb-20">
         {/* Header */}
         <div className="pb-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
@@ -135,14 +135,14 @@ export default function DatabaseExplorerPage() {
             </p>
           </div>
 
-          <div className="inline-flex rounded-full bg-white/80 p-1 border border-white/90">
+          <div className="inline-flex flex-wrap sm:flex-nowrap w-full sm:w-auto rounded-2xl sm:rounded-full bg-white/80 p-1 border border-white/90 gap-1">
             <button
               type="button"
               onClick={() => {
                 setActiveTab("tables");
                 setSearch("");
               }}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              className={`min-h-10 sm:min-h-0 flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 activeTab === "tables"
                   ? "bg-[#1e3a42] text-white"
                   : "text-slate-600 hover:text-slate-950"
@@ -157,7 +157,7 @@ export default function DatabaseExplorerPage() {
                 setActiveTab("images");
                 setSearch("");
               }}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              className={`min-h-10 sm:min-h-0 flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 activeTab === "images"
                   ? "bg-[#1e3a42] text-white"
                   : "text-slate-600 hover:text-slate-950"
@@ -182,7 +182,7 @@ export default function DatabaseExplorerPage() {
                   ? `Filter rows in ${activeTable}...`
                   : "Search images by ID, name, species, tracking code or category..."
               }
-              className="w-full rounded-xl border border-[#dce8eb] bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#1e3a42]"
+              className="w-full min-h-10 sm:min-h-0 rounded-xl border border-[#dce8eb] bg-white pl-9 pr-3 py-2 text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#1e3a42]"
             />
           </div>
 
@@ -193,7 +193,7 @@ export default function DatabaseExplorerPage() {
                   key={cat}
                   type="button"
                   onClick={() => setImageCategory(cat)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                  className={`min-h-10 sm:min-h-0 px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
                     imageCategory === cat
                       ? "bg-[#1e3a42] text-white"
                       : "bg-[#f4f8f9] text-slate-600 border border-[#dce8eb] hover:text-slate-950"
@@ -209,37 +209,39 @@ export default function DatabaseExplorerPage() {
         {activeTab === "tables" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Table Selector */}
-            <div className="lg:col-span-3 rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-3 space-y-1">
-              <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400">
+            <div className="lg:col-span-3 rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-3 space-y-2">
+              <div className="px-2.5 py-1 text-[11px] font-medium text-slate-400">
                 Physical Tables
               </div>
-              {tables.map((t) => (
-                <button
-                  key={t.name}
-                  type="button"
-                  onClick={() => setActiveTable(t.name)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
-                    activeTable === t.name
-                      ? "bg-[#1e3a42] text-white font-medium"
-                      : "text-slate-700 hover:bg-[#f4f8f9]"
-                  }`}
-                >
-                  <span className="font-mono truncate">{t.name}</span>
-                  <span
-                    className={`font-mono text-[11px] ${
-                      activeTable === t.name ? "text-white/80" : "text-slate-400"
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5">
+                {tables.map((t) => (
+                  <button
+                    key={t.name}
+                    type="button"
+                    onClick={() => setActiveTable(t.name)}
+                    className={`w-full min-h-10 lg:min-h-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs transition-colors ${
+                      activeTable === t.name
+                        ? "bg-[#1e3a42] text-white font-medium"
+                        : "text-slate-700 hover:bg-[#f4f8f9]"
                     }`}
                   >
-                    {t.row_count}
-                  </span>
-                </button>
-              ))}
+                    <span className="font-mono truncate">{t.name}</span>
+                    <span
+                      className={`font-mono text-[11px] shrink-0 ${
+                        activeTable === t.name ? "text-white/80" : "text-slate-400"
+                      }`}
+                    >
+                      {t.row_count}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Active Table Grid */}
-            <div className="lg:col-span-9 space-y-4">
+            <div className="lg:col-span-9 min-w-0 space-y-4">
               <div className="rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 overflow-hidden">
-                <div className="px-4 py-3 border-b border-[#e5eef0] bg-[#f4f8f9]/80 flex items-center justify-between text-xs">
+                <div className="px-4 py-3 border-b border-[#e5eef0] bg-[#f4f8f9]/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-mono font-semibold text-slate-900">
                     {activeTable}
                   </span>

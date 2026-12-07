@@ -100,3 +100,18 @@ export function haversineMetres(aLat: number, aLng: number, bLat: number, bLng: 
   const h = Math.sin(r(bLat - aLat) / 2) ** 2 + Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(r(bLng - aLng) / 2) ** 2;
   return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
 }
+
+/**
+ * EXIF GPS that the browser read from the original photo before shrinking it to fit the upload
+ * limit (canvas re-encoding drops EXIF). Same trust level as the raw bytes: both come from the client.
+ * Fields: exif_lat, exif_lng, optional exif_time ("YYYY-MM-DDTHH:MM:SS").
+ */
+export function exifFromForm(form: FormData): ExifGps | null {
+  const lat = Number(form.get("exif_lat"));
+  const lng = Number(form.get("exif_lng"));
+  if (!form.get("exif_lat") || !form.get("exif_lng") || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+  const t = form.get("exif_time");
+  const capturedAt = typeof t === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(t) ? t : null;
+  return { lat, lng, capturedAt };
+}

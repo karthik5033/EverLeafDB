@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "refresh-ward-health": {
+      "schedule": "0 * * * *",
+      "path": "/api/cron/refresh-views",
+      "requestMethod": "GET"
+    }
+  }
+}

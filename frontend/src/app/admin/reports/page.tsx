@@ -84,7 +84,7 @@ export default function AdminReportsHistoryPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-[1500px] w-full min-w-0 mx-auto space-y-5 pb-20">
+      <div className="p-4 sm:p-6 md:p-8 max-w-[1500px] w-full min-w-0 mx-auto space-y-5 pb-20">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
           <div>
             <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-slate-950">
@@ -115,7 +115,7 @@ export default function AdminReportsHistoryPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tracking code, landmark, reporter, or description"
-            className="w-full sm:w-80 rounded border border-border bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            className="w-full sm:w-80 min-h-10 sm:min-h-0 rounded border border-border bg-white px-3 py-1.5 text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900"
           />
           <select
             value={statusFilter}
@@ -123,7 +123,7 @@ export default function AdminReportsHistoryPage() {
               setLoading(true);
               setStatusFilter(e.target.value as "ALL" | CitizenReportStatus);
             }}
-            className="rounded border border-border bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            className="w-full sm:w-auto min-h-10 sm:min-h-0 rounded border border-border bg-white px-2.5 py-1.5 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
           >
             {STATUS_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>
@@ -133,7 +133,7 @@ export default function AdminReportsHistoryPage() {
           </select>
           <button
             type="submit"
-            className="rounded border border-border bg-white px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-50"
+            className="min-h-10 sm:min-h-0 flex-1 sm:flex-initial rounded border border-border bg-white px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-50"
           >
             Filter
           </button>
@@ -143,7 +143,7 @@ export default function AdminReportsHistoryPage() {
               setLoading(true);
               setRefreshTick((t) => t + 1);
             }}
-            className="rounded border border-border bg-white px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+            className="min-h-10 sm:min-h-0 flex-1 sm:flex-initial rounded border border-border bg-white px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
           >
             Refresh
           </button>
@@ -226,7 +226,7 @@ export default function AdminReportsHistoryPage() {
                         onChange={(e) =>
                           handleStatusChange(report.report_id, e.target.value as CitizenReportStatus)
                         }
-                        className="rounded-lg border border-[#dce8eb] bg-white px-2 py-1 font-mono text-[11px] text-slate-900 disabled:opacity-50"
+                        className="min-h-10 sm:min-h-0 rounded-lg border border-[#dce8eb] bg-white px-2 py-1 font-mono text-base sm:text-[11px] text-slate-900 disabled:opacity-50"
                       >
                         {STATUS_OPTIONS.filter((s) => s !== "ALL").map((statusOpt) => (
                           <option key={statusOpt} value={statusOpt}>

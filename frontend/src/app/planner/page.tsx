@@ -539,7 +539,7 @@ export default function HybridQueryPlannerPage() {
 
   return (
     <DashboardShell>
-      <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
+      <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 pb-20">
         {/* 1. Header */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div className="max-w-4xl">
@@ -553,14 +553,14 @@ export default function HybridQueryPlannerPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
             {runs.length > 1 && (
               <select
                 aria-label="Select benchmark run"
                 value={selectedRunId}
                 onChange={(e) => handleRefresh(e.target.value)}
                 disabled={loading || runningBench}
-                className="h-8 rounded-full border border-input bg-white px-3 text-xs text-slate-700"
+                className="h-10 sm:h-8 max-w-full rounded-full border border-input bg-white px-3 text-base sm:text-xs text-slate-700"
               >
                 {runs.map((r) => (
                   <option key={r.run_id} value={r.run_id}>
@@ -605,7 +605,7 @@ export default function HybridQueryPlannerPage() {
                     value={benchQueries}
                     onChange={(e) => setBenchQueries(e.target.value)}
                     disabled={runningBench}
-                    className="h-8 text-xs font-mono bg-white"
+                    className="h-10 sm:h-8 text-base sm:text-xs font-mono bg-white"
                     style={{ width: "76px" }}
                   />
                 </label>
@@ -1103,13 +1103,13 @@ export default function HybridQueryPlannerPage() {
                 </CardDescription>
               </div>
 
-              <Tabs value={bucketFilter} onValueChange={setBucketFilter}>
-                <TabsList className="h-8">
-                  <TabsTrigger value="all" className="text-xs px-2.5">
+              <Tabs value={bucketFilter} onValueChange={setBucketFilter} className="w-full md:w-auto">
+                <TabsList className="h-auto min-h-10 md:min-h-8 w-full md:w-auto justify-start overflow-x-auto no-scrollbar max-w-full">
+                  <TabsTrigger value="all" className="min-h-9 md:min-h-7 text-xs px-2.5 shrink-0">
                     All buckets
                   </TabsTrigger>
                   {buckets.map((b) => (
-                    <TabsTrigger key={b} value={b} className="text-xs px-2.5">
+                    <TabsTrigger key={b} value={b} className="min-h-9 md:min-h-7 text-xs px-2.5 shrink-0">
                       {formatBucketLabel(b)}
                     </TabsTrigger>
                   ))}
@@ -1208,8 +1208,8 @@ export default function HybridQueryPlannerPage() {
                     const share = totalAutoQueries > 0 ? (Number(c.queries) / totalAutoQueries) * 100 : 0;
                     return (
                       <div key={c.auto_choice} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span
                               className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ backgroundColor: meta?.color ?? "#64748b" }}
@@ -1247,7 +1247,7 @@ export default function HybridQueryPlannerPage() {
                     {costModel.map((m) => (
                       <div
                         key={m.strategy}
-                        className="flex items-center justify-between text-xs font-mono text-slate-600"
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-600"
                       >
                         <span>{STRATEGY_META[m.strategy]?.label ?? m.strategy}</span>
                         <span>
@@ -1431,7 +1431,7 @@ export default function HybridQueryPlannerPage() {
                   step="0.0001"
                   value={lat}
                   onChange={(e) => setLat(e.target.value)}
-                  className="h-9 text-xs font-mono"
+                  className="h-10 sm:h-9 text-base sm:text-xs font-mono"
                 />
               </label>
 
@@ -1442,7 +1442,7 @@ export default function HybridQueryPlannerPage() {
                   step="0.0001"
                   value={lng}
                   onChange={(e) => setLng(e.target.value)}
-                  className="h-9 text-xs font-mono"
+                  className="h-10 sm:h-9 text-base sm:text-xs font-mono"
                 />
               </label>
 
@@ -1451,7 +1451,7 @@ export default function HybridQueryPlannerPage() {
                 <select
                   value={radiusM}
                   onChange={(e) => setRadiusM(Number(e.target.value))}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex h-10 sm:h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-base sm:text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   {RADIUS_OPTIONS.map((r) => (
                     <option key={r} value={r}>
@@ -1466,7 +1466,7 @@ export default function HybridQueryPlannerPage() {
                 <select
                   value={days}
                   onChange={(e) => setDays(Number(e.target.value))}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex h-10 sm:h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-base sm:text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   {DAY_OPTIONS.map((d) => (
                     <option key={d} value={d}>
@@ -1484,14 +1484,14 @@ export default function HybridQueryPlannerPage() {
                   max={50}
                   value={kVal}
                   onChange={(e) => setKVal(e.target.value)}
-                  className="h-9 text-xs font-mono"
+                  className="h-10 sm:h-9 text-base sm:text-xs font-mono"
                 />
               </label>
 
               <Button
                 type="submit"
                 disabled={searching}
-                className="h-9 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs gap-1.5"
+                className="h-10 sm:h-9 col-span-2 sm:col-span-1 bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs gap-1.5"
               >
                 {searching ? (
                   <>

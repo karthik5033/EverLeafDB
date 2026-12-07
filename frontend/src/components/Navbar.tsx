@@ -83,7 +83,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 h-14 bg-white border-b border-border px-4 md:px-6 flex items-center justify-between">
+      <header className="sticky top-0 z-50 min-h-14 py-2 bg-white border-b border-border px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2">
         {/* Left: Brand Identity */}
         <div className="flex items-center gap-3 shrink-0">
           <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity shrink-0">
@@ -134,7 +134,7 @@ export default function Navbar() {
             href="https://github.com/karthik5033/EverLeafDB"
             target="_blank"
             rel="noreferrer"
-            className="p-1.5 text-slate-500 hover:text-slate-950 hover:bg-slate-100 rounded-md transition-colors shrink-0"
+            className="h-10 w-10 sm:h-8 sm:w-8 inline-flex items-center justify-center text-slate-500 hover:text-slate-950 hover:bg-slate-100 rounded-md transition-colors shrink-0"
             title="GitHub Open Source Repository"
           >
             <GithubIcon />
@@ -156,7 +156,7 @@ export default function Navbar() {
 
           {/* Primary CTA */}
           <Link href="/console" className="shrink-0">
-            <button className="h-8 px-4 text-xs font-medium bg-[#141618] hover:bg-black text-white rounded-full transition-colors flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+            <button className="h-10 sm:h-8 px-3.5 sm:px-4 text-xs font-medium bg-[#141618] hover:bg-black text-white rounded-full transition-colors flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <span>Console</span>
             </button>
           </Link>
@@ -164,8 +164,9 @@ export default function Navbar() {
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-1.5 text-slate-600 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200 ml-1"
+            className="lg:hidden h-10 w-10 inline-flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200 ml-0.5"
             title="Toggle Navigation Menu"
+            aria-label="Toggle Navigation Menu"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -175,6 +176,17 @@ export default function Navbar() {
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div className="lg:hidden border-b border-slate-200 bg-white p-4 space-y-1 animate-in fade-in slide-in-from-top-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setIsSearchOpen(true);
+            }}
+            className="w-full min-h-10 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg flex items-center gap-2 border border-slate-200 mb-2"
+          >
+            <Search className="w-3.5 h-3.5 text-slate-400" />
+            <span>Search DB...</span>
+          </button>
           {NAV_LINKS.map((link) => {
             const isActive = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
             return (
@@ -182,7 +194,7 @@ export default function Navbar() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`block px-3 py-2 text-xs font-medium rounded-lg transition-colors ${
+                className={`min-h-10 flex items-center px-3 py-2 text-xs font-medium rounded-lg transition-colors ${
                   isActive ? "bg-slate-900 text-white font-semibold" : "text-slate-700 hover:bg-slate-100"
                 }`}
               >
@@ -194,7 +206,7 @@ export default function Navbar() {
             <Link
               href="/console"
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 text-xs font-semibold text-slate-900 rounded-lg hover:bg-slate-100 flex items-center justify-between"
+              className="min-h-10 px-3 py-2 text-xs font-semibold text-slate-900 rounded-lg hover:bg-slate-100 flex items-center justify-between"
             >
               <span>Multi-Model SQL Console</span>
               <Sparkles className="w-3.5 h-3.5 text-slate-500" />
@@ -202,7 +214,7 @@ export default function Navbar() {
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 text-xs font-medium text-slate-600 rounded-lg hover:bg-slate-100"
+              className="min-h-10 flex items-center px-3 py-2 text-xs font-medium text-slate-600 rounded-lg hover:bg-slate-100"
             >
               Sign In (Inspector Session)
             </Link>
@@ -228,11 +240,11 @@ export default function Navbar() {
                 placeholder="Search cataloged trees, municipal wards, or pathologies..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-sm outline-none text-slate-900 placeholder:text-slate-400 font-sans"
+                className="w-full text-base sm:text-sm outline-none text-slate-900 placeholder:text-slate-400 font-sans"
               />
               <button
                 onClick={() => setIsSearchOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-900 rounded"
+                className="h-10 w-10 sm:h-7 sm:w-7 inline-flex items-center justify-center text-slate-400 hover:text-slate-900 rounded"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -258,7 +270,7 @@ export default function Navbar() {
                             key={t.tree_id}
                             href={`/map?tree_id=${t.tree_id}`}
                             onClick={() => setIsSearchOpen(false)}
-                            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between text-slate-800 transition-colors text-sm"
+                            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-slate-800 transition-colors text-sm"
                           >
                             <div>
                               <span className="font-bold text-slate-950 mr-2">{t.tag_number}</span>
@@ -282,7 +294,7 @@ export default function Navbar() {
                             key={w.ward_id}
                             href={`/map?ward_id=${w.ward_id}`}
                             onClick={() => setIsSearchOpen(false)}
-                            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between text-slate-800 transition-colors text-sm"
+                            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-slate-800 transition-colors text-sm"
                           >
                             <span className="font-bold text-slate-900">{w.name} (Ward {w.ward_number})</span>
                             <span className="text-slate-500 font-mono text-xs">{w.tree_count.toLocaleString()} trees</span>
@@ -301,7 +313,7 @@ export default function Navbar() {
                             key={d.disease_id}
                             href="/similarity"
                             onClick={() => setIsSearchOpen(false)}
-                            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between text-slate-800 transition-colors text-sm"
+                            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-slate-800 transition-colors text-sm"
                           >
                             <span className="font-bold text-slate-900">{d.common_name}</span>
                             <span className="text-slate-700 font-semibold text-xs">{d.typical_cure_rate}% Cure</span>

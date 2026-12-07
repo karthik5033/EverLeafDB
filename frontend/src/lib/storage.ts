@@ -6,7 +6,7 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { execFile } from "child_process";
+import sharp from "sharp";
 
 export const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -234,56 +234,33 @@ export function stripExifMetadata(buffer: Buffer, mimeType: string): { cleanBuff
   return { cleanBuffer: buffer, stripped: false };
 }
 
+/** Longest edge kept for stored photos; phone cameras send 4000+ px, which only wastes storage. */
+export const MAX_STORED_EDGE_PX = 2048;
+
 /**
- * Decodes and re-encodes an image via Pillow to verify actual image content,
- * strip all embedded metadata, and normalize to a canonical format.
+ * Decodes and re-encodes an image with sharp (libvips) to verify the actual pixels, drop all
+ * embedded metadata (EXIF/XMP), apply the camera's orientation and cap the size.
+ * A file that does not fully decode as JPEG/PNG/WebP is rejected.
  */
 async function verifyAndReencodeImage(
   rawBuffer: Buffer,
   detectedFormat: VerifiedImageFormat
 ): Promise<Buffer> {
-  const targetPilFormat = detectedFormat === "jpeg" ? "JPEG" : detectedFormat === "png" ? "PNG" : "WEBP";
-  const script = [
-    "import io, sys",
-    "from PIL import Image",
-    "raw = sys.stdin.buffer.read()",
-    "img = Image.open(io.BytesIO(raw))",
-    "img.load()",
-    "fmt = (img.format or '').upper()",
-    "if fmt not in ('JPEG', 'PNG', 'WEBP'):",
-    "    raise ValueError(f'Unsupported decoded format: {fmt}')",
-    `target = '${targetPilFormat}'`,
-    "if target == 'JPEG' and img.mode not in ('RGB', 'L'):",
-    "    img = img.convert('RGB')",
-    "out = io.BytesIO()",
-    "img.save(out, format=target)",
-    "sys.stdout.buffer.write(out.getvalue())"
-  ].join("\n");
-
-  // On Windows "python3" is usually the Microsoft Store stub that exits immediately; "python" is the real install.
-  const pythonBin = process.env.PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
-  const result = await new Promise<Buffer>((resolve, reject) => {
-    const child = execFile(
-      pythonBin,
-      ["-c", script],
-      { encoding: "buffer", maxBuffer: MAX_FILE_SIZE_BYTES + 1024 * 1024 },
-      (err, stdout, stderr) => {
-        if (err) {
-          const detail = stderr ? stderr.toString("utf8").trim() : err.message;
-          reject(new Error(`Invalid or corrupted image content: ${detail}`));
-          return;
-        }
-        resolve(Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout));
-      }
-    );
-    // If the interpreter exits early, the write fails with EPIPE/EOF. execFile's callback reports the
-    // real failure; without this listener the stream error would crash the server process.
-    child.stdin?.on("error", () => {});
-    child.stdin?.write(rawBuffer);
-    child.stdin?.end();
-  });
-
-  return result;
+  try {
+    const img = sharp(rawBuffer, { failOn: "error", limitInputPixels: 50_000_000 });
+    const meta = await img.metadata();
+    if (meta.format !== detectedFormat) {
+      throw new Error(`decoded format ${meta.format} does not match signature ${detectedFormat}`);
+    }
+    const pipeline = img
+      .rotate() // bake EXIF orientation into the pixels before the tag is stripped
+      .resize({ width: MAX_STORED_EDGE_PX, height: MAX_STORED_EDGE_PX, fit: "inside", withoutEnlargement: true });
+    if (detectedFormat === "jpeg") return await pipeline.jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+    if (detectedFormat === "png") return await pipeline.png().toBuffer();
+    return await pipeline.webp({ quality: 85 }).toBuffer();
+  } catch (err) {
+    throw new Error(`Invalid or corrupted image content: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 /**

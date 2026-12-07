@@ -158,6 +158,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sessionUser, setSessionUser] = useState<{
     user_id: string;
     name: string;
@@ -258,21 +259,26 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TooltipProvider delayDuration={0}>
-      <div className="h-screen bg-transparent flex flex-col font-sans text-slate-900 overflow-hidden">
+      <div className="h-dvh bg-transparent flex flex-col font-sans text-slate-900 overflow-hidden">
         {/* Full-bleed Edge-to-Edge Workspace */}
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Top App Bar */}
-          <header className="shrink-0 z-40 h-14 bg-white/55 backdrop-blur-md border-b border-white/70 px-4 md:px-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <header className="shrink-0 z-40 min-h-14 py-2 bg-white/55 backdrop-blur-md border-b border-white/70 px-3 sm:px-4 md:px-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Mobile Navigation Sheet */}
-            <Sheet>
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden text-slate-700">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Open navigation menu"
+                  className="md:hidden h-10 w-10 text-slate-700 shrink-0"
+                >
                   <Menu className="w-5 h-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="p-0 w-72 bg-[#fbfbfa]">
-                <div className="p-4 border-b border-border flex items-center gap-2.5 bg-white">
+              <SheetContent side="left" className="p-0 w-72 max-w-full bg-[#fbfbfa] flex flex-col">
+                <div className="p-4 border-b border-border flex items-center gap-2.5 bg-white shrink-0">
                   <div className="w-7 h-7 bg-[#65a30d] text-slate-950 rounded-md flex items-center justify-center">
                     <Trees className="w-4 h-4" />
                   </div>
@@ -281,7 +287,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     <div className="text-xs text-slate-500">Urban Forestry DBMS</div>
                   </div>
                 </div>
-                <div className="p-3 space-y-4 overflow-y-auto max-h-[calc(100vh-4rem)]">
+                <div className="p-3 space-y-4 overflow-y-auto flex-1">
                   {visibleSections.map((section) => (
                     <div key={section.title} className="space-y-1">
                       <div className="px-3 text-xs font-medium text-slate-400 mb-1">
@@ -294,19 +300,38 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                           <Link
                             key={item.href}
                             href={item.href}
-                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={`flex items-center gap-2.5 px-3 py-2.5 min-h-10 rounded-lg text-sm transition-colors ${
                               isActive
                                 ? "bg-white text-slate-900 border border-border font-medium"
                                 : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
                             }`}
                           >
-                            <Icon className={`w-4 h-4 ${isActive ? "text-slate-900" : "text-slate-400"}`} />
-                            <span>{item.title}</span>
+                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-slate-900" : "text-slate-400"}`} />
+                            <span className="truncate">{item.title}</span>
                           </Link>
                         );
                       })}
                     </div>
                   ))}
+                </div>
+                <div className="p-3.5 border-t border-[#e5eef0] bg-[#f4f8f9] text-xs shrink-0 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-slate-400">Authority Session</div>
+                    <div className="font-medium text-slate-900 truncate text-xs">
+                      {scopeMeta ? scopeMeta.label : "Loading scope..."}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleSignOut();
+                    }}
+                    className="shrink-0 min-h-10 rounded-full border border-border bg-white hover:bg-secondary px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors"
+                  >
+                    Switch
+                  </button>
                 </div>
               </SheetContent>
             </Sheet>
@@ -333,23 +358,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Right Header Controls */}
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-block text-xs font-mono text-slate-500">
-              {sessionUser ? `${sessionUser.name} · ${sessionUser.role}` : "Verifying session..."}
-            </span>
-            {sessionUser && scopeMeta && (
-              <span className="hidden md:inline-block rounded-md border border-[#dce8eb] bg-[#f4f8f9] px-2 py-0.5 text-[11px] font-mono text-slate-700">
-                Scope: {scopeMeta.label}
-              </span>
-            )}
-
-            {sessionUser?.role === "admin" && (
+          {sessionUser?.role === "admin" && (
+            <div className="flex items-center sm:order-3 shrink-0">
               <Link href="/console">
-                <Button size="sm" className="bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs h-8 px-4 rounded-full">
+                <Button size="sm" className="bg-[#1e3a42] hover:bg-[#162d33] text-white text-xs h-10 sm:h-8 px-3.5 sm:px-4 rounded-full">
                   SQL Console
                 </Button>
               </Link>
+            </div>
+          )}
+
+          {/* Right Header Controls: User / Role / Scope */}
+          <div className="w-full sm:w-auto sm:ml-auto sm:order-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+            <span className="text-xs font-mono text-slate-600 truncate max-w-full">
+              {sessionUser ? `${sessionUser.name} · ${sessionUser.role}` : "Verifying session..."}
+            </span>
+            {sessionUser && scopeMeta && (
+              <span className="rounded-md border border-[#dce8eb] bg-[#f4f8f9] px-2 py-0.5 text-[11px] font-mono text-slate-700 truncate max-w-full">
+                Scope: {scopeMeta.label}
+              </span>
             )}
           </div>
         </header>

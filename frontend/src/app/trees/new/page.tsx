@@ -146,7 +146,7 @@ export default function NewTreeRegistrationPage() {
                   <select
                     value={speciesId}
                     onChange={(e) => setSpeciesId(Number(e.target.value))}
-                    className="w-full bg-background border border-border rounded-xl p-3 text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-400"
+                    className="w-full min-h-11 sm:min-h-0 bg-background border border-border rounded-xl p-3 text-base sm:text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-400"
                   >
                     {catalogLoading && species.length === 0 ? (
                       <option value="">Loading…</option>
@@ -160,7 +160,7 @@ export default function NewTreeRegistrationPage() {
                   </select>
                 </div>
 
-                <div className="p-3 bg-muted/40 rounded-xl border border-border flex items-center justify-between text-xs">
+                <div className="p-3 bg-muted/40 rounded-xl border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <div>
                     <span className="text-muted-foreground">Lifespan Expectancy: </span>
                     <span className="font-bold text-foreground">
@@ -224,7 +224,7 @@ export default function NewTreeRegistrationPage() {
                     <select
                       value={healthStatus}
                       onChange={(e) => setHealthStatus(e.target.value)}
-                      className="w-full bg-background border border-border rounded-xl p-2.5 text-sm font-semibold focus:outline-hidden"
+                      className="w-full min-h-11 sm:min-h-0 bg-background border border-border rounded-xl p-2.5 text-base sm:text-sm font-semibold focus:outline-hidden"
                     >
                       <option value="HEALTHY">HEALTHY (Optimal Vigour)</option>
                       <option value="MONITOR">MONITOR (Minor Chlorosis)</option>
