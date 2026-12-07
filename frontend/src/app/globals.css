@@ -199,3 +199,11 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   .survey-dot { transition: none !important; }
 }
+
+/* Landing scroll reveal + card lift (classes added by page.tsx) */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s cubic-bezier(.22,1,.36,1) var(--reveal-delay,0ms), transform .6s cubic-bezier(.22,1,.36,1) var(--reveal-delay,0ms), box-shadow .25s ease, border-color .25s ease; }
+.reveal.is-visible { opacity: 1; transform: none; }
+.reveal.is-visible.rounded-xl:hover, .reveal.is-visible.rounded-2xl:hover { transform: translateY(-4px); box-shadow: 0 12px 32px -12px rgb(15 23 42 / .18); transition-delay: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal.is-visible { opacity: 1; transform: none !important; transition: none; }
+}

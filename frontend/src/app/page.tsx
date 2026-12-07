@@ -106,6 +106,21 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [isPaused]);
 
+  // Scroll-reveal: fade/slide each card and heading in as it enters the viewport.
+  useEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>("section .grid > *, section h2");
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-visible"); io.unobserve(e.target); }
+    }, { rootMargin: "0px 0px -8% 0px" });
+    els.forEach((el) => {
+      const i = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
+      el.style.setProperty("--reveal-delay", `${Math.min(i, 6) * 70}ms`);
+      el.classList.add("reveal");
+      io.observe(el);
+    });
+    return () => io.disconnect();
+  }, []);
+
   return (
     <div className="min-h-screen bg-transparent text-black font-sans selection:bg-black selection:text-white">
       <LandingHero />
@@ -471,14 +486,14 @@ export default function Home() {
         </div>
 
         {/* Row 3: Security, Active Triggers, Alert Processing */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 border-b border-gray-100 border-dashed">
+        <div className="grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-[repeat(6,auto)] gap-0 border-b border-gray-100 border-dashed">
           {/* Column 1: Multi-Ward Sync & Audit Logging */}
-          <div className="lg:border-r border-gray-100 border-dashed flex flex-col">
+          <div className="lg:border-r border-gray-100 border-dashed flex flex-col lg:grid lg:grid-rows-subgrid lg:row-span-6">
             {/* Row-Level Security Policy */}
-            <div className="p-6 md:p-8 border-b border-gray-100 border-dashed flex flex-col h-full overflow-hidden">
-              <div className="flex items-center justify-between mb-2">
+            <div className="p-6 md:p-8 border-b border-gray-100 border-dashed flex flex-col h-full lg:grid lg:grid-rows-subgrid lg:row-span-3 lg:[&>*:last-child]:mt-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <h3 className="text-xl font-bold">PostgreSQL Row-Level Security</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold border border-slate-200">
+                <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-slate-100 text-slate-800 font-semibold border border-slate-200">
                   RLS ACTIVE
                 </span>
               </div>
@@ -488,7 +503,7 @@ export default function Home() {
               
               <div className="w-full bg-[#fafafa] border border-gray-200/80 rounded-xl p-3.5 mt-auto font-mono">
                 <div className="text-xs text-gray-500 mb-1.5 font-bold uppercase tracking-wide">PostgreSQL Policy DDL</div>
-                <div className="bg-white border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 leading-relaxed shadow-xs overflow-x-auto">
+                <div className="bg-white border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 leading-relaxed shadow-xs [overflow-wrap:anywhere]">
                   <div className="text-slate-950 font-bold">ALTER TABLE <span className="text-black">trees</span> ENABLE ROW LEVEL SECURITY;</div>
                   <div className="text-slate-800 font-bold mt-1">CREATE POLICY <span className="text-black">rls_trees_ward</span> ON <span className="text-black">trees</span></div>
                   <div className="text-gray-700">FOR ALL TO <span className="text-black font-semibold">authenticated_inspector</span></div>
@@ -511,10 +526,10 @@ export default function Home() {
             </div>
             
             {/* Audit Trail Logging */}
-            <div className="p-6 md:p-8 flex flex-col h-full overflow-hidden">
-              <div className="flex items-center justify-between mb-2">
+            <div className="p-6 md:p-8 flex flex-col h-full lg:grid lg:grid-rows-subgrid lg:row-span-3 lg:[&>*:last-child]:mt-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <h3 className="text-xl font-bold">Trigger-Based Audit Trail</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200">
+                <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-slate-100 text-slate-800 font-bold border border-slate-200">
                   JSONB DIFFS
                 </span>
               </div>
@@ -551,12 +566,12 @@ export default function Home() {
           </div>
 
           {/* Column 2: Autonomous Risk Trigger */}
-          <div className="lg:border-r border-gray-100 border-dashed flex flex-col">
+          <div className="lg:border-r border-gray-100 border-dashed flex flex-col lg:grid lg:grid-rows-subgrid lg:row-span-6">
             {/* Trigger State Machine */}
-            <div className="p-6 md:p-8 flex flex-col h-full border-b border-gray-100 border-dashed">
-              <div className="flex items-center justify-between mb-2">
+            <div className="p-6 md:p-8 flex flex-col h-full lg:grid lg:grid-rows-subgrid lg:row-span-3 lg:[&>*:last-child]:mt-0 border-b border-gray-100 border-dashed">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <h3 className="text-xl font-bold">Autonomous PL/pgSQL Trigger</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200">
+                <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-slate-100 text-slate-800 font-bold border border-slate-200">
                   REAL-TIME
                 </span>
               </div>
@@ -565,8 +580,8 @@ export default function Home() {
               </p>
 
               <div className="w-full bg-[#fafafa] border border-gray-200/80 rounded-xl p-3.5 mt-auto font-mono">
-                <div className="flex items-center justify-between text-xs text-gray-600 pb-2 mb-2 border-b border-gray-200">
-                  <span className="font-bold">trg_fn_detect_severe_disease_alert()</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-gray-600 pb-2 mb-2 border-b border-gray-200">
+                  <span className="font-bold [overflow-wrap:anywhere]">trg_fn_detect_severe_disease_alert()</span>
                   <span className="text-slate-900 font-bold">Cutoff &ge; 0.82</span>
                 </div>
 
@@ -593,10 +608,10 @@ export default function Home() {
             </div>
             
             {/* ACID Stored Procedure Runner */}
-            <div className="p-6 md:p-8 flex flex-col h-full">
-              <div className="flex items-center justify-between mb-2">
+            <div className="p-6 md:p-8 flex flex-col h-full lg:grid lg:grid-rows-subgrid lg:row-span-3 lg:[&>*:last-child]:mt-0">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <h3 className="text-xl font-bold">Atomic Stored Procedure</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200">
+                <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-slate-100 text-slate-800 font-bold border border-slate-200">
                   ACID ATOMIC
                 </span>
               </div>
@@ -605,7 +620,7 @@ export default function Home() {
               </p>
               
               <div className="w-full bg-[#fafafa] border border-gray-200/80 rounded-xl p-3.5 mt-auto font-mono text-xs">
-                <div className="text-xs text-gray-500 mb-1.5 font-bold uppercase tracking-wide">sp_confirm_diagnosis_and_dispatch_order()</div>
+                <div className="text-xs text-gray-500 mb-1.5 font-bold uppercase tracking-wide [overflow-wrap:anywhere]">sp_confirm_diagnosis_and_dispatch_order()</div>
                 <div className="bg-white border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 leading-relaxed shadow-xs">
                   <div className="text-slate-950 font-bold">BEGIN TRANSACTION;</div>
                   <div className="text-gray-600 pl-2">-- Pessimistic locking eliminates race conditions</div>
@@ -621,12 +636,12 @@ export default function Home() {
           </div>
 
           {/* Column 3: Case-Based Accuracy & Terminal */}
-          <div className="flex flex-col">
+          <div className="flex flex-col lg:grid lg:grid-rows-subgrid lg:row-span-6">
             {/* Precision@k Benchmark */}
-            <div className="p-6 md:p-8 border-b border-gray-100 border-dashed flex flex-col h-full">
-              <div className="flex items-center justify-between mb-2">
+            <div className="p-6 md:p-8 border-b border-gray-100 border-dashed flex flex-col h-full lg:grid lg:grid-rows-subgrid lg:row-span-3 lg:[&>*:last-child]:mt-0">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <h3 className="text-xl font-bold">Vector Precision Benchmark</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200">
+                <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-slate-100 text-slate-800 font-bold border border-slate-200">
                   EXPERIMENT A
                 </span>
               </div>
@@ -635,7 +650,7 @@ export default function Home() {
               </p>
 
               <div className="w-full bg-[#fafafa] border border-gray-200/80 rounded-xl p-3.5 mt-auto font-mono text-xs">
-                <table className="w-full text-left border-collapse">
+                <table className="w-full text-left border-collapse tabular-nums [&_th]:pr-3 [&_td]:pr-3 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td:not(:first-child)]:whitespace-nowrap [&_th]:whitespace-nowrap">
                   <thead>
                     <tr className="border-b border-gray-200 text-xs text-gray-500 font-bold">
                       <th className="pb-1.5">Model / Metric</th>
@@ -672,18 +687,18 @@ export default function Home() {
                   </tbody>
                 </table>
 
-                <div className="mt-3 pt-2.5 border-t border-gray-200/80 flex items-center justify-between text-xs text-gray-500">
+                <div className="mt-3 pt-2.5 border-t border-gray-200/80 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-gray-500">
                   <span>Cosine Distance Formula:</span>
-                  <span className="font-bold text-gray-900">1 - (uÂ·v)/(||u||Â·||v||)</span>
+                  <span className="font-bold text-gray-900 whitespace-nowrap">1 - (u·v)/(||u||·||v||)</span>
                 </div>
               </div>
             </div>
 
             {/* CLI & Database Connection */}
-            <div className="p-6 md:p-8 flex flex-col h-full">
-              <div className="flex items-center justify-between mb-2">
+            <div className="p-6 md:p-8 flex flex-col h-full lg:grid lg:grid-rows-subgrid lg:row-span-3 lg:[&>*:last-child]:mt-0">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <h3 className="text-xl font-bold">PostgreSQL Engine Catalog</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-200">
+                <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-gray-100 text-gray-700 border border-gray-200">
                   psql CLI
                 </span>
               </div>
@@ -692,14 +707,14 @@ export default function Home() {
               </p>
               
               <div className="w-full bg-[#111111] text-white rounded-xl p-3.5 mt-auto font-mono text-xs shadow-sm">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-gray-800 text-xs text-gray-400">
-                  <div className="flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-gray-800 text-xs text-gray-400">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <span className="w-2 h-2 rounded-full bg-red-500"></span>
                     <span className="w-2 h-2 rounded-full bg-yellow-500"></span>
                     <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                    <span className="ml-1 text-gray-300">everleafdb@localhost:5432</span>
+                    <span className="ml-1 text-gray-300 truncate">everleafdb@localhost:5432</span>
                   </div>
-                  <span>pg16.3</span>
+                  <span className="shrink-0">pg16.3</span>
                 </div>
 
                 <div className="text-gray-300 space-y-1 text-xs">
@@ -777,7 +792,7 @@ export default function Home() {
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between gap-3 mb-2">
                       <div className="flex items-center gap-2 font-bold text-sm text-gray-900">
                         <Icon className={`w-4 h-4 ${isActive ? "text-slate-900" : "text-gray-500"}`} />
                         {item.title}
@@ -824,7 +839,7 @@ export default function Home() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-semibold">
+                <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-slate-100 text-slate-800 border border-slate-200 font-semibold">
                   {activeStep === 0 && "GPS: 12.9716, 77.5946 (WARD 03)"}
                   {activeStep === 1 && "pgvector HNSW (<=>) RUNNING"}
                   {activeStep === 2 && "ACID TX LEVEL: REPEATABLE READ"}
@@ -841,7 +856,7 @@ export default function Home() {
                   <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                     <div>
                       <h4 className="font-bold text-base text-gray-900">Field Inspection Log: Specimen #1084</h4>
-                      <p className="text-xs text-gray-500">Species: Ficus benghalensis (Heritage Banyan) â€¢ Ward 03</p>
+                      <p className="text-xs text-gray-500">Species: Ficus benghalensis (Heritage Banyan) • Ward 03</p>
                     </div>
                     <span className="px-2.5 py-1 bg-slate-100 text-slate-900 border border-slate-300 rounded text-xs font-mono font-bold">
                       Condition Score: 1 / 5 (Severe)
@@ -949,7 +964,7 @@ export default function Home() {
                   {/* Automated Trigger Action Banner */}
                   <div className="p-3.5 bg-slate-100 border border-slate-300 rounded-lg font-mono text-xs text-slate-950 space-y-1 shadow-xs">
                     <div className="font-bold text-xs flex items-center gap-1.5 text-slate-900">
-                      <span>âœ“</span> Alert #ALT-1049 Inserted with Severity &apos;CRITICAL&apos;
+                      <span>✓</span> Alert #ALT-1049 Inserted with Severity &apos;CRITICAL&apos;
                     </div>
                     <div className="text-xs text-slate-800">
                       &gt; UPDATE trees SET health_status = &apos;under_treatment&apos; WHERE tree_id = &apos;1084&apos;;
@@ -985,23 +1000,23 @@ export default function Home() {
 
                     <div className="space-y-1 text-xs text-gray-700">
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">âœ“ Step 1:</span>
+                        <span className="text-slate-900 font-bold">✓ Step 1:</span>
                         <span>SELECT FOR UPDATE on alerts (Pessimistic Row Lock Acquired)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">âœ“ Step 2:</span>
+                        <span className="text-slate-900 font-bold">✓ Step 2:</span>
                         <span>INSERT INTO diagnoses (Disease: Ganoderma Lucidum, Source: vector_suggested)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">âœ“ Step 3:</span>
+                        <span className="text-slate-900 font-bold">✓ Step 3:</span>
                         <span>INSERT INTO treatment_records (Protocol: Propiconazole Root Drench, Cost: $180)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">âœ“ Step 4:</span>
+                        <span className="text-slate-900 font-bold">✓ Step 4:</span>
                         <span>INSERT INTO work_orders (Work Order #WO-4192, Assigned: North Crew A)</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-900 font-bold">âœ“ Step 5:</span>
+                        <span className="text-slate-900 font-bold">✓ Step 5:</span>
                         <span>UPDATE alerts SET status = &apos;ACTIONED&apos;; COMMIT;</span>
                       </div>
                     </div>
@@ -1044,7 +1059,7 @@ export default function Home() {
                     onClick={() => { setActiveStep((s) => (s + 1) % 3); setProgress(0); }}
                     className="text-slate-800 hover:text-slate-950 font-bold underline"
                   >
-                    Next Stage â†’
+                    Next Stage →
                   </button>
                 </div>
               </div>
@@ -1073,20 +1088,20 @@ export default function Home() {
 
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* Card 1: Vector Cosine Distance */}
-          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-purple-300 transition-colors">
+          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
-              <div className="flex justify-between items-start mb-3">
+              <div className="flex flex-col-reverse items-start gap-2 mb-3">
                 <div className="flex items-center gap-2 font-bold text-base text-gray-950">
-                  <Layers className="w-4 h-4 text-purple-700 shrink-0" /> High-Dim Cosine Metric
+                  <Layers className="w-4 h-4 text-slate-800 shrink-0" /> High-Dim Cosine Metric
                 </div>
-                <span className="text-xs font-mono px-2.5 py-1 rounded bg-purple-50 text-purple-700 font-bold border border-purple-200 shrink-0 whitespace-nowrap">
+                <span className="text-xs font-mono px-2.5 py-1 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200 shrink-0 whitespace-nowrap">
                   pgvector (&lt;=&gt;)
                 </span>
               </div>
 
               {/* Formula Box */}
               <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-3 my-3 text-center font-mono text-[13px] text-slate-900 font-bold shadow-2xs overflow-x-auto">
-                D_cos(u, v) = 1 - (u &middot; v) / (||u||â‚‚ &middot; ||v||â‚‚)
+                D_cos(u, v) = 1 - (u &middot; v) / (||u||₂ &middot; ||v||₂)
               </div>
 
               <p className="text-gray-600 text-sm leading-relaxed mb-3.5">
@@ -1096,14 +1111,14 @@ export default function Home() {
 
             <div className="pt-3 border-t border-gray-100 font-mono text-xs text-gray-600 leading-normal">
               <span className="font-semibold text-gray-900">SIMD Optimization: </span>
-              With unit vectors (||u||=1), reduces to <code className="text-purple-700 font-bold">1 - âˆ‘(u_i &middot; v_i)</code> via AVX-512.
+              With unit vectors (||u||=1), reduces to <code className="text-slate-800 font-bold">1 - ∑(u_i &middot; v_i)</code> via AVX-512.
             </div>
           </div>
 
           {/* Card 2: Haversine Geodesic Distance */}
           <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
-              <div className="flex justify-between items-start mb-3">
+              <div className="flex flex-col-reverse items-start gap-2 mb-3">
                 <div className="flex items-center gap-2 font-bold text-base text-gray-950">
                   <MapPin className="w-4 h-4 text-slate-700 shrink-0" /> Geodesic Spatial Distance
                 </div>
@@ -1114,7 +1129,7 @@ export default function Home() {
 
               {/* Formula Box */}
               <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-3 my-3 text-center font-mono text-xs sm:text-[13px] text-slate-900 font-bold shadow-2xs overflow-x-auto">
-                d = 2R Â· arcsin(âˆš(sinÂ²(Î”Ï†/2) + cos(Ï†â‚) Â· cos(Ï†â‚‚) Â· sinÂ²(Î”Î»/2)))
+                d = 2R · arcsin(√(sin²(Δφ/2) + cos(φ₁) · cos(φ₂) · sin²(Δλ/2)))
               </div>
 
               <p className="text-gray-600 text-sm leading-relaxed mb-3.5">
@@ -1129,25 +1144,25 @@ export default function Home() {
           </div>
 
           {/* Card 3: 3NF Relational Normalization */}
-          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-blue-300 transition-colors">
+          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
-              <div className="flex justify-between items-start mb-3">
+              <div className="flex flex-col-reverse items-start gap-2 mb-3">
                 <div className="flex items-center gap-2 font-bold text-base text-gray-950">
-                  <Database className="w-4 h-4 text-blue-700 shrink-0" /> Third Normal Form (3NF)
+                  <Database className="w-4 h-4 text-slate-800 shrink-0" /> Third Normal Form (3NF)
                 </div>
-                <span className="text-xs font-mono px-2.5 py-1 rounded bg-blue-50 text-blue-700 font-bold border border-blue-200 shrink-0 whitespace-nowrap">
+                <span className="text-xs font-mono px-2.5 py-1 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200 shrink-0 whitespace-nowrap">
                   Codd&apos;s Theorem
                 </span>
               </div>
 
               {/* Formula Box */}
               <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-3 my-3 text-center font-mono text-[13px] text-slate-900 font-bold shadow-2xs overflow-x-auto">
-                &forall; (X &rarr; A) &isin; Fâº : (X is superkey) &or; (A is prime)
+                &forall; (X &rarr; A) &isin; F⁺ : (X is superkey) &or; (A is prime)
               </div>
 
               <p className="text-gray-600 text-sm leading-relaxed mb-3.5">
                 Decomposes flat inspection sheets by removing partial dependencies (2NF) and transitive dependencies (3NF):
-                <code className="block mt-1.5 text-xs font-mono text-gray-900 bg-slate-50 p-1.5 rounded border border-slate-200/70">tree_id â†’ species_id â†’ lifespan â‡’ trees â‹ˆ species</code>
+                <code className="block mt-1.5 text-xs font-mono text-gray-900 bg-slate-50 p-1.5 rounded border border-slate-200/70">tree_id → species_id → lifespan ⇒ trees ⋈ species</code>
               </p>
             </div>
 
@@ -1158,13 +1173,13 @@ export default function Home() {
           </div>
 
           {/* Card 4: HNSW Search Complexity */}
-          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-indigo-300 transition-colors">
+          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
-              <div className="flex justify-between items-start mb-3">
+              <div className="flex flex-col-reverse items-start gap-2 mb-3">
                 <div className="flex items-center gap-2 font-bold text-base text-gray-950">
-                  <TrendingUp className="w-4 h-4 text-indigo-700 shrink-0" /> HNSW Graph Complexity
+                  <TrendingUp className="w-4 h-4 text-slate-800 shrink-0" /> HNSW Graph Complexity
                 </div>
-                <span className="text-xs font-mono px-2.5 py-1 rounded bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 shrink-0 whitespace-nowrap">
+                <span className="text-xs font-mono px-2.5 py-1 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200 shrink-0 whitespace-nowrap">
                   O(log N) ANN
                 </span>
               </div>
@@ -1181,18 +1196,18 @@ export default function Home() {
 
             <div className="pt-3 border-t border-gray-100 font-mono text-xs text-gray-600 leading-normal">
               <span className="font-semibold text-gray-900">Benchmark Latency: </span>
-              <code className="text-indigo-700 font-bold">6.84ms</code> top-5 query time vs 3,890ms unindexed sequential scan.
+              <code className="text-slate-800 font-bold">6.84ms</code> top-5 query time vs 3,890ms unindexed sequential scan.
             </div>
           </div>
 
           {/* Card 5: Trigger Decision Boundary */}
-          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-red-300 transition-colors">
+          <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
-              <div className="flex justify-between items-start mb-3">
+              <div className="flex flex-col-reverse items-start gap-2 mb-3">
                 <div className="flex items-center gap-2 font-bold text-base text-gray-950">
-                  <TriangleAlert className="w-4 h-4 text-red-600 shrink-0" /> Trigger Decision Rule
+                  <TriangleAlert className="w-4 h-4 text-slate-800 shrink-0" /> Trigger Decision Rule
                 </div>
-                <span className="text-xs font-mono px-2.5 py-1 rounded bg-red-50 text-red-700 font-bold border border-red-200 shrink-0 whitespace-nowrap">
+                <span className="text-xs font-mono px-2.5 py-1 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200 shrink-0 whitespace-nowrap">
                   &tau; = 0.82 Threshold
                 </span>
               </div>
@@ -1209,14 +1224,14 @@ export default function Home() {
 
             <div className="pt-3 border-t border-gray-100 font-mono text-xs text-gray-600 leading-normal">
               <span className="font-semibold text-gray-900">Calibrated Accuracy: </span>
-              <code className="text-red-700 font-bold">Recall = 91.5%</code>, False Alarm Rate = 10.6% on test set.
+              <code className="text-slate-800 font-bold">Recall = 91.5%</code>, False Alarm Rate = 10.6% on test set.
             </div>
           </div>
 
           {/* Card 6: ACID Conflict Serializability */}
           <div className="p-6 bg-white border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
-              <div className="flex justify-between items-start mb-3">
+              <div className="flex flex-col-reverse items-start gap-2 mb-3">
                 <div className="flex items-center gap-2 font-bold text-base text-gray-950">
                   <ShieldCheck className="w-4 h-4 text-slate-700 shrink-0" /> Conflict Serializability
                 </div>
@@ -1431,11 +1446,11 @@ export default function Home() {
                   <div>
                     <div className="flex items-center gap-2.5">
                       <h4 className="font-bold text-lg text-gray-950">{tier.name} Architecture</h4>
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded shrink-0 whitespace-nowrap bg-slate-100 text-slate-800 border border-slate-200 font-bold">
                         {tier.badge}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-0.5">{tier.tagline} â€¢ Sized for {tier.capacity}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">{tier.tagline} • Sized for {tier.capacity}</p>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -1467,7 +1482,7 @@ export default function Home() {
                   <div className="p-3 bg-gray-50/80 rounded-xl border border-gray-200/80">
                     <div className="text-xs uppercase font-bold text-gray-400 mb-1">Consistency Guarantee</div>
                     <div className="font-bold text-xs text-slate-900 mb-1">Strict ACID Guarantees</div>
-                    <div className="text-xs font-mono text-gray-600 leading-tight">Zero duplicate work orders Â· 2PL Serializability</div>
+                    <div className="text-xs font-mono text-gray-600 leading-tight">Zero duplicate work orders · 2PL Serializability</div>
                   </div>
                 </div>
 
