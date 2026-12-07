@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireStaffAuth } from "@/lib/request-auth";
 import { executeSql } from "@/lib/query-engine";
 import { hydrateCitizenReports } from "@/lib/citizen-reports-persistence";
-import { isPostgresEnabled, scopedQuery, type AppSessionContext } from "@/lib/pg/pool";
+import { isPostgresEnabled, scopedQuery, withAppSession, type AppSessionContext } from "@/lib/pg/pool";
 import { imageUrl } from "@/lib/pg/images";
 
 const ALLOWED_TABLES = [
@@ -318,4 +318,63 @@ export async function GET(request: NextRequest) {
     tables: tableSummaries,
     images,
   });
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Admin delete: { image_id } removes a stored photo, { table, key } removes one row by primary key.
+// audit_log is excluded so the trail of these deletes cannot itself be erased.
+export async function DELETE(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin"]);
+  if (!auth.ok) return auth.response;
+  if (!isPostgresEnabled()) {
+    return NextResponse.json({ success: false, error: "Deleting needs the PostgreSQL database." }, { status: 501 });
+  }
+  const ctx: AppSessionContext = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
+  const body = (await request.json().catch(() => ({}))) as { image_id?: unknown; table?: unknown; key?: unknown };
+
+  try {
+    if (typeof body.image_id === "string") {
+      const blobId = body.image_id;
+      if (!UUID_RE.test(blobId)) {
+        return NextResponse.json({ success: false, error: "Only photos stored in the database can be deleted, not bundled static files." }, { status: 400 });
+      }
+      const removed = await withAppSession(ctx, async (c) => {
+        // inspection_images.blob_id is ON DELETE RESTRICT: the photo row goes with its bytes.
+        await c.query("DELETE FROM inspection_images WHERE blob_id = $1", [blobId]);
+        await c.query("UPDATE citizen_reports SET photo_url = NULL WHERE photo_url = $1", [imageUrl(blobId)]);
+        return (await c.query("DELETE FROM image_blobs WHERE blob_id = $1", [blobId])).rowCount ?? 0;
+      });
+      if (!removed) return NextResponse.json({ success: false, error: "Image not found." }, { status: 404 });
+      return NextResponse.json({ success: true });
+    }
+
+    const table = typeof body.table === "string" ? body.table : "";
+    const key = body.key && typeof body.key === "object" ? (body.key as Record<string, unknown>) : null;
+    if (!(ALLOWED_TABLES as readonly string[]).includes(table) || table === "audit_log" || !key) {
+      return NextResponse.json({ success: false, error: "Give a deletable table and the row's key." }, { status: 400 });
+    }
+    const removed = await withAppSession(ctx, async (c) => {
+      const { rows: pk } = await c.query<{ col: string }>(
+        `SELECT a.attname AS col FROM pg_index i
+         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+         WHERE i.indrelid = $1::regclass AND i.indisprimary`,
+        [table]
+      );
+      if (pk.length === 0 || pk.some((p) => key[p.col] === undefined || key[p.col] === null)) return -1;
+      // table is from ALLOWED_TABLES and columns from the catalog, so interpolating them is safe.
+      const where = pk.map((p, n) => `"${p.col.replace(/"/g, '""')}"::text = $${n + 1}`).join(" AND ");
+      return (await c.query(`DELETE FROM ${table} WHERE ${where}`, pk.map((p) => String(key[p.col])))).rowCount ?? 0;
+    });
+    if (removed === -1) return NextResponse.json({ success: false, error: "Row key is missing its primary-key value." }, { status: 400 });
+    if (!removed) return NextResponse.json({ success: false, error: "Row not found." }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    const e = error as { code?: string; detail?: string };
+    if (e.code === "23503") {
+      return NextResponse.json({ success: false, error: `Other records still point at this one. ${e.detail ?? ""}`.trim() }, { status: 409 });
+    }
+    console.error("[admin/database] delete failed", error);
+    return NextResponse.json({ success: false, error: "Delete failed." }, { status: 500 });
+  }
 }

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
-import { Search, Database as DbIcon, Image as ImageIcon, X, Copy, Check } from "lucide-react";
+import { Search, Database as DbIcon, Image as ImageIcon, X, Copy, Check, Trash2 } from "lucide-react";
 
 interface TableSummary {
   name: string;
@@ -88,6 +88,22 @@ export default function DatabaseExplorerPage() {
       console.error("Failed to fetch record images:", err);
     } finally {
       setLoadingImages(false);
+    }
+  };
+
+  const deleteFromDb = async (body: object, what: string) => {
+    if (!window.confirm(`Permanently delete ${what}? This cannot be undone.`)) return;
+    try {
+      const res = await fetch("/api/admin/database", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!data.success) return window.alert(data.error || "Delete failed.");
+      loadDatabase(activeTable);
+    } catch {
+      window.alert("Delete failed.");
     }
   };
 
@@ -310,6 +326,22 @@ export default function DatabaseExplorerPage() {
                       Fetched Images — {activeTable}
                       {selectedRecord && columns[0] ? ` (${String(selectedRecord[columns[0]] ?? "")})` : ""}
                     </div>
+                    <div className="flex items-center gap-1">
+                    {selectedRecord && activeTable !== "audit_log" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          deleteFromDb(
+                            { table: activeTable, key: selectedRecord },
+                            `this row from ${activeTable}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete row
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -322,6 +354,7 @@ export default function DatabaseExplorerPage() {
                     >
                       <X className="w-4 h-4" />
                     </button>
+                    </div>
                   </div>
 
                   {loadingImages ? (
@@ -407,6 +440,21 @@ export default function DatabaseExplorerPage() {
                       >
                         {copiedId === img.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                       </button>
+                      {img.category.endsWith("(db)") && (
+                        <button
+                          type="button"
+                          aria-label={`Delete image ${img.id}`}
+                          title="Delete image"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            deleteFromDb({ image_id: img.id }, `image "${img.filename}"`);
+                          }}
+                          className="shrink-0 p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   )}
                   <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
