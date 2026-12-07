@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Trees, ArrowRight, User, ShieldCheck } from "lucide-react";
@@ -20,6 +20,10 @@ export default function LoginPage() {
     AUTHORITY_USERS[0]?.user_id || ""
   );
   const [passcode, setPasscode] = useState("");
+  const [demoLogin, setDemoLogin] = useState(false);
+  useEffect(() => {
+    fetch("/api/auth/config").then((r) => r.json()).then((j) => setDemoLogin(Boolean(j.demo_login))).catch(() => {});
+  }, []);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -204,6 +208,7 @@ export default function LoginPage() {
                   </div>
                 )}
 
+                {!demoLogin && (
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-slate-700">
                     Staff Password
@@ -217,6 +222,7 @@ export default function LoginPage() {
                     className="w-full min-h-11 sm:min-h-0 rounded-lg border border-border bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   />
                 </div>
+                )}
 
                 <button
                   type="submit"

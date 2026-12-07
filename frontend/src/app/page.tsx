@@ -3,8 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { LandingHero } from "@/components/LandingHero";
-import { InteractiveVelocityChart } from "@/components/InteractiveVelocityChart";
-import { Geofence3DViewer } from "@/components/Geofence3DViewer";
+import { CanopySurveyPlate } from "@/components/CanopySurveyPlate";
 
 import {
   Menu,
@@ -47,15 +46,6 @@ const GithubIcon = ({ className }: { className?: string }) => (
 );
 
 export default function Home() {
-  const [wardCount, setWardCount] = useState<number | null>(null);
-  useEffect(() => {
-    fetch("/api/wards")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (typeof data?.count === "number") setWardCount(data.count);
-      })
-      .catch(() => {});
-  }, []);
   const [activeStep, setActiveStep] = useState(0);
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -120,98 +110,18 @@ export default function Home() {
     <div className="min-h-screen bg-transparent text-black font-sans selection:bg-black selection:text-white">
       <LandingHero />
 
-      {/* Dashboard Section */}
-      <section id="features" className="max-w-[1280px] mx-auto px-6 sm:px-8 pt-24 pb-24 space-y-8">
-        <div className="max-w-2xl">
-          <h2 className="font-serif text-3xl sm:text-4xl tracking-tight text-[#14171a]">
-            Real-time canopy intelligence, <span className="italic">in one place.</span>
+      {/* Live survey plate: real wards and trees from PostGIS */}
+      <section id="features" className="max-w-[1280px] mx-auto px-6 sm:px-8 pt-24 pb-24">
+        <div className="max-w-2xl mb-10">
+          <h2 className="font-serif text-4xl sm:text-5xl leading-[1.05] tracking-tight text-[#14171a]">
+            Every tree, every ward, one database.
           </h2>
-          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-            Unified PostgreSQL telemetry across relational tree records, PostGIS ward boundaries, and pgvector disease surveillance.
+          <p className="mt-4 text-base text-slate-600 leading-relaxed max-w-[60ch]">
+            This map is drawn live from EverLeafDB: ward boundaries from PostGIS, each catalogued tree coloured by its last
+            inspection. Switch roles to see how much of the city each person is allowed to read.
           </p>
         </div>
-
-        {/* Clean 4-Column Flat Summary Strip */}
-        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/90 p-5 sm:p-6 grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x lg:divide-[#dce8eb]">
-          <div className="lg:pr-6">
-            <div className="text-xs text-slate-500">Cataloged Trees</div>
-            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">142,850</div>
-            <div className="text-xs text-slate-400 mt-1">3NF relational records</div>
-          </div>
-          <div className="lg:px-6">
-            <div className="text-xs text-slate-500">Municipal Wards</div>
-            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">{wardCount ?? "—"}</div>
-            <div className="text-xs text-slate-400 mt-1">PostGIS SRID 4326 polygons</div>
-          </div>
-          <div className="lg:px-6">
-            <div className="text-xs text-slate-500">CLIP Embeddings</div>
-            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">89,420</div>
-            <div className="text-xs text-slate-400 mt-1">512-d HNSW vector index</div>
-          </div>
-          <div className="lg:pl-6">
-            <div className="text-xs text-slate-500">Triggered Cures</div>
-            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">1,420</div>
-            <div className="text-xs text-slate-400 mt-1">PL/pgSQL automated dispatch</div>
-          </div>
-        </div>
-
-        {/* Clean 2-Column Interactive Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <div className="lg:col-span-7 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 p-6 flex flex-col justify-between">
-            <div className="mb-4">
-              <h3 className="text-base font-semibold text-slate-950 tracking-tight">
-                Canopy Health &amp; Inspection Velocity
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Weekly spatial commit volume and query latency across municipal wards
-              </p>
-            </div>
-            <InteractiveVelocityChart />
-          </div>
-
-          <div className="lg:col-span-5 rounded-2xl bg-white/85 backdrop-blur-sm border border-white/90 p-6 flex flex-col justify-between gap-6">
-            <div>
-              <h3 className="text-base font-semibold text-slate-950 tracking-tight">
-                Ward Geofence Isolation
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5 mb-4">
-                Row-level security scoped by <code className="font-mono text-slate-700">jwt.ward_id</code>
-              </p>
-              <div className="rounded-xl border border-[#dce8eb] bg-[#f4f8f9]/70 p-3 flex items-center justify-center min-h-[160px] overflow-hidden">
-                <Geofence3DViewer />
-              </div>
-            </div>
-
-            <div>
-              <div className="text-xs font-medium text-slate-500 mb-3">
-                Disease Surveillance (HNSW)
-              </div>
-              <div className="divide-y divide-[#eef5f7] text-xs">
-                <div className="py-2.5 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-slate-900">Ganoderma Rot</div>
-                    <div className="text-[11px] text-slate-400 font-mono">sim &ge; 0.892 · Fungal</div>
-                  </div>
-                  <div className="font-mono font-medium text-slate-700 tabular-nums">14,250</div>
-                </div>
-                <div className="py-2.5 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-slate-900">Bacterial Canker</div>
-                    <div className="text-[11px] text-slate-400 font-mono">sim &ge; 0.841 · Supervised</div>
-                  </div>
-                  <div className="font-mono font-medium text-slate-700 tabular-nums">4,523</div>
-                </div>
-                <div className="py-2.5 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium text-slate-900">Borer Beetles</div>
-                    <div className="text-[11px] text-slate-400 font-mono">sim &ge; 0.795 · Quarantine</div>
-                  </div>
-                  <div className="font-mono font-medium text-slate-700 tabular-nums">1,250</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <CanopySurveyPlate />
       </section>
       {/* Features Section */}
       <section className="pt-24 pb-8 px-6 sm:px-8 bg-transparent border-t border-white/60 text-center">

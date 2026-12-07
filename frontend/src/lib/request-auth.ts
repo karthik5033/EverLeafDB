@@ -43,6 +43,14 @@ function getStaffPasswordHash(): { salt: string; hashHex: string } | null {
 }
 
 /**
+ * Demo deployments can let staff sign in by choosing an account, without a password
+ * (EVERLEAF_DEMO_LOGIN=true). Sessions are still HMAC-signed and data scoping is unchanged.
+ */
+export function isDemoLoginEnabled(): boolean {
+  return process.env.EVERLEAF_DEMO_LOGIN === "true";
+}
+
+/**
  * Returns true only when both a signing secret and staff password hash are configured
  * in environment variables (never falls back to hardcoded defaults).
  */

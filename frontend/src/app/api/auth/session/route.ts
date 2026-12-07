@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SYSTEM_USERS } from "@/lib/auth-rbac";
 import {
+  isDemoLoginEnabled,
   isRealAuthConfigured,
   requireStaffAuth,
   SESSION_COOKIE_NAME,
@@ -50,7 +51,8 @@ export async function POST(request: NextRequest) {
         ? body.passcode
         : "";
 
-    if ((!userIdentifier && !emailIdentifier) || !password) {
+    const demoLogin = isDemoLoginEnabled();
+    if ((!userIdentifier && !emailIdentifier) || (!password && !demoLogin)) {
       return NextResponse.json(
         {
           success: false,
@@ -76,7 +78,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!verifyStaffPassword(password)) {
+    if (!demoLogin && !verifyStaffPassword(password)) {
       return NextResponse.json(
         {
           success: false,

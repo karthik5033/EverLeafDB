@@ -195,3 +195,7 @@ h1 {
     border: none !important;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .survey-dot { transition: none !important; }
+}
