@@ -1,7 +1,7 @@
 // Tree registry and ward boundary queries against PostgreSQL + PostGIS.
 // Results use the same shapes as the in-memory engine (src/lib/db.ts) so pages need no changes.
 import type { Tree } from "@/lib/db";
-import { query, withAppSession, type AppSessionContext } from "./pool";
+import { query, scopedQuery, withAppSession, type AppSessionContext } from "./pool";
 import { isUuid, tagFromTreeRef, treeCodeFromTag, wardCode, wardIdFromCode } from "./ids";
 
 export interface PgTree extends Tree {
@@ -48,7 +48,7 @@ export interface TreeFilters {
   near?: { lat: number; lng: number; radiusMeters: number } | null;
 }
 
-export async function listTrees(filters: TreeFilters) {
+export async function listTrees(filters: TreeFilters, ctx: AppSessionContext) {
   const where: string[] = [];
   const params: unknown[] = [];
   const add = (sql: string, value: unknown) => {
@@ -74,25 +74,27 @@ export async function listTrees(filters: TreeFilters) {
   const sql = `${TREE_SELECT.replace("AS active_alerts_count", `AS active_alerts_count${distance}`)}
    ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
    ${order}`;
-  const result = await query<TreeRow>(sql, params);
+  const result = await scopedQuery<TreeRow>(ctx, sql, params);
   return { trees: result.rows.map(toTree), sql: normalize(sql), latencyMs: result.latencyMs };
 }
 
-export async function getTree(ref: string) {
+export async function getTree(ref: string, ctx: AppSessionContext) {
   const byUuid = isUuid(ref);
   const sql = `${TREE_SELECT} WHERE ${byUuid ? "t.tree_id = $1" : "t.tag_number = $1"}`;
-  const { rows } = await query<TreeRow>(sql, [byUuid ? ref : tagFromTreeRef(ref)]);
+  const { rows } = await scopedQuery<TreeRow>(ctx, sql, [byUuid ? ref : tagFromTreeRef(ref)]);
   if (!rows.length) return null;
   const tree = toTree(rows[0]);
 
   const [species, ward] = await Promise.all([
-    query(
+    scopedQuery(
+      ctx,
       `SELECT species_id, scientific_name, common_name, typical_lifespan_years, growth_rate, foliage_type
          FROM species WHERE species_id = $1`,
       [tree.species_id]
     ),
-    query(
-      `SELECT ward_id, name, zone, area_sq_km, canopy_cover_percent FROM wards WHERE ward_id = $1`,
+    scopedQuery(
+      ctx,
+      `SELECT ward_id, name, zone, area_sq_km, canopy_cover_percent FROM wards WHERE ward_id = $1 AND fn_ward_in_scope(ward_id)`,
       [wardIdFromCode(tree.ward_id)]
     ),
   ]);
@@ -160,7 +162,7 @@ export async function createTree(input: NewTreeInput, session: AppSessionContext
       ]);
       return rows[0].tree_id;
     });
-    const created = await getTree(treeUuid);
+    const created = await getTree(treeUuid, session);
     return { tree: created!.tree, sql: normalize(sql) };
   } catch (err) {
     const pgErr = err as { code?: string; message: string };
@@ -207,7 +209,7 @@ export async function updateTree(ref: string, changes: TreeUpdate, session: AppS
       return rows[0]?.tree_id ?? null;
     });
     if (!treeUuid) return null;
-    return { tree: (await getTree(treeUuid))!.tree, sql: normalize(sql) };
+    return { tree: (await getTree(treeUuid, session))!.tree, sql: normalize(sql) };
   } catch (err) {
     const pgErr = err as { code?: string; message: string };
     if (pgErr.code === "23514") throw new SpatialConstraintError(pgErr.message);
@@ -266,9 +268,11 @@ function wardProperties(w: WardRow) {
   };
 }
 
-export async function listWardsGeoJson() {
-  const sql = `${WARD_SELECT} ORDER BY w.ward_id`;
-  const { rows } = await query<WardRow>(sql);
+export async function listWardsGeoJson(ctx?: AppSessionContext) {
+  const sql = ctx
+    ? `${WARD_SELECT} WHERE fn_ward_in_scope(w.ward_id) ORDER BY w.ward_id`
+    : `${WARD_SELECT} ORDER BY w.ward_id`;
+  const { rows } = ctx ? await scopedQuery<WardRow>(ctx, sql) : await query<WardRow>(sql);
   return {
     count: rows.length,
     sql: normalize(sql),

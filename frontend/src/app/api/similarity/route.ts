@@ -28,7 +28,11 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
   if (!isPostgresEnabled()) return fail("The Similarity Lab needs the PostgreSQL database.", 503);
   try {
-    return NextResponse.json({ success: true, model: GEMINI_EMBEDDING_MODEL, specimens: await listSpecimenPhotos() });
+    return NextResponse.json({
+      success: true,
+      model: GEMINI_EMBEDDING_MODEL,
+      specimens: await listSpecimenPhotos({ userId: auth.userId, role: auth.role, wardId: auth.wardId }),
+    });
   } catch (error) {
     console.error("[similarity GET]", error);
     return fail("Failed to load specimen photos.", 500);
@@ -89,11 +93,12 @@ export async function POST(request: NextRequest) {
       if (typeof body?.blob_id === "string") {
         if (!isUuid(body.blob_id)) return fail("Invalid blob_id.", 400);
         excludeBlobId = body.blob_id.toLowerCase();
-        const blob = await getImageBlob(excludeBlobId!);
+        const sessionCtx = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
+        const blob = await getImageBlob(excludeBlobId!, sessionCtx);
         if (!blob) return fail("Photo not found.", 404);
         const bytes = blob.content;
         startSymptomCheck(bytes, blob.mime_type);
-        vector = await storedEmbeddingForBlob(excludeBlobId!);
+        vector = await storedEmbeddingForBlob(excludeBlobId!, sessionCtx);
         if (!vector) {
           const emb = await extractVisualEmbedding(bytes);
           if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the photo.", 503);
@@ -115,14 +120,17 @@ export async function POST(request: NextRequest) {
     const symptom_check = await symptomCheck;
     // Only a positive verdict narrows the search: a missed symptom must never hide a diseased precedent.
     const health = symptom_check?.symptomatic ? "diseased" : null;
-    const { matches, recommendation, healthy_support, query_case, analysis, sql } = await findPrecedents({
-      vector,
-      kind: queryKind,
-      excludeBlobId,
-      organ,
-      health,
-      context: { ...context, symptomatic: symptom_check?.symptomatic ?? null },
-    });
+    const { matches, recommendation, healthy_support, query_case, analysis, sql } = await findPrecedents(
+      {
+        vector,
+        kind: queryKind,
+        excludeBlobId,
+        organ,
+        health,
+        context: { ...context, symptomatic: symptom_check?.symptomatic ?? null },
+      },
+      { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+    );
     return NextResponse.json({
       success: true,
       query_kind: queryKind,

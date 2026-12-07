@@ -1,7 +1,7 @@
 // Field inspections and their photos against PostgreSQL.
 // Rows come back in the in-memory engine's Inspection shape (src/lib/db.ts) so pages need no changes.
 import type { Inspection } from "@/lib/db";
-import { query, toVectorLiteral, withAppSession, type AppSessionContext } from "./pool";
+import { scopedQuery, toVectorLiteral, withAppSession, type AppSessionContext } from "./pool";
 import { extractVisualEmbedding } from "@/lib/embedding";
 import { isUuid, tagFromTreeRef, treeCodeFromTag, wardIdFromCode } from "./ids";
 import { blobIdFromUrl, imageUrl, importBundledImage } from "./images";
@@ -100,7 +100,7 @@ function treeParam(ref: string) {
   return isUuid(ref) ? { sql: "t.tree_id = $1", value: ref } : { sql: "t.tag_number = $1", value: tagFromTreeRef(ref) };
 }
 
-export async function listInspections(opts: { treeRef?: string | null; limit?: number } = {}) {
+export async function listInspections(opts: { treeRef?: string | null; limit?: number } = {}, ctx: AppSessionContext) {
   const params: unknown[] = [];
   let where = "";
   if (opts.treeRef) {
@@ -110,7 +110,7 @@ export async function listInspections(opts: { treeRef?: string | null; limit?: n
   }
   params.push(Math.min(Math.max(opts.limit ?? 200, 1), 500));
   const sql = `${INSPECTION_SELECT} ${where} ORDER BY i.inspected_at DESC LIMIT $${params.length}`;
-  const result = await query<InspectionRow>(sql, params);
+  const result = await scopedQuery<InspectionRow>(ctx, sql, params);
   return { inspections: result.rows.map(toInspection), latencyMs: result.latencyMs };
 }
 

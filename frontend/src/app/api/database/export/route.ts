@@ -4,7 +4,7 @@ import path from "path";
 import { requireStaffAuth } from "@/lib/request-auth";
 
 export async function GET(request: NextRequest) {
-  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  const auth = requireStaffAuth(request, ["admin"]);
   if (!auth.ok) return auth.response;
 
   try {

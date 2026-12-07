@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireStaffAuth } from "@/lib/request-auth";
 import { executeSql } from "@/lib/query-engine";
 import { hydrateCitizenReports } from "@/lib/citizen-reports-persistence";
-import { isPostgresEnabled, query } from "@/lib/pg/pool";
+import { isPostgresEnabled, scopedQuery, type AppSessionContext } from "@/lib/pg/pool";
 import { imageUrl } from "@/lib/pg/images";
 
 const ALLOWED_TABLES = [
@@ -70,8 +70,9 @@ type Row = Record<string, unknown>;
 
 // Table names come only from ALLOWED_TABLES, so interpolating them is safe.
 // Geometry -> WKT and vectors -> short preview keep rows readable in the grid.
-async function pgSelectAll(table: string): Promise<{ columns: string[]; rows: Row[] }> {
-  const { rows: cols } = await query<{ column_name: string; udt_name: string }>(
+async function pgSelectAll(table: string, ctx: AppSessionContext): Promise<{ columns: string[]; rows: Row[] }> {
+  const { rows: cols } = await scopedQuery<{ column_name: string; udt_name: string }>(
+    ctx,
     `SELECT column_name, udt_name FROM information_schema.columns
      WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position`,
     [table]
@@ -87,7 +88,7 @@ async function pgSelectAll(table: string): Promise<{ columns: string[]; rows: Ro
     })
     .join(", ");
   const orderBy = cols.some((c) => c.column_name === "created_at") ? `"created_at" DESC NULLS LAST, 1` : "1";
-  const { rows } = await query<Row>(`SELECT ${selectList} FROM ${table} ORDER BY ${orderBy}`);
+  const { rows } = await scopedQuery<Row>(ctx, `SELECT ${selectList} FROM ${table} ORDER BY ${orderBy}`);
   return {
     columns: cols.map((c) => c.column_name),
     rows: rows.map((r) =>
@@ -97,13 +98,14 @@ async function pgSelectAll(table: string): Promise<{ columns: string[]; rows: Ro
 }
 
 // Every photo stored in image_blobs, labelled by what references it.
-async function listDbImages(): Promise<ImageAsset[]> {
+async function listDbImages(ctx: AppSessionContext): Promise<ImageAsset[]> {
   // reference_images (sql/24) is optional: only join it once it has been applied.
-  const { rows: reg } = await query<{ ok: boolean }>("SELECT to_regclass('reference_images') IS NOT NULL AS ok");
+  const { rows: reg } = await scopedQuery<{ ok: boolean }>(ctx, "SELECT to_regclass('reference_images') IS NOT NULL AS ok");
   const hasRefs = reg[0]?.ok === true;
-  const { rows } = await query<{
+  const { rows } = await scopedQuery<{
     blob_id: string; byte_size: number; category: string; label: string | null; details: string | null;
   }>(
+    ctx,
     `SELECT b.blob_id, b.byte_size,
             CASE WHEN cr.tracking_code IS NOT NULL THEN 'citizen (db)'
                  WHEN ii.image_id IS NOT NULL THEN 'inspection (db)'
@@ -227,8 +229,10 @@ function resolveRecordImages(table: string, row: Record<string, unknown>): Recor
 }
 
 export async function GET(request: NextRequest) {
-  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  const auth = requireStaffAuth(request, ["admin"]);
   if (!auth.ok) return auth.response;
+
+  const ctx: AppSessionContext = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
 
   hydrateCitizenReports();
   const { searchParams } = new URL(request.url);
@@ -241,7 +245,7 @@ export async function GET(request: NextRequest) {
 
   if (isPostgresEnabled()) {
     try {
-      const active = await pgSelectAll(table);
+      const active = await pgSelectAll(table, ctx);
       if (inspectIndexParam !== null) {
         const idx = Number(inspectIndexParam);
         const row = Number.isInteger(idx) && idx >= 0 && idx < active.rows.length ? active.rows[idx] : null;
@@ -250,7 +254,7 @@ export async function GET(request: NextRequest) {
       }
       const counts = await Promise.all(
         ALLOWED_TABLES.map(async (name) => {
-          const { rows } = await query<{ n: string }>(`SELECT count(*)::text AS n FROM ${name}`).catch(() => ({ rows: [{ n: "0" }] }));
+          const { rows } = await scopedQuery<{ n: string }>(ctx, `SELECT count(*)::text AS n FROM ${name}`).catch(() => ({ rows: [{ n: "0" }] }));
           return { name, row_count: Number(rows[0].n) };
         })
       );
@@ -265,7 +269,7 @@ export async function GET(request: NextRequest) {
         // Bundled files are labelled as such; citizen_*.jpg on disk are leftovers from the old
         // disk-writing upload route and never reached the database, so they are not listed.
         images: [
-          ...(await listDbImages()),
+          ...(await listDbImages(ctx)),
           ...listAllPublicImages()
             .filter((a) => !(a.category === "citizen" && a.filename.startsWith("citizen_")))
             .map((a) => ({ ...a, category: `${a.category} (static file)` })),

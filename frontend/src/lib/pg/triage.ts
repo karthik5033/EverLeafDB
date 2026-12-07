@@ -2,7 +2,7 @@
 // (vw_supervisor_triage_queue, fn_get_triage_precedent_comparison, sp_confirm_diagnosis_and_dispatch_order).
 // Shapes match src/lib/triage-engine.ts so the alerts page works unchanged.
 import type { PoolClient } from "pg";
-import { query, withAppSession, type AppSessionContext } from "./pool";
+import { scopedQuery, withAppSession, type AppSessionContext } from "./pool";
 import type { Alert, WorkOrder } from "../db";
 import type { TriageAlertItem, TriageActionResult, SupervisorTriageActionParams } from "../triage-engine";
 import type { PrecedentCase } from "../precedent-engine";
@@ -81,8 +81,11 @@ function toTriageItem(r: Record<string, unknown>): TriageAlertItem {
   };
 }
 
-export async function pgTriageQueue(filters: { status?: string; severity?: string; ward_id?: string }) {
-  const where: string[] = [];
+export async function pgTriageQueue(
+  filters: { status?: string; severity?: string; ward_id?: string },
+  ctx: AppSessionContext
+) {
+  const where: string[] = ["fn_ward_in_scope(q.ward_id)"];
   const params: unknown[] = [];
   if (filters.status && filters.status !== "ALL") {
     params.push(filters.status.toUpperCase());
@@ -97,21 +100,24 @@ export async function pgTriageQueue(filters: { status?: string; severity?: strin
     where.push(`q.ward_id = $${params.length}`);
   }
   const sql = `${QUEUE_SQL}
-${where.length ? "WHERE " + where.join(" AND ") : ""}
+WHERE ${where.join(" AND ")}
 ORDER BY CASE q.severity WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MODERATE' THEN 3 WHEN 'MEDIUM' THEN 4 ELSE 5 END,
          q.alert_created_at DESC`;
 
   const [rows, kpiRes, diseases, treatments] = await Promise.all([
-    query(sql, params),
-    query(`SELECT COUNT(*)::int AS total,
-                  COUNT(*) FILTER (WHERE status = 'PENDING')::int AS pending,
-                  COUNT(*) FILTER (WHERE status = 'ACTIONED')::int AS actioned,
-                  COUNT(*) FILTER (WHERE status = 'DISMISSED')::int AS dismissed,
-                  COUNT(*) FILTER (WHERE severity = 'CRITICAL')::int AS critical,
-                  COALESCE(ROUND(AVG(similarity_score) * 100, 1), 0) AS avg_similarity
-           FROM alerts`),
-    query("SELECT disease_id, name FROM diseases ORDER BY name"),
-    query("SELECT treatment_id, name, treatment_type, standard_cost FROM treatments ORDER BY name"),
+    scopedQuery(ctx, sql, params),
+    scopedQuery(
+      ctx,
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE status = 'PENDING')::int AS pending,
+              COUNT(*) FILTER (WHERE status = 'ACTIONED')::int AS actioned,
+              COUNT(*) FILTER (WHERE status = 'DISMISSED')::int AS dismissed,
+              COUNT(*) FILTER (WHERE severity = 'CRITICAL')::int AS critical,
+              COALESCE(ROUND(AVG(similarity_score) * 100, 1), 0) AS avg_similarity
+       FROM alerts`
+    ),
+    scopedQuery(ctx, "SELECT disease_id, name FROM diseases ORDER BY name"),
+    scopedQuery(ctx, "SELECT treatment_id, name, treatment_type, standard_cost FROM treatments ORDER BY name"),
   ]);
   const k = kpiRes.rows[0];
   return {
@@ -137,9 +143,9 @@ ORDER BY CASE q.severity WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MODERAT
   };
 }
 
-export async function pgTriageAlertById(alertId: string): Promise<TriageAlertItem | null> {
+export async function pgTriageAlertById(alertId: string, ctx: AppSessionContext): Promise<TriageAlertItem | null> {
   if (!/^[0-9a-f-]{36}$/i.test(alertId)) return null;
-  const { rows } = await query(`${QUEUE_SQL} WHERE q.alert_id = $1`, [alertId]);
+  const { rows } = await scopedQuery(ctx, `${QUEUE_SQL} WHERE q.alert_id = $1 AND fn_ward_in_scope(q.ward_id)`, [alertId]);
   return rows[0] ? toTriageItem(rows[0]) : null;
 }
 

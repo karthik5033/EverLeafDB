@@ -3,10 +3,14 @@ import {
   getWardHealthSummary,
   benchmarkMaterializedViewVsLive
 } from "@/lib/materialized-views";
+import { requireStaffAuth } from "@/lib/request-auth";
 import { isPostgresEnabled } from "@/lib/pg/pool";
 import { pgWardHealthSummary } from "@/lib/pg/analytics";
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const sourceParam = searchParams.get("source");
@@ -14,7 +18,9 @@ export async function GET(request: NextRequest) {
 
     const useMv = sourceParam !== "live";
     const usePg = isPostgresEnabled();
-    const summary = usePg ? await pgWardHealthSummary(useMv) : getWardHealthSummary(useMv);
+    const summary = usePg
+      ? await pgWardHealthSummary(useMv, { userId: auth.userId, role: auth.role, wardId: auth.wardId })
+      : getWardHealthSummary(useMv);
 
     let benchmarkData = null;
     // shortcut: the benchmark still times the in-memory engine; use fn_benchmark_mv_vs_live_query for a real PG benchmark.

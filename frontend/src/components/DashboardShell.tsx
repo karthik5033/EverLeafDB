@@ -162,8 +162,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     user_id: string;
     name: string;
     role: UserRole;
+    zone?: string | null;
     assigned_ward_id: string | null;
     assigned_ward_name: string | null;
+  } | null>(null);
+  const [scopeMeta, setScopeMeta] = useState<{
+    scope: "ward" | "zone" | "city";
+    label: string;
   } | null>(null);
 
   useEffect(() => {
@@ -173,7 +178,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         if (!res.ok) return null;
         return res.json();
       })
-      .then((data) => {
+      .then(async (data) => {
         if (!active) return;
         const user = data?.session?.user;
         if (!user || user.role === "citizen_reporter") {
@@ -185,6 +190,38 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           return;
         }
         setSessionUser(user);
+
+        const wardsData = await fetch("/api/wards")
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+        if (!active) return;
+
+        const scope: "ward" | "zone" | "city" =
+          wardsData?.scope === "ward" || wardsData?.scope === "zone" || wardsData?.scope === "city"
+            ? wardsData.scope
+            : user.role === "field_inspector"
+              ? "ward"
+              : user.role === "supervisor"
+                ? "zone"
+                : "city";
+        const features = Array.isArray(wardsData?.data?.features) ? wardsData.data.features : [];
+        const wardNames: string[] = Array.isArray(wardsData?.ward_names)
+          ? wardsData.ward_names
+          : features.map((f: any) => String(f?.properties?.name ?? "")).filter(Boolean);
+
+        let label = "City-wide";
+        if (scope === "zone") {
+          const zoneName = wardsData?.zone || user.zone || features[0]?.properties?.zone || "Zone";
+          const count = wardNames.length || features.length || Number(wardsData?.count) || 0;
+          label = count > 0 ? `${zoneName} zone (${count} ${count === 1 ? "ward" : "wards"})` : `${zoneName} zone`;
+        } else if (scope === "ward") {
+          const firstId = String(features[0]?.properties?.ward_id || user.assigned_ward_id || "");
+          const wardNumMatch = firstId.match(/(\d+)$/);
+          const wardNum = wardNumMatch ? Number(wardNumMatch[1]) : null;
+          const wardName = wardNames[0] || features[0]?.properties?.name || user.assigned_ward_name || "Assigned Ward";
+          label = wardNum ? `Ward ${wardNum} · ${wardName}` : wardName;
+        }
+        setScopeMeta({ scope, label });
       })
       .catch(() => {
         if (active) router.replace("/login");
@@ -297,10 +334,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Right Header Controls */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <span className="hidden sm:inline-block text-xs font-mono text-slate-500">
               {sessionUser ? `${sessionUser.name} · ${sessionUser.role}` : "Verifying session..."}
             </span>
+            {sessionUser && scopeMeta && (
+              <span className="hidden md:inline-block rounded-md border border-[#dce8eb] bg-[#f4f8f9] px-2 py-0.5 text-[11px] font-mono text-slate-700">
+                Scope: {scopeMeta.label}
+              </span>
+            )}
 
             {sessionUser?.role === "admin" && (
               <Link href="/console">
@@ -385,7 +427,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <div className="min-w-0">
                   <div className="text-[11px] text-slate-400">Authority Session</div>
                   <div className="font-medium text-slate-900 truncate text-xs">
-                    {sessionUser?.assigned_ward_name || "All Wards"}
+                    {scopeMeta ? scopeMeta.label : "Loading scope..."}
                   </div>
                 </div>
                 <button

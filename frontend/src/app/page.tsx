@@ -5,7 +5,7 @@ import Link from "next/link";
 import { LandingHero } from "@/components/LandingHero";
 import { InteractiveVelocityChart } from "@/components/InteractiveVelocityChart";
 import { Geofence3DViewer } from "@/components/Geofence3DViewer";
-import { useCatalog } from "@/lib/use-catalog";
+
 import {
   Menu,
   Search,
@@ -47,7 +47,15 @@ const GithubIcon = ({ className }: { className?: string }) => (
 );
 
 export default function Home() {
-  const { wards } = useCatalog();
+  const [wardCount, setWardCount] = useState<number | null>(null);
+  useEffect(() => {
+    fetch("/api/wards")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (typeof data?.count === "number") setWardCount(data.count);
+      })
+      .catch(() => {});
+  }, []);
   const [activeStep, setActiveStep] = useState(0);
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -132,7 +140,7 @@ export default function Home() {
           </div>
           <div className="lg:px-6">
             <div className="text-xs text-slate-500">Municipal Wards</div>
-            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">{wards.length}</div>
+            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">{wardCount ?? "—"}</div>
             <div className="text-xs text-slate-400 mt-1">PostGIS SRID 4326 polygons</div>
           </div>
           <div className="lg:px-6">

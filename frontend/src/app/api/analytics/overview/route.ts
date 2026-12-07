@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getExecutiveOverviewData } from "@/lib/executive-analytics";
 import { hydrateCitizenReports } from "@/lib/citizen-reports-persistence";
+import { requireStaffAuth } from "@/lib/request-auth";
 import { isPostgresEnabled } from "@/lib/pg/pool";
 import { pgExecutiveOverview } from "@/lib/pg/analytics";
 
@@ -21,10 +22,13 @@ SELECT * FROM mv_ward_health_summary ORDER BY health_index_pct ASC;
 SELECT * FROM vw_resolution_rollup WHERE rollup_level = 'zone' ORDER BY zone;
 `.trim();
 
-export async function GET(_request: NextRequest) {
+export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     if (isPostgresEnabled()) {
-      const data = await pgExecutiveOverview();
+      const data = await pgExecutiveOverview({ userId: auth.userId, role: auth.role, wardId: auth.wardId });
       return NextResponse.json({ success: true, data_source: "postgres", ...data, sql_executed: SQL_EXECUTED });
     }
 

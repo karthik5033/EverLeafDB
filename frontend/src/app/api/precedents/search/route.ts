@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireStaffAuth } from "@/lib/request-auth";
 
-export async function POST(_request: NextRequest) {
+export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   return NextResponse.json(
     {
       success: false,
@@ -13,7 +17,10 @@ export async function POST(_request: NextRequest) {
   );
 }
 
-export async function GET(_request: NextRequest) {
+export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   return NextResponse.json(
     {
       success: false,

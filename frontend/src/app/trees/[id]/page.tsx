@@ -56,8 +56,8 @@ export default function TreeDetailPage() {
     };
   }, [treeId]);
 
-  const catalogTree = trees.find((t) => t.tree_id.toLowerCase() === treeId.toLowerCase()) || trees[0];
-  const tree: Tree | undefined = remote ?? catalogTree;
+  const catalogTree = trees.find((t) => t.tree_id.toLowerCase() === treeId.toLowerCase());
+  const tree: Tree | undefined = remote ?? (remoteLoading ? undefined : catalogTree);
 
   if (!tree) {
     return (

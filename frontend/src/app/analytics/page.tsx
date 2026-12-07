@@ -132,7 +132,7 @@ export default function ExecutiveAnalyticsDashboard() {
               Canopy Analytics
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              City-wide forest health indices, species biodiversity, and ward comparative analytics.
+              Forest health indices, species biodiversity, and ward comparative analytics within your scope.
             </p>
           </div>
 

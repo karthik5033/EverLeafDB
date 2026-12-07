@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getWardHealthSummary } from "@/lib/materialized-views";
 import { generateExecutiveCsvReport } from "@/lib/executive-analytics";
+import { requireStaffAuth } from "@/lib/request-auth";
 import { isPostgresEnabled } from "@/lib/pg/pool";
 import { pgWardHealthSummary } from "@/lib/pg/analytics";
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
-    const summary = isPostgresEnabled() ? await pgWardHealthSummary(true) : getWardHealthSummary(true);
+    const summary = isPostgresEnabled()
+      ? await pgWardHealthSummary(true, { userId: auth.userId, role: auth.role, wardId: auth.wardId })
+      : getWardHealthSummary(true);
     const csvContent = generateExecutiveCsvReport(summary.data);
 
     const dateStr = new Date().toISOString().split("T")[0];

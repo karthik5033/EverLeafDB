@@ -1,23 +1,30 @@
-import { NextResponse } from "next/server";
-import { isPostgresEnabled, query } from "@/lib/pg/pool";
+import { NextRequest, NextResponse } from "next/server";
+import { requireStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled, scopedQuery } from "@/lib/pg/pool";
 import { listTrees, listWardsGeoJson } from "@/lib/pg/catalog";
 import type { Disease, SpeciesSeed, TreatmentSeed, Ward } from "@/lib/db";
 
 // Reference data the UI used to import from the in-memory seed in lib/db.ts, read from PostgreSQL instead.
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   if (!isPostgresEnabled()) {
     return NextResponse.json({ success: false, error: "Catalog requires PostgreSQL." }, { status: 503 });
   }
+  const ctx = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
   try {
     const [wardsGeo, { trees }, species, diseases, treatments] = await Promise.all([
-      listWardsGeoJson(),
-      listTrees({}),
-      query<SpeciesSeed>(
+      listWardsGeoJson(ctx),
+      listTrees({}, ctx),
+      scopedQuery<SpeciesSeed>(
+        ctx,
         `SELECT species_id, scientific_name, common_name, typical_lifespan_years, growth_rate, foliage_type
          FROM species ORDER BY common_name`
       ),
       // Disease fields not stored as columns (usual treatment, cost, cure rate) come from treatment history.
-      query<Disease>(
+      scopedQuery<Disease>(
+        ctx,
         `SELECT dz.disease_id, dz.name AS common_name, COALESCE(dz.symptoms_description, '') AS pathogen_name,
                 INITCAP(dz.category) AS category,
                 CASE dz.severity_level::text WHEN 'MEDIUM' THEN 'MODERATE' ELSE dz.severity_level::text END AS severity,
@@ -39,7 +46,8 @@ export async function GET() {
          GROUP BY dz.disease_id, top.name
          ORDER BY dz.name`
       ),
-      query<TreatmentSeed>(
+      scopedQuery<TreatmentSeed>(
+        ctx,
         `SELECT treatment_id, name, treatment_type, standard_cost::float AS standard_cost, typical_duration_days
          FROM treatments ORDER BY name`
       ),

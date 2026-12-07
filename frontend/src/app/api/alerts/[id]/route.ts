@@ -13,7 +13,9 @@ export async function GET(
 
   try {
     const { id } = await params;
-    const alert = isPostgresEnabled() ? await pgTriageAlertById(id) : getTriageAlertById(id);
+    const alert = isPostgresEnabled()
+      ? await pgTriageAlertById(id, { userId: auth.userId, role: auth.role, wardId: auth.wardId })
+      : getTriageAlertById(id);
 
     if (!alert) {
       return NextResponse.json(

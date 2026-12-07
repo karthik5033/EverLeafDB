@@ -37,7 +37,9 @@ export async function GET(request: NextRequest) {
     };
 
     const usePg = isPostgresEnabled();
-    const boardData = usePg ? await pgKanbanBoard(filters) : getKanbanBoardData(filters);
+    const boardData = usePg
+      ? await pgKanbanBoard(filters, { userId: auth.userId, role: auth.role, wardId: auth.wardId })
+      : getKanbanBoardData(filters);
 
     const sqlExecuted = `
 SELECT * FROM vw_work_orders_kanban

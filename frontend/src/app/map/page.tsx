@@ -25,7 +25,7 @@ export default function MapPage() {
     fetch("/api/trees")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.trees && Array.isArray(data.trees) && data.trees.length > 0) {
+        if (Array.isArray(data?.trees)) {
           setApiTrees(data.trees);
         }
       })
@@ -45,7 +45,7 @@ export default function MapPage() {
               Spatial Map
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Geospatial distribution of {trees.length} cataloged trees across {wards.length} municipal wards (SRID 4326).
+              Geospatial distribution of {trees.length} cataloged {trees.length === 1 ? "tree" : "trees"} across {wards.length} municipal {wards.length === 1 ? "ward" : "wards"} (SRID 4326).
             </p>
           </div>
 
@@ -60,7 +60,7 @@ export default function MapPage() {
 
         {/* Map Explorer Container */}
         <div className="w-full h-[calc(100vh-225px)] min-h-[540px] rounded-2xl border border-white/90 overflow-hidden bg-white/80 relative">
-          <GisMapExplorer initialWardId="ward_03" />
+          <GisMapExplorer />
         </div>
       </div>
     </DashboardShell>

@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { PoolClient } from "pg";
-import { getPool, query } from "./pool";
+import { getPool, query, scopedQuery, type AppSessionContext } from "./pool";
 import { isUuid } from "./ids";
 
 export const IMAGE_URL_PREFIX = "/api/images/";
@@ -163,8 +163,46 @@ export async function storeImageBlob(
   return { blobId: rows[0].blob_id, deduplicated: !rows[0].inserted };
 }
 
-export async function getImageBlob(blobId: string) {
+export async function getImageBlob(
+  blobId: string,
+  ctx?: AppSessionContext,
+  options?: { excludeFieldPhotos?: boolean }
+) {
   if (!isUuid(blobId)) return null;
+  if (ctx && ctx.role !== "admin") {
+    const { rows } = await scopedQuery<{ content: Buffer; mime_type: string; byte_size: number; sha256: string }>(
+      ctx,
+      `SELECT b.content, b.mime_type, b.byte_size, b.sha256
+       FROM image_blobs b
+       WHERE b.blob_id = $1
+         AND (
+           EXISTS (SELECT 1 FROM reference_images r WHERE r.blob_id = b.blob_id)
+           OR EXISTS (SELECT 1 FROM inspection_images ii WHERE ii.blob_id = b.blob_id)
+           OR EXISTS (SELECT 1 FROM citizen_reports cr WHERE cr.photo_blob_id = b.blob_id)
+           OR b.uploaded_by = $2::uuid
+         )`,
+      [blobId, ctx.userId ?? null]
+    );
+    return rows[0] ?? null;
+  }
+  if (!ctx && options?.excludeFieldPhotos) {
+    const { rows } = await query<{ content: Buffer; mime_type: string; byte_size: number; sha256: string }>(
+      `SELECT b.content, b.mime_type, b.byte_size, b.sha256
+       FROM image_blobs b
+       WHERE b.blob_id = $1
+         AND NOT EXISTS (SELECT 1 FROM inspection_images ii WHERE ii.blob_id = b.blob_id)`,
+      [blobId]
+    );
+    return rows[0] ?? null;
+  }
+  if (ctx) {
+    const { rows } = await scopedQuery<{ content: Buffer; mime_type: string; byte_size: number; sha256: string }>(
+      ctx,
+      "SELECT content, mime_type, byte_size, sha256 FROM image_blobs WHERE blob_id = $1",
+      [blobId]
+    );
+    return rows[0] ?? null;
+  }
   const { rows } = await query<{ content: Buffer; mime_type: string; byte_size: number; sha256: string }>(
     "SELECT content, mime_type, byte_size, sha256 FROM image_blobs WHERE blob_id = $1",
     [blobId]

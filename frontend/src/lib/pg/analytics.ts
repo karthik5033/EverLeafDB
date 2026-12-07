@@ -1,6 +1,6 @@
 // Analytics read straight from PostgreSQL views/functions (sql/12, 13, 17, 18).
 // Each function returns the same shape as its in-memory counterpart so pages need no changes.
-import { query } from "./pool";
+import { scopedQuery, type AppSessionContext } from "./pool";
 import type {
   ExecutiveCityKpis,
   HealthDistributionSlice,
@@ -74,12 +74,18 @@ FROM wards w
 LEFT JOIN trees t ON t.ward_id = w.ward_id
 LEFT JOIN (SELECT tree_id, COUNT(*) FILTER (WHERE status = 'PENDING') AS pending_alerts FROM alerts GROUP BY tree_id) a ON a.tree_id = t.tree_id
 LEFT JOIN (SELECT tree_id, COUNT(*) FILTER (WHERE status IN ('PENDING', 'IN_PROGRESS', 'DISPATCHED')) AS open_orders FROM work_orders GROUP BY tree_id) wo ON wo.tree_id = t.tree_id
+WHERE fn_ward_in_scope(w.ward_id)
 GROUP BY w.ward_id, w.name, w.zone
 ORDER BY health_index_pct ASC`;
 
-export async function pgWardHealthSummary(useMaterializedView = true) {
+export async function pgWardHealthSummary(useMaterializedView: boolean, ctx: AppSessionContext) {
   const { result, latency_ms } = await timed(() =>
-    query(useMaterializedView ? "SELECT * FROM mv_ward_health_summary ORDER BY health_index_pct ASC" : LIVE_WARD_SUMMARY_SQL)
+    scopedQuery(
+      ctx,
+      useMaterializedView
+        ? "SELECT * FROM mv_ward_health_summary WHERE fn_ward_in_scope(ward_id) ORDER BY health_index_pct ASC"
+        : LIVE_WARD_SUMMARY_SQL
+    )
   );
   const data = result.rows.map(toWardSummary);
   return {
@@ -90,16 +96,88 @@ export async function pgWardHealthSummary(useMaterializedView = true) {
   };
 }
 
-export async function pgExecutiveOverview() {
+const SCOPED_EXEC_KPIS_SQL = `
+SELECT
+  COUNT(*)::int AS total_managed_trees,
+  COUNT(DISTINCT ward_id)::int AS total_covered_wards,
+  COALESCE(ROUND(COUNT(*) FILTER (WHERE health_status = 'healthy')::numeric / NULLIF(COUNT(*), 0) * 100, 1), 0) AS forest_health_index_pct,
+  (SELECT COUNT(*)::int FROM alerts WHERE status = 'PENDING') AS active_contagion_alerts,
+  COUNT(*) FILTER (WHERE last_inspected_at IS NULL OR last_inspected_at < CURRENT_DATE - INTERVAL '180 days')::int AS overdue_inspections_count,
+  COALESCE(ROUND(SUM(girth_cm / pi())::numeric, 1), 0) AS total_canopy_biomass_dbh_cm,
+  COALESCE(ROUND(AVG(condition_score), 2), 0) AS city_avg_condition_score,
+  (SELECT COUNT(*)::int FROM work_orders WHERE status IN ('PENDING', 'IN_PROGRESS', 'DISPATCHED')) AS active_work_orders_count,
+  COALESCE((SELECT ROUND(SUM(COALESCE(tr.actual_cost, tm.standard_cost))::numeric, 2) FROM treatment_records tr LEFT JOIN treatments tm ON tm.treatment_id = tr.treatment_id), 0) AS total_remediation_invested_usd,
+  NOW() AS computed_at
+FROM trees`;
+
+const SCOPED_HEALTH_DIST_SQL = `
+SELECT
+  health_status,
+  COUNT(*)::int AS tree_count,
+  COALESCE(ROUND(COUNT(*)::numeric / NULLIF(SUM(COUNT(*)) OVER (), 0) * 100, 1), 0) AS percentage_share,
+  CASE health_status
+    WHEN 'healthy' THEN '#10b981'
+    WHEN 'monitor' THEN '#f59e0b'
+    WHEN 'under_treatment' THEN '#3b82f6'
+    WHEN 'diseased' THEN '#f97316'
+    WHEN 'critical' THEN '#ef4444'
+    ELSE '#64748b'
+  END AS status_color_hex
+FROM trees
+GROUP BY health_status
+ORDER BY tree_count DESC`;
+
+const SCOPED_SPECIES_BIODIV_SQL = `
+SELECT
+  s.species_id,
+  s.common_name,
+  s.scientific_name,
+  COUNT(t.tree_id)::int AS population_count,
+  COALESCE(ROUND(COUNT(t.tree_id)::numeric / NULLIF(SUM(COUNT(t.tree_id)) OVER (), 0) * 100, 1), 0) AS biodiversity_percentage,
+  COALESCE(ROUND(AVG(t.girth_cm / pi())::numeric, 1), 0) AS avg_dbh_cm,
+  COALESCE(ROUND(AVG(t.height_meters), 1), 0) AS avg_height_m,
+  COUNT(*) FILTER (WHERE t.health_status IN ('diseased', 'critical', 'under_treatment'))::int AS diseased_count
+FROM species s
+JOIN trees t ON t.species_id = s.species_id
+GROUP BY s.species_id, s.common_name, s.scientific_name
+ORDER BY population_count DESC, s.common_name`;
+
+const SCOPED_RESOLUTION_ROLLUP_SQL = `
+SELECT
+  'zone'::text AS rollup_level,
+  NULL::int AS ward_id,
+  NULL::text AS ward_number,
+  NULL::text AS ward_name,
+  w.zone,
+  COUNT(cr.report_id)::int AS total_reports,
+  COUNT(*) FILTER (WHERE cr.status NOT IN ('RESOLVED', 'REJECTED', 'DISMISSED'))::int AS open_count,
+  COUNT(*) FILTER (WHERE cr.status = 'RESOLVED')::int AS resolved_count,
+  COUNT(*) FILTER (WHERE cr.status = 'ESCALATED' OR COALESCE(cr.escalation_level, 0) > 0)::int AS escalated_count,
+  ROUND(AVG(EXTRACT(EPOCH FROM (cr.resolved_at - cr.created_at)) / 3600.0) FILTER (WHERE cr.resolved_at IS NOT NULL)::numeric, 1)::float8 AS avg_resolution_hours,
+  COUNT(*) FILTER (WHERE cr.sla_due_at IS NOT NULL AND COALESCE(cr.resolved_at, NOW()) > cr.sla_due_at)::int AS sla_breach_count
+FROM citizen_reports cr
+JOIN wards w ON w.ward_id = cr.ward_id
+WHERE fn_ward_in_scope(w.ward_id)
+GROUP BY w.zone
+ORDER BY w.zone`;
+
+export async function pgExecutiveOverview(ctx: AppSessionContext) {
+  const isAdmin = ctx.role === "admin";
   const [kpiRes, citizenRes, healthRes, speciesRes, wards, rollupRes] = await Promise.all([
-    query("SELECT * FROM vw_executive_city_kpis"),
-    query<{ total: string; pending: string }>(
+    scopedQuery(ctx, isAdmin ? "SELECT * FROM vw_executive_city_kpis" : SCOPED_EXEC_KPIS_SQL),
+    scopedQuery<{ total: string; pending: string }>(
+      ctx,
       "SELECT COUNT(*)::text AS total, COUNT(*) FILTER (WHERE status NOT IN ('RESOLVED', 'REJECTED', 'DISMISSED'))::text AS pending FROM citizen_reports"
     ),
-    query("SELECT * FROM vw_health_status_distribution"),
-    query("SELECT * FROM vw_species_biodiversity_distribution ORDER BY population_count DESC, common_name"),
-    pgWardHealthSummary(true),
-    query<{
+    scopedQuery(ctx, isAdmin ? "SELECT * FROM vw_health_status_distribution" : SCOPED_HEALTH_DIST_SQL),
+    scopedQuery(
+      ctx,
+      isAdmin
+        ? "SELECT * FROM vw_species_biodiversity_distribution ORDER BY population_count DESC, common_name"
+        : SCOPED_SPECIES_BIODIV_SQL
+    ),
+    pgWardHealthSummary(true, ctx),
+    scopedQuery<{
       rollup_level: string;
       ward_id: number | null;
       ward_number: string | null;
@@ -111,7 +189,12 @@ export async function pgExecutiveOverview() {
       escalated_count: number;
       avg_resolution_hours: number | null;
       sla_breach_count: number;
-    }>("SELECT * FROM vw_resolution_rollup WHERE rollup_level = 'zone' ORDER BY zone"),
+    }>(
+      ctx,
+      isAdmin
+        ? "SELECT * FROM vw_resolution_rollup WHERE rollup_level = 'zone' ORDER BY zone"
+        : SCOPED_RESOLUTION_ROLLUP_SQL
+    ),
   ]);
 
   const k = kpiRes.rows[0] ?? {};
@@ -163,21 +246,23 @@ export async function pgExecutiveOverview() {
 
 // ---------- Hybrid Query 5: overdue inspections ----------
 
-export async function pgOverdueInspections(overdueDays: number, wardId: number | null) {
+export async function pgOverdueInspections(overdueDays: number, wardId: number | null, ctx: AppSessionContext) {
   const { result, latency_ms } = await timed(async () => {
-    const trees = await query("SELECT * FROM fn_query5_overdue_inspections($1, $2) ORDER BY days_overdue DESC", [overdueDays, wardId]);
-    const summaries = await query(
+    const trees = await scopedQuery(ctx, "SELECT * FROM fn_query5_overdue_inspections($1, $2) ORDER BY days_overdue DESC", [overdueDays, wardId]);
+    const summaries = await scopedQuery(
+      ctx,
       `WITH overdue AS (SELECT * FROM fn_query5_overdue_inspections($1, $2))
        SELECT w.ward_id, w.name AS ward_name,
               (SELECT COUNT(*) FROM trees t WHERE t.ward_id = w.ward_id)::int AS total_trees,
               COUNT(o.tree_id)::int AS overdue_count,
               MAX(o.days_overdue) AS max_days_uninspected
        FROM wards w JOIN overdue o ON o.ward_id = w.ward_id
+       WHERE fn_ward_in_scope(w.ward_id)
        GROUP BY w.ward_id, w.name
        ORDER BY overdue_count DESC, max_days_uninspected DESC`,
       [overdueDays, wardId]
     );
-    const wards = await query("SELECT ward_id, name FROM wards ORDER BY name");
+    const wards = await scopedQuery(ctx, "SELECT ward_id, name FROM wards WHERE fn_ward_in_scope(ward_id) ORDER BY name");
     return { trees: trees.rows, summaries: summaries.rows, wards: wards.rows };
   });
 
@@ -219,9 +304,9 @@ export async function pgOverdueInspections(overdueDays: number, wardId: number |
 
 // ---------- Hybrid Query 6: mortality drivers ----------
 
-export async function pgMortalityDrivers() {
+export async function pgMortalityDrivers(ctx: AppSessionContext) {
   const { result, latency_ms } = await timed(() =>
-    query("SELECT * FROM fn_query6_tree_mortality_drivers() ORDER BY observed_mortality_count DESC")
+    scopedQuery(ctx, "SELECT * FROM fn_query6_tree_mortality_drivers() ORDER BY observed_mortality_count DESC")
   );
   const mortality_drivers: SpeciesMortalityDriver[] = result.rows.map((r) => ({
     species_id: num(r.species_id),
@@ -247,11 +332,12 @@ export async function pgMortalityDrivers() {
 
 // ---------- Hybrid Query 4: treatment efficacy ----------
 
-export async function pgTreatmentEfficacy(diseaseId: number | null) {
+export async function pgTreatmentEfficacy(diseaseId: number | null, ctx: AppSessionContext) {
   const { result, latency_ms } = await timed(async () => {
-    const recs = await query("SELECT * FROM fn_query4_treatment_efficacy_ranking($1) ORDER BY disease_id, roi_rank", [diseaseId]);
+    const recs = await scopedQuery(ctx, "SELECT * FROM fn_query4_treatment_efficacy_ranking($1) ORDER BY disease_id, roi_rank", [diseaseId]);
     // Only diseases that actually have treatment outcomes are worth offering as filters.
-    const diseases = await query(
+    const diseases = await scopedQuery(
+      ctx,
       `SELECT DISTINCT d.disease_id, d.name AS common_name
        FROM diseases d JOIN fn_query4_treatment_efficacy_ranking(NULL) q ON q.disease_id = d.disease_id
        ORDER BY common_name`

@@ -20,7 +20,10 @@ export async function GET(request: NextRequest) {
 
     const usePg = isPostgresEnabled();
     const data = usePg
-      ? await pgTriageQueue({ status, severity, ward_id: wardId })
+      ? await pgTriageQueue(
+          { status, severity, ward_id: wardId },
+          { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+        )
       : { ...getSupervisorTriageQueue({ status, severity, ward_id: wardId }), catalog: undefined };
 
     const sqlExecuted = `

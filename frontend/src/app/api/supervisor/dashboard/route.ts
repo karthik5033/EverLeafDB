@@ -1,28 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireStaffAuth } from "@/lib/request-auth";
-import { isPostgresEnabled, query, withAppSession } from "@/lib/pg/pool";
+import { isPostgresEnabled, scopedQuery, withAppSession, type AppSessionContext } from "@/lib/pg/pool";
 import { recordAuditTrail } from "@/lib/audit";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PRIORITIES = new Set(["LOW", "STANDARD", "MEDIUM", "HIGH", "EMERGENCY"]);
-
-async function getSupervisorWardIds(userId: string, role: string): Promise<number[]> {
-  if (role === "admin") {
-    const { rows } = await query<{ ward_id: number }>("SELECT ward_id FROM wards ORDER BY ward_id");
-    return rows.map((r) => r.ward_id);
-  }
-  const sw = await query<{ ward_id: number }>(
-    "SELECT ward_id FROM supervisor_wards WHERE user_id = $1 ORDER BY ward_id",
-    [userId]
-  );
-  if (sw.rows.length > 0) return sw.rows.map((r) => r.ward_id);
-  const u = await query<{ assigned_ward_id: number | null }>(
-    "SELECT assigned_ward_id FROM users WHERE user_id = $1",
-    [userId]
-  );
-  if (u.rows[0]?.assigned_ward_id) return [u.rows[0].assigned_ward_id];
-  return [];
-}
 
 export async function GET(request: NextRequest) {
   const auth = requireStaffAuth(request, ["supervisor", "admin"]);
@@ -54,9 +36,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const wardIds = await getSupervisorWardIds(auth.userId, auth.role);
-    const hasWards = wardIds.length > 0;
-    const wardFilter = hasWards ? wardIds : [-1];
+    const ctx: AppSessionContext = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
 
     const [
       wardsRes,
@@ -71,11 +51,11 @@ export async function GET(request: NextRequest) {
       overdueOrdersRes,
       resolvedReportsRes,
     ] = await Promise.all([
-      query<{ ward_id: number; ward_number: string; name: string }>(
-        "SELECT ward_id, ward_number, name FROM wards WHERE ward_id = ANY($1::int[]) ORDER BY ward_id",
-        [wardFilter]
+      scopedQuery<{ ward_id: number; ward_number: string; name: string }>(
+        ctx,
+        "SELECT ward_id, ward_number, name FROM wards WHERE fn_ward_in_scope(ward_id) ORDER BY ward_id"
       ),
-      query<{
+      scopedQuery<{
         report_id: string;
         tracking_code: string;
         hazard_category: string;
@@ -92,6 +72,7 @@ export async function GET(request: NextRequest) {
         nearest_tree_id: string | null;
         nearest_tree_tag: string | null;
       }>(
+        ctx,
         `SELECT cr.report_id, cr.tracking_code, cr.hazard_category, cr.urgency_level, cr.description,
                 cr.address_landmark, cr.ward_id, w.name AS ward_name, cr.status,
                 cr.routed_inspector_id, cr.sla_due_at, cr.escalation_level, cr.created_at,
@@ -106,11 +87,9 @@ export async function GET(request: NextRequest) {
            LIMIT 1
          ) nt ON true
          WHERE cr.status IN ('SUBMITTED', 'ROUTED', 'PENDING_TRIAGE', 'INVESTIGATING')
-           AND cr.ward_id = ANY($1::int[])
-         ORDER BY cr.created_at DESC`,
-        [wardFilter]
+         ORDER BY cr.created_at DESC`
       ),
-      query<{
+      scopedQuery<{
         alert_id: string;
         tree_id: string;
         tree_tag: string;
@@ -122,25 +101,23 @@ export async function GET(request: NextRequest) {
         status: string;
         created_at: string;
       }>(
+        ctx,
         `SELECT a.alert_id, a.tree_id, t.tag_number AS tree_tag, t.ward_id, w.name AS ward_name,
                 a.reason, a.similarity_score, a.severity::text AS severity, a.status::text AS status, a.created_at
          FROM alerts a
          JOIN trees t ON t.tree_id = a.tree_id
          JOIN wards w ON w.ward_id = t.ward_id
          WHERE a.status IN ('PENDING', 'REVIEWED')
-           AND t.ward_id = ANY($1::int[])
          ORDER BY a.created_at DESC
-         LIMIT 50`,
-        [wardFilter]
+         LIMIT 50`
       ),
-      query<{ n: number }>(
+      scopedQuery<{ n: number }>(
+        ctx,
         `SELECT COUNT(*)::int AS n
          FROM trees t
-         WHERE t.ward_id = ANY($1::int[])
-           AND (t.last_inspected_at IS NULL OR t.last_inspected_at < CURRENT_TIMESTAMP - INTERVAL '180 days')`,
-        [wardFilter]
+         WHERE (t.last_inspected_at IS NULL OR t.last_inspected_at < CURRENT_TIMESTAMP - INTERVAL '180 days')`
       ),
-      query<{
+      scopedQuery<{
         user_id: string;
         username: string;
         full_name: string;
@@ -148,13 +125,14 @@ export async function GET(request: NextRequest) {
         assigned_ward_id: number | null;
         ward_name: string | null;
       }>(
+        ctx,
         `SELECT u.user_id, u.username, COALESCE(u.full_name, u.username) AS full_name, u.email, u.assigned_ward_id, w.name AS ward_name
          FROM users u
          LEFT JOIN wards w ON w.ward_id = u.assigned_ward_id
-         WHERE u.role = 'field_inspector' AND u.is_active = TRUE
+         WHERE u.role = 'field_inspector' AND u.is_active = TRUE AND fn_ward_in_scope(u.assigned_ward_id)
          ORDER BY u.assigned_ward_id NULLS LAST, u.username`
       ),
-      query<{
+      scopedQuery<{
         order_id: string;
         tree_id: string;
         tree_tag: string;
@@ -171,6 +149,7 @@ export async function GET(request: NextRequest) {
         review_comment: string | null;
         closed_at: string | null;
       }>(
+        ctx,
         `SELECT wo.order_id, wo.tree_id, t.tag_number AS tree_tag, t.ward_id, w.name AS ward_name,
                 wo.priority::text AS priority, wo.status::text AS status, wo.due_date::text AS due_date,
                 wo.assigned_to_user_id, COALESCE(u.full_name, u.username) AS inspector_username,
@@ -179,13 +158,11 @@ export async function GET(request: NextRequest) {
          JOIN trees t ON t.tree_id = wo.tree_id
          JOIN wards w ON w.ward_id = t.ward_id
          JOIN users u ON u.user_id = wo.assigned_to_user_id
-         WHERE t.ward_id = ANY($1::int[])
-           AND wo.status = 'COMPLETED'
+         WHERE wo.status = 'COMPLETED'
            AND wo.review_status = 'PENDING_REVIEW'
-         ORDER BY wo.closed_at DESC NULLS LAST`,
-        [wardFilter]
+         ORDER BY wo.closed_at DESC NULLS LAST`
       ),
-      query<{
+      scopedQuery<{
         order_id: string;
         tree_id: string;
         tree_tag: string;
@@ -199,6 +176,7 @@ export async function GET(request: NextRequest) {
         assignment_notes: string | null;
         review_status: string;
       }>(
+        ctx,
         `SELECT wo.order_id, wo.tree_id, t.tag_number AS tree_tag, t.ward_id, w.name AS ward_name,
                 wo.priority::text AS priority, wo.status::text AS status, wo.due_date::text AS due_date,
                 wo.assigned_to_user_id, COALESCE(u.full_name, u.username) AS inspector_username,
@@ -207,16 +185,14 @@ export async function GET(request: NextRequest) {
          JOIN trees t ON t.tree_id = wo.tree_id
          JOIN wards w ON w.ward_id = t.ward_id
          JOIN users u ON u.user_id = wo.assigned_to_user_id
-         WHERE t.ward_id = ANY($1::int[])
-           AND wo.status IN ('PENDING', 'DISPATCHED', 'IN_PROGRESS')
-         ORDER BY wo.due_date ASC`,
-        [wardFilter]
+         WHERE wo.status IN ('PENDING', 'DISPATCHED', 'IN_PROGRESS')
+         ORDER BY wo.due_date ASC`
       ),
-      query<{ tree_id: string; tag_number: string; ward_id: number }>(
-        "SELECT tree_id, tag_number, ward_id FROM trees WHERE ward_id = ANY($1::int[]) ORDER BY tag_number LIMIT 200",
-        [wardFilter]
+      scopedQuery<{ tree_id: string; tag_number: string; ward_id: number }>(
+        ctx,
+        "SELECT tree_id, tag_number, ward_id FROM trees ORDER BY tag_number LIMIT 200"
       ),
-      query<{
+      scopedQuery<{
         report_id: string;
         tracking_code: string;
         hazard_category: string;
@@ -234,6 +210,7 @@ export async function GET(request: NextRequest) {
         nearest_tree_id: string | null;
         nearest_tree_tag: string | null;
       }>(
+        ctx,
         `SELECT cr.report_id, cr.tracking_code, cr.hazard_category, cr.urgency_level, cr.description,
                 cr.address_landmark, cr.ward_id, w.name AS ward_name, cr.status,
                 cr.routed_inspector_id, cr.sla_due_at, cr.escalation_level, cr.escalated_at, cr.created_at,
@@ -247,17 +224,15 @@ export async function GET(request: NextRequest) {
            ORDER BY t.location_geom <-> cr.location
            LIMIT 1
          ) nt ON true
-         WHERE cr.ward_id = ANY($1::int[])
-           AND cr.status NOT IN ('RESOLVED', 'REJECTED')
+         WHERE cr.status NOT IN ('RESOLVED', 'REJECTED')
            AND (
              cr.escalation_level > 0
              OR cr.status = 'ESCALATED'
              OR (cr.sla_due_at IS NOT NULL AND CURRENT_TIMESTAMP > cr.sla_due_at)
            )
-         ORDER BY cr.sla_due_at ASC NULLS LAST, cr.created_at ASC`,
-        [wardFilter]
+         ORDER BY cr.sla_due_at ASC NULLS LAST, cr.created_at ASC`
       ),
-      query<{
+      scopedQuery<{
         order_id: string;
         tree_id: string;
         tree_tag: string;
@@ -271,6 +246,7 @@ export async function GET(request: NextRequest) {
         inspector_username: string;
         assignment_notes: string | null;
       }>(
+        ctx,
         `SELECT wo.order_id, wo.tree_id, t.tag_number AS tree_tag, t.ward_id, w.name AS ward_name,
                 wo.priority::text AS priority, wo.status::text AS status, wo.due_date::text AS due_date,
                 wo.overdue_flagged_at, wo.assigned_to_user_id,
@@ -279,13 +255,11 @@ export async function GET(request: NextRequest) {
          JOIN trees t ON t.tree_id = wo.tree_id
          JOIN wards w ON w.ward_id = t.ward_id
          JOIN users u ON u.user_id = wo.assigned_to_user_id
-         WHERE t.ward_id = ANY($1::int[])
-           AND wo.status NOT IN ('COMPLETED', 'CANCELLED')
+         WHERE wo.status NOT IN ('COMPLETED', 'CANCELLED')
            AND (CURRENT_DATE > wo.due_date OR wo.overdue_flagged_at IS NOT NULL)
-         ORDER BY wo.due_date ASC`,
-        [wardFilter]
+         ORDER BY wo.due_date ASC`
       ),
-      query<{
+      scopedQuery<{
         report_id: string;
         tracking_code: string;
         ward_id: number | null;
@@ -296,6 +270,7 @@ export async function GET(request: NextRequest) {
         resolved_by_name: string | null;
         resolution_summary: string | null;
       }>(
+        ctx,
         `SELECT cr.report_id, cr.tracking_code, cr.ward_id, w.name AS ward_name,
                 cr.hazard_category, cr.urgency_level, cr.resolved_at,
                 COALESCE(ru.full_name, ru.username) AS resolved_by_name,
@@ -303,11 +278,9 @@ export async function GET(request: NextRequest) {
          FROM citizen_reports cr
          LEFT JOIN wards w ON w.ward_id = cr.ward_id
          LEFT JOIN users ru ON ru.user_id = cr.resolved_by_user_id
-         WHERE cr.ward_id = ANY($1::int[])
-           AND cr.status = 'RESOLVED'
+         WHERE cr.status = 'RESOLVED'
          ORDER BY cr.resolved_at DESC NULLS LAST
-         LIMIT 50`,
-        [wardFilter]
+         LIMIT 50`
       ),
     ]);
 

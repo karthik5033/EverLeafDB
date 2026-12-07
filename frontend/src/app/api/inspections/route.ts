@@ -39,12 +39,18 @@ const INSPECTIONS: Inspection[] = [
 ];
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const treeId = searchParams.get("tree_id");
 
   if (isPostgresEnabled()) {
     try {
-      const { inspections, latencyMs } = await listInspections({ treeRef: treeId });
+      const { inspections, latencyMs } = await listInspections(
+        { treeRef: treeId },
+        { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+      );
       return NextResponse.json({
         success: true,
         data_source: "postgres",

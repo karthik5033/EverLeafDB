@@ -1,6 +1,6 @@
 // Work order Kanban backed by PostgreSQL (vw_work_orders_kanban + work_orders, fn_transition_work_order_status).
 // Shapes match src/lib/work-order-engine.ts so the work-orders page works unchanged.
-import { query, withAppSession, type AppSessionContext } from "./pool";
+import { scopedQuery, withAppSession, type AppSessionContext } from "./pool";
 import type { WorkOrder } from "../db";
 import {
   MUNICIPAL_CREWS,
@@ -60,8 +60,8 @@ function toItem(r: Record<string, unknown>): KanbanWorkOrderItem {
   };
 }
 
-export async function pgKanbanBoard(filters: WorkOrderFilterParams): Promise<KanbanBoardData> {
-  const where: string[] = [];
+export async function pgKanbanBoard(filters: WorkOrderFilterParams, ctx: AppSessionContext): Promise<KanbanBoardData> {
+  const where: string[] = ["fn_ward_in_scope(k.ward_id)"];
   const params: unknown[] = [];
   const add = (sql: string, v: unknown) => {
     params.push(v);
@@ -78,19 +78,34 @@ export async function pgKanbanBoard(filters: WorkOrderFilterParams): Promise<Kan
   }
 
   const [rows, kpiRes, crews, wards] = await Promise.all([
-    query(`${ORDER_SQL} ${where.length ? "WHERE " + where.join(" AND ") : ""}
-           ORDER BY CASE k.priority WHEN 'EMERGENCY' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'STANDARD' THEN 3 WHEN 'MEDIUM' THEN 4 ELSE 5 END,
-                    k.created_at DESC`, params),
-    query(`SELECT COUNT(*)::int AS total,
-                  COUNT(*) FILTER (WHERE status IN ('PENDING', 'DISPATCHED'))::int AS pending,
-                  COUNT(*) FILTER (WHERE status = 'IN_PROGRESS')::int AS in_progress,
-                  COUNT(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
-                  COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled,
-                  COUNT(*) FILTER (WHERE priority = 'EMERGENCY' AND status NOT IN ('COMPLETED', 'CANCELLED'))::int AS emergency,
-                  COALESCE(SUM(cost_estimate_usd), 0) AS cost
-           FROM work_orders`),
-    query("SELECT DISTINCT assigned_crew FROM work_orders WHERE assigned_crew IS NOT NULL ORDER BY 1"),
-    query("SELECT DISTINCT w.ward_id, w.name FROM wards w JOIN trees t ON t.ward_id = w.ward_id JOIN work_orders wo ON wo.tree_id = t.tree_id ORDER BY w.name"),
+    scopedQuery(
+      ctx,
+      `${ORDER_SQL} WHERE ${where.join(" AND ")}
+       ORDER BY CASE k.priority WHEN 'EMERGENCY' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'STANDARD' THEN 3 WHEN 'MEDIUM' THEN 4 ELSE 5 END,
+                k.created_at DESC`,
+      params
+    ),
+    scopedQuery(
+      ctx,
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE status IN ('PENDING', 'DISPATCHED'))::int AS pending,
+              COUNT(*) FILTER (WHERE status = 'IN_PROGRESS')::int AS in_progress,
+              COUNT(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
+              COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled,
+              COUNT(*) FILTER (WHERE priority = 'EMERGENCY' AND status NOT IN ('COMPLETED', 'CANCELLED'))::int AS emergency,
+              COALESCE(SUM(cost_estimate_usd), 0) AS cost
+       FROM work_orders`
+    ),
+    scopedQuery(ctx, "SELECT DISTINCT assigned_crew FROM work_orders WHERE assigned_crew IS NOT NULL ORDER BY 1"),
+    scopedQuery(
+      ctx,
+      `SELECT DISTINCT w.ward_id, w.name
+       FROM wards w
+       JOIN trees t ON t.ward_id = w.ward_id
+       JOIN work_orders wo ON wo.tree_id = t.tree_id
+       WHERE fn_ward_in_scope(w.ward_id)
+       ORDER BY w.name`
+    ),
   ]);
 
   const items = rows.rows.map(toItem);
@@ -122,8 +137,8 @@ export class WorkOrderError extends Error {
   }
 }
 
-async function loadOrder(orderId: string): Promise<WorkOrder> {
-  const { rows } = await query(`${ORDER_SQL} WHERE k.order_id = $1`, [orderId]);
+async function loadOrder(orderId: string, ctx: AppSessionContext): Promise<WorkOrder> {
+  const { rows } = await scopedQuery(ctx, `${ORDER_SQL} WHERE k.order_id = $1 AND fn_ward_in_scope(k.ward_id)`, [orderId]);
   if (!rows[0]) throw new WorkOrderError(`Work Order "${orderId}" not found in registry.`, 404);
   const { order_id, tree_id, priority, status, protocol, assigned_crew, dispatched_at, closed_at, sla_hours, cost_estimate_usd } = toItem(rows[0]);
   return { order_id, tree_id, priority, status, protocol, assigned_crew, dispatched_at, closed_at, sla_hours, cost_estimate_usd };
@@ -135,7 +150,8 @@ export async function pgTransitionWorkOrder(orderId: string, newStatus: string, 
   if (!UUID_RE.test(orderId)) throw new WorkOrderError(`Work Order "${orderId}" not found in registry.`, 404);
   if (!STATUSES.has(newStatus)) throw new WorkOrderError(`Invalid status '${newStatus}'.`, 400);
 
-  const existing = await query<{ assigned_to_user_id: string }>(
+  const existing = await scopedQuery<{ assigned_to_user_id: string }>(
+    session,
     "SELECT assigned_to_user_id FROM work_orders WHERE order_id = $1",
     [orderId]
   );
@@ -166,7 +182,7 @@ export async function pgTransitionWorkOrder(orderId: string, newStatus: string, 
   return {
     success: true,
     data_source: "postgres" as const,
-    work_order: await loadOrder(orderId),
+    work_order: await loadOrder(orderId, session),
     old_status: String(r.old_status),
     new_status: String(r.new_status),
     closed_at: r.closed_at ? iso(r.closed_at) : null,
@@ -202,7 +218,7 @@ export async function pgReassignCrew(orderId: string, newCrew: string, session: 
   return {
     success: true,
     data_source: "postgres" as const,
-    work_order: await loadOrder(orderId),
+    work_order: await loadOrder(orderId, session),
     old_crew: old,
     new_crew: crew,
     message: `Work order ${orderId.slice(0, 8)} reassigned from ${old} to ${crew}.`,
@@ -305,7 +321,7 @@ export async function pgAssignWorkOrder(
   return {
     success: true,
     data_source: "postgres" as const,
-    work_order: await loadOrder(orderId),
+    work_order: await loadOrder(orderId, session),
     message: `Work order ${orderId.slice(0, 8)} assigned.`,
   };
 }
@@ -389,7 +405,7 @@ export async function pgInspectorAction(
   return {
     success: true,
     data_source: "postgres" as const,
-    work_order: await loadOrder(orderId),
+    work_order: await loadOrder(orderId, session),
     ...result,
     message: `Work order ${orderId.slice(0, 8)} updated (${input.action}).`,
   };
@@ -456,7 +472,7 @@ export async function pgReviewWorkOrder(
   return {
     success: true,
     data_source: "postgres" as const,
-    work_order: await loadOrder(orderId),
+    work_order: await loadOrder(orderId, session),
     ...res,
     message: `Work order ${orderId.slice(0, 8)} ${input.review_action === "approve" ? "approved" : "sent back"}.`,
   };

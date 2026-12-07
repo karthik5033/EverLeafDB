@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { WARDS } from "@/lib/db";
 import { stContains, stDistanceMeters, stEnvelope, stAreaSqKm, polygonToWkt, LngLat } from "@/lib/gis";
-import { isPostgresEnabled } from "@/lib/pg/pool";
+import { getOptionalStaffAuth } from "@/lib/request-auth";
+import { isPostgresEnabled, type AppSessionContext } from "@/lib/pg/pool";
 import { findWardForPoint, listWardsGeoJson } from "@/lib/pg/catalog";
 
 export async function GET(request: NextRequest) {
@@ -26,11 +27,27 @@ export async function GET(request: NextRequest) {
           sql_executed: match.sql
         });
       }
-      const { count, data, sql } = await listWardsGeoJson();
+      const auth = getOptionalStaffAuth(request);
+      const ctx: AppSessionContext | undefined = auth
+        ? { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+        : undefined;
+      const { count, data, sql } = await listWardsGeoJson(ctx);
+      const scope: "ward" | "zone" | "city" = !auth
+        ? "city"
+        : auth.role === "field_inspector"
+          ? "ward"
+          : auth.role === "supervisor"
+            ? "zone"
+            : "city";
+      const ward_names = data.features.map((f) => String(f.properties.name));
+      const zone = auth?.user.zone ?? (data.features[0]?.properties?.zone as string | null) ?? null;
       return NextResponse.json({
         success: true,
         data_source: "postgres",
         count,
+        scope,
+        ward_names,
+        zone,
         crs: { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::4326" } },
         sql_executed: sql,
         data
@@ -81,10 +98,17 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  const auth = getOptionalStaffAuth(request);
+  const visibleWards = !auth || auth.role === "admin"
+    ? WARDS
+    : auth.role === "field_inspector"
+      ? WARDS.filter((w) => w.ward_id === auth.wardId)
+      : WARDS.filter((w) => !auth.user.zone || w.zone === auth.user.zone);
+
   // Full FeatureCollection with spatial metadata
   const geojson = {
     type: "FeatureCollection",
-    features: WARDS.map((w) => {
+    features: visibleWards.map((w) => {
       const bbox = stEnvelope(w.polygon);
       const computedArea = stAreaSqKm(w.polygon);
       return {
@@ -113,7 +137,10 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    count: WARDS.length,
+    count: visibleWards.length,
+    scope: !auth ? "city" : auth.role === "field_inspector" ? "ward" : auth.role === "supervisor" ? "zone" : "city",
+    ward_names: visibleWards.map((w) => w.name),
+    zone: auth?.user.zone ?? visibleWards[0]?.zone ?? null,
     crs: {
       type: "name",
       properties: { name: "urn:ogc:def:crs:EPSG::4326" }

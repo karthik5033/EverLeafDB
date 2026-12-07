@@ -31,6 +31,12 @@ export default function TreesDirectoryPage() {
   const [selectedWard, setSelectedWard] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
 
+  useEffect(() => {
+    if (wards.length === 1) {
+      setSelectedWard(wards[0].ward_id);
+    }
+  }, [wards]);
+
   // Load the registry from the API (PostgreSQL when DATABASE_URL is set).
   useEffect(() => {
     let cancelled = false;
@@ -139,7 +145,7 @@ export default function TreesDirectoryPage() {
                 onChange={(e) => setSelectedWard(e.target.value)}
                 className="bg-white border border-slate-200 text-xs rounded-lg px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-400"
               >
-                <option value="all">All Wards (Geofences)</option>
+                {wards.length !== 1 && <option value="all">All Wards in Scope</option>}
                 {catalogLoading && wards.length === 0 ? (
                   <option disabled>Loading…</option>
                 ) : (

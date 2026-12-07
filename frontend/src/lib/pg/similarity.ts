@@ -2,7 +2,8 @@
 // A query (stored photo, uploaded photo or symptom text) is embedded with gemini-embedding-2,
 // compared by pgvector cosine distance (<=>) to inspection photos embedded with the same model,
 // and each matching photo is returned with what it was diagnosed as and how treatment went.
-import { query, toVectorLiteral } from "./pool";
+import type { QueryResultRow } from "pg";
+import { query, scopedQuery, toVectorLiteral, type AppSessionContext } from "./pool";
 import { GEMINI_EMBEDDING_MODEL } from "../embedding";
 import { wardIdFromCode } from "./ids";
 import { contagionClusters } from "./hybrid";
@@ -39,8 +40,9 @@ export interface SpecimenPhoto {
 }
 
 /** Every distinct field photo that has a model embedding, with what it was diagnosed as. */
-export async function listSpecimenPhotos(): Promise<SpecimenPhoto[]> {
-  const { rows } = await query<{ blob_id: string; body_part: string; cases: number; diseases: string[] }>(
+export async function listSpecimenPhotos(ctx: AppSessionContext): Promise<SpecimenPhoto[]> {
+  const { rows } = await scopedQuery<{ blob_id: string; body_part: string; cases: number; diseases: string[] }>(
+    ctx,
     `SELECT ii.blob_id, MODE() WITHIN GROUP (ORDER BY ii.body_part::text) AS body_part,
             COUNT(DISTINCT ii.inspection_id)::int AS cases,
             ARRAY_REMOVE(ARRAY_AGG(DISTINCT dz.name), NULL) AS diseases
@@ -56,8 +58,9 @@ export async function listSpecimenPhotos(): Promise<SpecimenPhoto[]> {
 }
 
 /** Stored embedding of a photo already on file, if it has one from the current model. */
-export async function storedEmbeddingForBlob(blobId: string): Promise<number[] | null> {
-  const { rows } = await query<{ v: string }>(
+export async function storedEmbeddingForBlob(blobId: string, ctx: AppSessionContext): Promise<number[] | null> {
+  const { rows } = await scopedQuery<{ v: string }>(
+    ctx,
     `SELECT image_embedding::text AS v FROM inspection_images
      WHERE blob_id = $1 AND embedding_model = $2 AND image_embedding IS NOT NULL LIMIT 1`,
     [blobId, GEMINI_EMBEDDING_MODEL]
@@ -127,16 +130,23 @@ export interface AnalysisContext {
   symptomatic?: boolean | null;
 }
 
-export async function findPrecedents(params: {
-  vector: number[];
-  kind: QueryKind;
-  excludeBlobId?: string | null;
-  organ?: string | null;
-  limit?: number;
-  /** "diseased": only photos of diagnosed inspections or of a disease (reference gallery). */
-  health?: "diseased" | null;
-  context?: AnalysisContext;
-}): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; analysis: SimilarityAnalysis; sql: string }> {
+export async function findPrecedents(
+  params: {
+    vector: number[];
+    kind: QueryKind;
+    excludeBlobId?: string | null;
+    organ?: string | null;
+    limit?: number;
+    /** "diseased": only photos of diagnosed inspections or of a disease (reference gallery). */
+    health?: "diseased" | null;
+    context?: AnalysisContext;
+  },
+  ctx?: AppSessionContext
+): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; analysis: SimilarityAnalysis; sql: string }> {
+  const run = async <T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<{ rows: T[]; latencyMs: number }> => {
+    const res = ctx ? await scopedQuery<T>(ctx, text, values) : await query<T>(text, values);
+    return { rows: res.rows, latencyMs: res.latencyMs };
+  };
   const limit = Math.min(Math.max(params.limit ?? 6, 1), 12);
   const v = toVectorLiteral(params.vector);
 
@@ -166,7 +176,7 @@ SELECT p.blob_id, p.body_part, p.source, 1 - p.dist AS similarity
 FROM (SELECT * FROM field UNION ALL SELECT * FROM ref) p
 ORDER BY p.dist
 LIMIT $5`;
-  const top = await query<{ blob_id: string; body_part: string | null; source: "field" | "reference"; similarity: number }>(topSql, [
+  const top = await run<{ blob_id: string; body_part: string | null; source: "field" | "reference"; similarity: number }>(topSql, [
     v, GEMINI_EMBEDDING_MODEL, params.excludeBlobId ?? null, params.organ ?? null, limit, params.health ?? null,
   ]);
   if (top.rows.length === 0) {
@@ -184,7 +194,7 @@ LIMIT $5`;
   const diagBlobIds = params.excludeBlobId ? [...blobIds, params.excludeBlobId] : blobIds;
 
   const [diag, treat, trees, refs, provenance] = await Promise.all([
-    query<{ blob_id: string; disease_id: number; disease_name: string; severity: string; category: string; cases: number }>(
+    run<{ blob_id: string; disease_id: number; disease_name: string; severity: string; category: string; cases: number }>(
       `SELECT ii.blob_id, dz.disease_id, dz.name AS disease_name, dz.severity_level::text AS severity,
               dz.category, COUNT(DISTINCT d.diagnosis_id)::int AS cases
        FROM inspection_images ii
@@ -195,7 +205,7 @@ LIMIT $5`;
        ORDER BY cases DESC`,
       [diagBlobIds]
     ),
-    query<{ blob_id: string; treatment_name: string; treatment_type: string; total: number; successful: number; partial: number; failed: number; ongoing: number; avg_cost: string }>(
+    run<{ blob_id: string; treatment_name: string; treatment_type: string; total: number; successful: number; partial: number; failed: number; ongoing: number; avg_cost: string }>(
       `SELECT ii.blob_id, tm.name AS treatment_name, tm.treatment_type,
               COUNT(*)::int AS total,
               COUNT(*) FILTER (WHERE tr.outcome_status = 'SUCCESSFUL')::int AS successful,
@@ -212,7 +222,7 @@ LIMIT $5`;
        ORDER BY successful DESC, total DESC`,
       [blobIds]
     ),
-    query<{ blob_id: string; tag_number: string; species: string; ward: string; inspected_at: Date; notes: string | null }>(
+    run<{ blob_id: string; tag_number: string; species: string; ward: string; inspected_at: Date; notes: string | null }>(
       `SELECT * FROM (
          SELECT ii.blob_id, t.tag_number, s.common_name AS species, w.name AS ward, i.inspected_at, i.field_notes AS notes,
                 ROW_NUMBER() OVER (PARTITION BY ii.blob_id ORDER BY i.inspected_at DESC) AS rn
@@ -225,7 +235,7 @@ LIMIT $5`;
        ) x WHERE rn <= 3`,
       [blobIds]
     ),
-    query<{ blob_id: string; disease_id: number | null; disease_name: string | null; severity: string | null; category: string | null;
+    run<{ blob_id: string; disease_id: number | null; disease_name: string | null; severity: string | null; category: string | null;
             species: string | null; title: string; author: string | null; license: string; source_url: string }>(
       `SELECT r.blob_id, dz.disease_id, dz.name AS disease_name, dz.severity_level::text AS severity, dz.category,
               s.common_name AS species, r.title, r.author, r.license, r.source_url
@@ -235,7 +245,7 @@ LIMIT $5`;
        WHERE r.blob_id = ANY($1::uuid[])`,
       [blobIds]
     ),
-    query<{
+    run<{
       blob_id: string;
       location_source: "exif" | "device" | "commons" | "none";
       capture_lat: number | null;
@@ -303,7 +313,7 @@ LIMIT $5`;
   const query_case = params.excludeBlobId
     ? diag.rows.filter((d) => d.blob_id === params.excludeBlobId).map(({ blob_id: _b, ...d }) => d)
     : [];
-  const { recommendation, healthy_support } = await recommend(matches, query_case);
+  const { recommendation, healthy_support } = await recommend(matches, query_case, ctx);
   const analysis = await buildAnalysis({
     matches,
     recommendation,
@@ -314,6 +324,7 @@ LIMIT $5`;
     organ: params.organ ?? null,
     health: params.health ?? null,
     context: params.context,
+    sessionCtx: ctx,
   });
   return { matches, recommendation, healthy_support, query_case, analysis, sql: topSql.trim() };
 }
@@ -323,10 +334,11 @@ LIMIT $5`;
 // for its diseases in proportion to how often they were confirmed on it, weighted by similarity.
 // Weak matches don't vote; if only healthy inspections match, the answer is "looks healthy"
 // instead of forcing a disease.
-// Treatment comes from the city-wide efficacy ranking for that disease (fn_query4, sql/12).
+// Treatment comes from the efficacy ranking for that disease (fn_query4, sql/12).
 async function recommend(
   matches: PrecedentMatch[],
-  queryCase: PrecedentMatch["diagnoses"]
+  queryCase: PrecedentMatch["diagnoses"],
+  ctx?: AppSessionContext
 ): Promise<{ recommendation: Recommendation | null; healthy_support: number | null }> {
   const none = { recommendation: null, healthy_support: null };
   const votes = new Map<number, { score: number; d: PrecedentMatch["diagnoses"][number] }>();
@@ -357,12 +369,16 @@ async function recommend(
   // are noisy and healthy photos are common, so any diseased look-alike takes precedence.
   if (!best) return healthy > 0 ? { recommendation: null, healthy_support: 1 } : none;
 
+  const run = async <T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<{ rows: T[]; latencyMs: number }> => {
+    const res = ctx ? await scopedQuery<T>(ctx, text, values) : await query<T>(text, values);
+    return { rows: res.rows, latencyMs: res.latencyMs };
+  };
   const [eff, dz] = await Promise.all([
-    query<{ treatment_name: string; treatment_type: string; success_rate_percent: string; total_administered: number; avg_actual_cost: string; avg_duration_days: string }>(
+    run<{ treatment_name: string; treatment_type: string; success_rate_percent: string; total_administered: number; avg_actual_cost: string; avg_duration_days: string }>(
       "SELECT * FROM fn_query4_treatment_efficacy_ranking($1) ORDER BY roi_rank, success_rate_percent DESC LIMIT 1",
       [best.d.disease_id]
     ),
-    query<{ symptoms_description: string | null }>("SELECT symptoms_description FROM diseases WHERE disease_id = $1", [best.d.disease_id]),
+    run<{ symptoms_description: string | null }>("SELECT symptoms_description FROM diseases WHERE disease_id = $1", [best.d.disease_id]),
   ]);
   const e = eff.rows[0];
   return { healthy_support: null, recommendation: {
@@ -436,7 +452,11 @@ function speciesMatch(a: string, b: string): boolean {
   return x === y || x.includes(y) || y.includes(x);
 }
 
-async function resolveQueryContext(excludeBlobId: string | null, context?: AnalysisContext) {
+async function resolveQueryContext(excludeBlobId: string | null, context?: AnalysisContext, sessionCtx?: AppSessionContext) {
+  const run = async <T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<{ rows: T[]; latencyMs: number }> => {
+    const res = sessionCtx ? await scopedQuery<T>(sessionCtx, text, values) : await query<T>(text, values);
+    return { rows: res.rows, latencyMs: res.latencyMs };
+  };
   let lat = typeof context?.lat === "number" && Number.isFinite(context.lat) ? context.lat : null;
   let lng = typeof context?.lng === "number" && Number.isFinite(context.lng) ? context.lng : null;
   let wardId = wardIdFromCode(context?.wardId);
@@ -444,7 +464,7 @@ async function resolveQueryContext(excludeBlobId: string | null, context?: Analy
   let species = context?.species?.trim() || null;
 
   if (excludeBlobId && (lat === null || lng === null || wardId === null || !species)) {
-    const { rows } = await query<{ ward_id: number; ward_name: string; lat: number; lng: number; species: string }>(
+    const { rows } = await run<{ ward_id: number; ward_name: string; lat: number; lng: number; species: string }>(
       `SELECT t.ward_id, w.name AS ward_name, ST_Y(t.location_geom) AS lat, ST_X(t.location_geom) AS lng, s.common_name AS species
        FROM inspection_images ii
        JOIN inspections i ON i.inspection_id = ii.inspection_id
@@ -467,8 +487,8 @@ async function resolveQueryContext(excludeBlobId: string | null, context?: Analy
   }
 
   if (wardId === null && lat !== null && lng !== null) {
-    const { rows } = await query<{ ward_id: number; name: string }>(
-      `SELECT w.ward_id, w.name FROM wards w WHERE w.ward_id = (SELECT ward_id FROM fn_detect_ward_for_coordinate($1::float8, $2::float8))`,
+    const { rows } = await run<{ ward_id: number; name: string }>(
+      `SELECT w.ward_id, w.name FROM wards w WHERE w.ward_id = (SELECT ward_id FROM fn_detect_ward_for_coordinate($1::float8, $2::float8)) AND fn_ward_in_scope(w.ward_id)`,
       [lng, lat]
     ).catch(() => ({ rows: [] }));
     if (rows[0]) {
@@ -476,7 +496,7 @@ async function resolveQueryContext(excludeBlobId: string | null, context?: Analy
       wardName = rows[0].name;
     }
   } else if (wardId !== null && !wardName) {
-    const { rows } = await query<{ name: string }>("SELECT name FROM wards WHERE ward_id = $1", [wardId]).catch(() => ({ rows: [] }));
+    const { rows } = await run<{ name: string }>("SELECT name FROM wards WHERE ward_id = $1 AND fn_ward_in_scope(ward_id)", [wardId]).catch(() => ({ rows: [] }));
     wardName = rows[0]?.name ?? null;
   }
 
@@ -578,8 +598,13 @@ async function buildAnalysis(args: {
   organ: string | null;
   health: "diseased" | null;
   context?: AnalysisContext;
+  sessionCtx?: AppSessionContext;
 }): Promise<SimilarityAnalysis> {
-  const { matches, recommendation, refSpeciesByBlobId, vectorLiteral, kind, excludeBlobId, organ, health, context } = args;
+  const { matches, recommendation, refSpeciesByBlobId, vectorLiteral, kind, excludeBlobId, organ, health, context, sessionCtx } = args;
+  const run = async <T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<{ rows: T[]; latencyMs: number }> => {
+    const res = sessionCtx ? await scopedQuery<T>(sessionCtx, text, values) : await query<T>(text, values);
+    return { rows: res.rows, latencyMs: res.latencyMs };
+  };
   const relevantMatches = matches.filter((m) => m.strength !== "weak");
   const verdict: AnalysisVerdict = relevantMatches.some((m) => m.strength === "strong")
     ? "strong match"
@@ -639,7 +664,7 @@ async function buildAnalysis(args: {
     }));
 
   // 2. Species agreement
-  const ctx = await resolveQueryContext(excludeBlobId, context);
+  const ctx = await resolveQueryContext(excludeBlobId, context, sessionCtx);
   const speciesCounts = new Map<string, { label: string; count: number }>();
   let totalWithSpecies = 0;
   for (const m of relevantMatches) {
@@ -672,7 +697,7 @@ async function buildAnalysis(args: {
   // 3. Spatial & temporal patterns (last 90 days, same ward, within 1 km, active contagion cluster)
   const minSim = BANDS[kind][1];
   const [countsRes, topWardRes, clusterRes, nearbyAlertRes] = await Promise.all([
-    query<{
+    run<{
       recent_90d_count: number;
       same_ward_90d_count: number;
       within_1km_90d_count: number;
@@ -698,7 +723,7 @@ async function buildAnalysis(args: {
          AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM diagnoses d WHERE d.inspection_id = ii.inspection_id))`,
       [vectorLiteral, GEMINI_EMBEDDING_MODEL, excludeBlobId, minSim, organ, health, ctx.wardId, ctx.lat, ctx.lng]
     ).catch(() => ({ rows: [] })),
-    query<{ ward_id: number; ward_name: string; cases_90d: number; span_days: number }>(
+    run<{ ward_id: number; ward_name: string; cases_90d: number; span_days: number }>(
       `SELECT w.ward_id, w.name AS ward_name,
               COUNT(DISTINCT t.tree_id)::int AS cases_90d,
               GREATEST(1, EXTRACT(DAY FROM (NOW() - MIN(i.inspected_at)))::int) AS span_days
@@ -718,9 +743,9 @@ async function buildAnalysis(args: {
        LIMIT 1`,
       [vectorLiteral, GEMINI_EMBEDDING_MODEL, excludeBlobId, minSim, organ, health]
     ).catch(() => ({ rows: [] })),
-    contagionClusters({ dangerRadiusMeters: 1000, similarityThreshold: BANDS.uploaded_photo[1], untreatedDays: 365 }).catch(() => null),
+    contagionClusters({ dangerRadiusMeters: 1000, similarityThreshold: BANDS.uploaded_photo[1], untreatedDays: 365 }, sessionCtx).catch(() => null),
     ctx.lat !== null || ctx.wardId !== null
-      ? query<{ alert_id: string; epicenter_tag: string; detected_disease: string; severity: string; distance_meters: number | null }>(
+      ? run<{ alert_id: string; epicenter_tag: string; detected_disease: string; severity: string; distance_meters: number | null }>(
           `SELECT a.alert_id, t.tag_number AS epicenter_tag, a.reason AS detected_disease, a.severity::text AS severity,
                   CASE WHEN $1::float8 IS NOT NULL AND $2::float8 IS NOT NULL
                        THEN ROUND(ST_Distance(t.location_geom::geography, ST_SetSRID(ST_Point($2::float8, $1::float8), 4326)::geography)::numeric, 0)::float

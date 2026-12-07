@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuditLogs, AUDIT_STORE, computeJsonbDiff } from "@/lib/audit";
 import { requireStaffAuth } from "@/lib/request-auth";
-import { isPostgresEnabled, query } from "@/lib/pg/pool";
+import { isPostgresEnabled, scopedQuery } from "@/lib/pg/pool";
 
 export async function GET(request: NextRequest) {
-  const auth = requireStaffAuth(request, ["admin", "supervisor"]);
+  const auth = requireStaffAuth(request, ["admin"]);
   if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(request.url);
@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
   const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : 50;
 
   const safeLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 500) : 50;
+  const ctx = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
 
   if (isPostgresEnabled()) {
     try {
@@ -24,12 +25,13 @@ export async function GET(request: NextRequest) {
       if (action) { params.push(action.toUpperCase()); where.push(`upper(action) = $${params.length}`); }
       const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
       const [rows, total] = await Promise.all([
-        query(
+        scopedQuery(
+          ctx,
           `SELECT log_id, user_id, action, table_name, record_id, old_values, new_values, performed_at
            FROM audit_log ${whereSql} ORDER BY performed_at DESC, log_id DESC LIMIT ${safeLimit}`,
           params
         ),
-        query<{ n: string }>("SELECT COUNT(*)::text AS n FROM audit_log"),
+        scopedQuery<{ n: string }>(ctx, "SELECT COUNT(*)::text AS n FROM audit_log"),
       ]);
       const audit_logs = rows.rows.map((r) => ({
         log_id: Number(r.log_id),

@@ -9,15 +9,26 @@ import type {
   NearbySimilarResult,
   WardDiseaseSearchResult,
 } from "@/lib/hybrid-queries";
-import { query, toVectorLiteral } from "./pool";
+import type { QueryResultRow } from "pg";
+import { query, scopedQuery, toVectorLiteral, type AppSessionContext } from "./pool";
 import { isUuid, tagFromTreeRef, treeCodeFromTag, wardCode, wardIdFromCode } from "./ids";
+
+async function runQuery<T extends QueryResultRow = QueryResultRow>(
+  ctx: AppSessionContext | undefined,
+  text: string,
+  params: unknown[] = []
+): Promise<{ rows: T[]; latencyMs: number }> {
+  const res = ctx ? await scopedQuery<T>(ctx, text, params) : await query<T>(text, params);
+  return { rows: res.rows, latencyMs: res.latencyMs };
+}
 
 /**
  * Query vector used when the caller does not send an embedding: the newest image of the given
  * tree if it has one, otherwise the newest image confirmed as a CRITICAL disease.
  */
-async function defaultQueryVector(treeUuid?: string | null): Promise<string | null> {
-  const { rows } = await query<{ v: string }>(
+async function defaultQueryVector(treeUuid?: string | null, ctx?: AppSessionContext): Promise<string | null> {
+  const { rows } = await runQuery<{ v: string }>(
+    ctx,
     `SELECT v FROM (
        SELECT img.image_embedding::text AS v, 0 AS pref, img.captured_at
          FROM inspection_images img JOIN inspections i USING (inspection_id)
@@ -34,8 +45,9 @@ async function defaultQueryVector(treeUuid?: string | null): Promise<string | nu
   return rows[0]?.v ?? null;
 }
 
-async function resolveTree(ref: string) {
-  const { rows } = await query<{ tree_id: string; lat: number; lng: number; species_id: number }>(
+async function resolveTree(ref: string, ctx: AppSessionContext) {
+  const { rows } = await scopedQuery<{ tree_id: string; lat: number; lng: number; species_id: number }>(
+    ctx,
     `SELECT tree_id, ST_Y(location_geom) AS lat, ST_X(location_geom) AS lng, species_id
        FROM trees WHERE ${isUuid(ref) ? "tree_id = $1" : "tag_number = $1"}`,
     [isUuid(ref) ? ref : tagFromTreeRef(ref)]
@@ -49,32 +61,36 @@ const vectorParam = (embedding?: number[] | null) =>
 // ---------------------------------------------------------------------------
 // Query 1: nearby visually similar cases of the same species
 // ---------------------------------------------------------------------------
-export async function nearbySimilar(params: {
-  treeRef?: string | null;
-  lat: number;
-  lng: number;
-  speciesId: number;
-  radiusMeters: number;
-  limit: number;
-  embedding?: number[] | null;
-}): Promise<HybridQuery1Response> {
+export async function nearbySimilar(
+  params: {
+    treeRef?: string | null;
+    lat: number;
+    lng: number;
+    speciesId: number;
+    radiusMeters: number;
+    limit: number;
+    embedding?: number[] | null;
+  },
+  ctx: AppSessionContext
+): Promise<HybridQuery1Response> {
   let { lat, lng, speciesId } = params;
   let treeUuid: string | null = null;
   if (params.treeRef) {
-    const tree = await resolveTree(params.treeRef);
+    const tree = await resolveTree(params.treeRef, ctx);
     if (tree) ({ lat, lng, species_id: speciesId, tree_id: treeUuid } = tree);
   }
-  const vector = vectorParam(params.embedding) ?? (await defaultQueryVector(treeUuid));
+  const vector = vectorParam(params.embedding) ?? (await defaultQueryVector(treeUuid, ctx));
 
   const sql = `SELECT * FROM fn_query1_nearby_visually_similar($1, $2, $3, $4::vector, $5, $6)`;
   const [result, candidates, species] = await Promise.all([
-    query<NearbySimilarResult & { tree_id: string; health_status: string }>(sql, [lat, lng, speciesId, vector, params.radiusMeters, params.limit]),
-    query<{ n: number }>(
+    scopedQuery<NearbySimilarResult & { tree_id: string; health_status: string }>(ctx, sql, [lat, lng, speciesId, vector, params.radiusMeters, params.limit]),
+    scopedQuery<{ n: number }>(
+      ctx,
       `SELECT COUNT(*) AS n FROM trees
         WHERE species_id = $1 AND ST_DWithin(location_geom::geography, ST_SetSRID(ST_Point($2, $3), 4326)::geography, $4)`,
       [speciesId, lng, lat, params.radiusMeters]
     ),
-    query<{ common_name: string }>(`SELECT common_name FROM species WHERE species_id = $1`, [speciesId]),
+    scopedQuery<{ common_name: string }>(ctx, `SELECT common_name FROM species WHERE species_id = $1`, [speciesId]),
   ]);
 
   return {
@@ -99,23 +115,27 @@ export async function nearbySimilar(params: {
 // ---------------------------------------------------------------------------
 // Query 2: successful precedents for a species within one ward
 // ---------------------------------------------------------------------------
-export async function wardDiseaseSearch(params: {
-  wardId: string;
-  speciesId: number;
-  limit: number;
-  embedding?: number[] | null;
-}): Promise<HybridQuery2Response> {
+export async function wardDiseaseSearch(
+  params: {
+    wardId: string;
+    speciesId: number;
+    limit: number;
+    embedding?: number[] | null;
+  },
+  ctx: AppSessionContext
+): Promise<HybridQuery2Response> {
   const wardId = wardIdFromCode(params.wardId);
-  const vector = vectorParam(params.embedding) ?? (await defaultQueryVector(null));
+  const vector = vectorParam(params.embedding) ?? (await defaultQueryVector(null, ctx));
   const sql = `SELECT * FROM fn_query2_ward_disease_search($1, $2, $3::vector, $4)`;
 
   const [result, ward, species] = await Promise.all([
-    query<WardDiseaseSearchResult & { ward_id: number }>(sql, [wardId, params.speciesId, vector, params.limit]),
-    query<{ name: string; total: number }>(
-      `SELECT w.name, (SELECT COUNT(*) FROM trees t WHERE t.ward_id = w.ward_id) AS total FROM wards w WHERE w.ward_id = $1`,
+    scopedQuery<WardDiseaseSearchResult & { ward_id: number }>(ctx, sql, [wardId, params.speciesId, vector, params.limit]),
+    scopedQuery<{ name: string; total: number }>(
+      ctx,
+      `SELECT w.name, (SELECT COUNT(*) FROM trees t WHERE t.ward_id = w.ward_id) AS total FROM wards w WHERE w.ward_id = $1 AND fn_ward_in_scope(w.ward_id)`,
       [wardId]
     ),
-    query<{ common_name: string }>(`SELECT common_name FROM species WHERE species_id = $1`, [params.speciesId]),
+    scopedQuery<{ common_name: string }>(ctx, `SELECT common_name FROM species WHERE species_id = $1`, [params.speciesId]),
   ]);
 
   const results = result.rows.map((r) => ({ ...r, tree_id: treeCodeFromTag(r.tag_number), ward_id: wardCode(r.ward_id) }));
@@ -155,11 +175,14 @@ export async function wardDiseaseSearch(params: {
 // ---------------------------------------------------------------------------
 // Query 3: trees endangered by active CRITICAL outbreaks
 // ---------------------------------------------------------------------------
-export async function contagionClusters(params: {
-  dangerRadiusMeters: number;
-  similarityThreshold: number;
-  untreatedDays: number;
-}): Promise<HybridQuery3Response> {
+export async function contagionClusters(
+  params: {
+    dangerRadiusMeters: number;
+    similarityThreshold: number;
+    untreatedDays: number;
+  },
+  ctx?: AppSessionContext
+): Promise<HybridQuery3Response> {
   // fn_query3 returns one row per (epicenter image, target image) pair; keep the closest match
   // per epicenter/target tree and attach the target's location and newest photo.
   const sql = `
@@ -172,7 +195,8 @@ export async function contagionClusters(params: {
          WHERE i.tree_id = t.tree_id ORDER BY ii.captured_at DESC LIMIT 1) img ON TRUE
      ORDER BY q.epicenter_alert_id, q.endangered_tree_id, q.cosine_distance ASC`;
 
-  const result = await query<EndangeredTree & { epicenter_tree_id: string; epicenter_lat: number; epicenter_lng: number; endangered_tree_id: string }>(
+  const result = await runQuery<EndangeredTree & { epicenter_tree_id: string; epicenter_lat: number; epicenter_lng: number; endangered_tree_id: string }>(
+    ctx,
     sql,
     [params.dangerRadiusMeters, params.similarityThreshold, params.untreatedDays]
   );
@@ -207,7 +231,8 @@ export async function contagionClusters(params: {
   // Geodesic buffer polygons for each epicenter, computed by PostGIS.
   if (zones.size) {
     const ids = [...zones.keys()];
-    const { rows } = await query<{ alert_id: string; geojson: { type: "Polygon"; coordinates: number[][][] } }>(
+    const { rows } = await runQuery<{ alert_id: string; geojson: { type: "Polygon"; coordinates: number[][][] } }>(
+      ctx,
       `SELECT a.alert_id, ST_AsGeoJSON(ST_Buffer(t.location_geom::geography, $2)::geometry)::json AS geojson
          FROM alerts a JOIN trees t ON t.tree_id = a.tree_id WHERE a.alert_id = ANY($1::uuid[])`,
       [ids, params.dangerRadiusMeters]

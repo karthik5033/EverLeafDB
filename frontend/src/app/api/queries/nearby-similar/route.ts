@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { executeNearbySimilarQuery } from "@/lib/hybrid-queries";
 import { HISTORICAL_PRECEDENTS } from "@/lib/precedent-engine";
 import { TREES } from "@/lib/db";
+import { requireStaffAuth } from "@/lib/request-auth";
 import { isPostgresEnabled } from "@/lib/pg/pool";
 import { nearbySimilar } from "@/lib/pg/hybrid";
 
@@ -11,6 +12,9 @@ function databaseError(error: unknown, label: string) {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const treeId = searchParams.get("tree_id");
   let lat = searchParams.get("lat") ? parseFloat(searchParams.get("lat")!) : 12.9716;
@@ -22,7 +26,10 @@ export async function GET(request: NextRequest) {
   if (isPostgresEnabled()) {
     try {
       return NextResponse.json(
-        await nearbySimilar({ treeRef: treeId, lat, lng, speciesId, radiusMeters: Math.max(100, Math.min(2000, radius)), limit })
+        await nearbySimilar(
+          { treeRef: treeId, lat, lng, speciesId, radiusMeters: Math.max(100, Math.min(2000, radius)), limit },
+          { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+        )
       );
     } catch (error) {
       return databaseError(error, "GET /api/queries/nearby-similar failed");
@@ -52,6 +59,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json().catch(() => ({}));
     const {
@@ -66,15 +76,18 @@ export async function POST(request: NextRequest) {
 
     if (isPostgresEnabled()) {
       return NextResponse.json(
-        await nearbySimilar({
-          treeRef: tree_id,
-          lat: lat != null ? Number(lat) : 12.9716,
-          lng: lng != null ? Number(lng) : 77.5946,
-          speciesId: species_id != null ? Number(species_id) : 1,
-          radiusMeters: Math.max(100, Math.min(2000, Number(radius_meters))),
-          limit: Number(limit),
-          embedding
-        })
+        await nearbySimilar(
+          {
+            treeRef: tree_id,
+            lat: lat != null ? Number(lat) : 12.9716,
+            lng: lng != null ? Number(lng) : 77.5946,
+            speciesId: species_id != null ? Number(species_id) : 1,
+            radiusMeters: Math.max(100, Math.min(2000, Number(radius_meters))),
+            limit: Number(limit),
+            embedding
+          },
+          { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+        )
       );
     }
 

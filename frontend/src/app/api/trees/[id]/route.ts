@@ -9,11 +9,14 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   const { id } = await params;
 
   if (isPostgresEnabled()) {
     try {
-      const found = await getTree(id);
+      const found = await getTree(id, { userId: auth.userId, role: auth.role, wardId: auth.wardId });
       if (!found) {
         return NextResponse.json({ success: false, error: `Tree with ID '${id}' not found.` }, { status: 404 });
       }

@@ -243,7 +243,7 @@ export default function WorkOrdersKanbanPage() {
               <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
                 {boardData.kpis.total_orders} Orders
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">All municipal crews</div>
+              <div className="text-xs text-slate-400 mt-0.5">Field crews in scope</div>
             </div>
 
             <div className="md:px-5">
@@ -301,12 +301,18 @@ export default function WorkOrdersKanbanPage() {
                   <SelectValue placeholder="All Wards" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Bangalore Wards</SelectItem>
-                  {boardData?.all_wards.map((w) => (
-                    <SelectItem key={w.ward_id} value={w.ward_id} className="text-xs">
-                      {w.ward_name}
-                    </SelectItem>
-                  ))}
+                  {boardData && boardData.all_wards.length === 1 ? (
+                    <SelectItem value="ALL">{boardData.all_wards[0].ward_name}</SelectItem>
+                  ) : (
+                    <>
+                      <SelectItem value="ALL">All Wards in Scope</SelectItem>
+                      {boardData?.all_wards.map((w) => (
+                        <SelectItem key={w.ward_id} value={w.ward_id} className="text-xs">
+                          {w.ward_name}
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             </div>

@@ -147,6 +147,16 @@ function extractRequestToken(request: NextRequest): string | null {
 }
 
 /**
+ * Returns verified staff auth if a valid signed staff session cookie or bearer token
+ * is present, or null for anonymous/public requests.
+ */
+export function getOptionalStaffAuth(request: NextRequest): AuthSuccess | null {
+  if (!isRealAuthConfigured()) return null;
+  const token = extractRequestToken(request);
+  return token ? verifySessionToken(token) : null;
+}
+
+/**
  * Enforces real per-request HMAC-signed authentication and role checks on protected API routes.
  * Never trusts the mock global session (`getActiveSession()`), client-supplied `user_id`,
  * or `jwt_mock_*` tokens.

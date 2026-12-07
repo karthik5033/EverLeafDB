@@ -93,6 +93,7 @@ export default function GisMapExplorer({
   const wardsLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const markersLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const radiusCircleRef = useRef<L.Circle | null>(null);
+  const hasAutoFitRef = useRef(false);
 
   // Core interactive states
   const { wards, trees: catalogTrees, species, loading: catalogLoading } = useCatalog();
@@ -113,16 +114,39 @@ export default function GisMapExplorer({
     fetch("/api/trees")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.trees && Array.isArray(data.trees) && data.trees.length > 0) {
+        if (Array.isArray(data?.trees)) {
           setApiTrees(data.trees);
           if (initialTreeId) {
             const match = data.trees.find((t: Tree) => t.tree_id === initialTreeId);
             if (match) setActiveTree(match);
+          } else if (data.trees.length === 0) {
+            setActiveTree(null);
           }
         }
       })
       .catch(() => {});
   }, [initialTreeId]);
+
+  useEffect(() => {
+    if (wards.length === 0) return;
+    if (!wards.some((w) => w.ward_id === selectedWardId)) {
+      setSelectedWardId(wards[0].ward_id);
+    }
+    const map = mapInstanceRef.current;
+    if (!map || hasAutoFitRef.current) return;
+    hasAutoFitRef.current = true;
+    if (initialTreeId) {
+      const match = trees.find((t) => t.tree_id === initialTreeId);
+      if (match) {
+        map.flyTo([match.latitude, match.longitude], 16, { duration: 1 });
+        return;
+      }
+    }
+    const allPoints = wards.flatMap((w) => w.polygon.map(([lng, lat]) => [lat, lng] as [number, number]));
+    if (allPoints.length > 0 && wards.length < 16) {
+      map.fitBounds(L.latLngBounds(allPoints), { padding: [45, 45], maxZoom: 15 });
+    }
+  }, [wards, selectedWardId, initialTreeId, trees]);
   const [probePoint, setProbePoint] = useState<{ lat: number; lng: number } | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [radiusMeters, setRadiusMeters] = useState(500);
@@ -480,7 +504,14 @@ export default function GisMapExplorer({
   const handleZoomIn = () => mapInstanceRef.current?.zoomIn();
   const handleZoomOut = () => mapInstanceRef.current?.zoomOut();
   const handleReset = () => {
-    mapInstanceRef.current?.flyTo([12.9716, 77.5946], 13, { duration: 1 });
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const allPoints = wards.flatMap((w) => w.polygon.map(([lng, lat]) => [lat, lng] as [number, number]));
+    if (allPoints.length > 0 && wards.length < 16) {
+      map.flyToBounds(L.latLngBounds(allPoints), { padding: [45, 45], duration: 1, maxZoom: 15 });
+    } else {
+      map.flyTo([12.9716, 77.5946], 13, { duration: 1 });
+    }
     setProbePoint(null);
   };
 

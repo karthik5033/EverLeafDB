@@ -41,6 +41,9 @@ function hydrateTreesFromJson() {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = requireStaffAuth(request, ["admin", "supervisor", "field_inspector"]);
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const wardId = searchParams.get("ward_id");
   const status = searchParams.get("status");
@@ -54,7 +57,10 @@ export async function GET(request: NextRequest) {
       const near = nearLat !== null && nearLng !== null && radiusMeters !== null
         ? { lat: nearLat, lng: nearLng, radiusMeters }
         : null;
-      const { trees, sql, latencyMs } = await listTrees({ wardId, status, species, near });
+      const { trees, sql, latencyMs } = await listTrees(
+        { wardId, status, species, near },
+        { userId: auth.userId, role: auth.role, wardId: auth.wardId }
+      );
       return NextResponse.json({
         success: true,
         data_source: "postgres",
