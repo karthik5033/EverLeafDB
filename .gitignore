@@ -37,3 +37,6 @@ backups/
 
 # Claude Code local settings and worktrees
 .claude/
+
+# Real-data image cache (352 MB, rebuilt by frontend/scripts/db/build-real-data.mjs)
+data/real/images/

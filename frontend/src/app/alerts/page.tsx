@@ -48,7 +48,7 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { TriageAlertItem, TriageActionResult } from "@/lib/triage-engine";
-import { DISEASES, TREATMENTS_SEED } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { DashboardShell } from "@/components/DashboardShell";
 
 export default function SupervisorTriagePage() {
@@ -67,14 +67,16 @@ export default function SupervisorTriagePage() {
     avg_similarity: 0
   });
 
-  // Disease/treatment options: the PostgreSQL catalog when the API sends one, else the seed lists
-  const [catalog, setCatalog] = useState<{
+  // Disease/treatment options: the PostgreSQL catalog when the API sends one, else useCatalog()
+  const { diseases, treatments, loading: catalogLoading } = useCatalog();
+  const [apiCatalog, setApiCatalog] = useState<{
     diseases: { disease_id: number; common_name: string; severity?: string }[];
     treatments: { treatment_id: number; name: string; standard_cost: number }[];
-  }>({
-    diseases: DISEASES.map((d) => ({ disease_id: d.disease_id, common_name: d.common_name, severity: d.severity })),
-    treatments: TREATMENTS_SEED.map((t) => ({ treatment_id: t.treatment_id, name: t.name, standard_cost: t.standard_cost }))
-  });
+  } | null>(null);
+  const catalog = apiCatalog ?? {
+    diseases: diseases.map((d) => ({ disease_id: d.disease_id, common_name: d.common_name, severity: d.severity })),
+    treatments: treatments.map((t) => ({ treatment_id: t.treatment_id, name: t.name, standard_cost: t.standard_cost }))
+  };
 
   // Triage Form Controls State
   const [confirmedDiseaseId, setConfirmedDiseaseId] = useState<number>(1);
@@ -100,7 +102,7 @@ export default function SupervisorTriagePage() {
       const data = await res.json();
       if (data.success) {
         setAlerts(data.alerts || []);
-        if (data.catalog) setCatalog(data.catalog);
+        if (data.catalog) setApiCatalog(data.catalog);
         setKpis(data.kpis || {
           total_alerts: 0,
           pending_count: 0,
@@ -306,7 +308,9 @@ export default function SupervisorTriagePage() {
             </CardHeader>
             <CardContent className="p-3">
               <div className="space-y-2 max-h-[480px] overflow-y-auto custom-scrollbar pr-1">
-                {alerts.length === 0 ? (
+                {loading && alerts.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">Loading…</div>
+                ) : alerts.length === 0 ? (
                   <div className="p-8 text-center rounded-xl border border-dashed border-[#dce8eb]">
                     <CheckCircle2 className="h-7 w-7 text-slate-400 mx-auto mb-2" />
                     <h4 className="text-sm font-semibold text-slate-900">Queue Cleared</h4>
@@ -333,8 +337,8 @@ export default function SupervisorTriagePage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
-                                {alert.alert_id}
+                              <span className="font-mono text-xs font-semibold text-slate-900 whitespace-nowrap" title={alert.alert_id}>
+                                AL-{alert.alert_id.slice(0, 8).toUpperCase()}
                               </span>
                               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-[#dce8eb] bg-white text-slate-700 whitespace-nowrap">
                                 {alert.severity}
@@ -586,11 +590,15 @@ export default function SupervisorTriagePage() {
                           <SelectValue placeholder="Select Disease" />
                         </SelectTrigger>
                         <SelectContent>
-                          {catalog.diseases.map((d) => (
-                            <SelectItem key={d.disease_id} value={String(d.disease_id)} className="text-xs">
-                              {d.common_name}{d.severity ? ` (${d.severity})` : ""}
-                            </SelectItem>
-                          ))}
+                          {catalogLoading && catalog.diseases.length === 0 ? (
+                            <div className="px-2 py-1.5 text-xs text-muted-foreground">Loading…</div>
+                          ) : (
+                            catalog.diseases.map((d) => (
+                              <SelectItem key={d.disease_id} value={String(d.disease_id)} className="text-xs">
+                                {d.common_name}{d.severity ? ` (${d.severity})` : ""}
+                              </SelectItem>
+                            ))
+                          )}
                         </SelectContent>
                       </Select>
                     </div>
@@ -636,11 +644,15 @@ export default function SupervisorTriagePage() {
                           <SelectValue placeholder="Select Protocol" />
                         </SelectTrigger>
                         <SelectContent>
-                          {catalog.treatments.map((t) => (
-                            <SelectItem key={t.treatment_id} value={String(t.treatment_id)} className="text-xs">
-                              {t.name} (${t.standard_cost})
-                            </SelectItem>
-                          ))}
+                          {catalogLoading && catalog.treatments.length === 0 ? (
+                            <div className="px-2 py-1.5 text-xs text-muted-foreground">Loading…</div>
+                          ) : (
+                            catalog.treatments.map((t) => (
+                              <SelectItem key={t.treatment_id} value={String(t.treatment_id)} className="text-xs">
+                                {t.name} (${t.standard_cost})
+                              </SelectItem>
+                            ))
+                          )}
                         </SelectContent>
                       </Select>
                     </div>

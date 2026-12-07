@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
-import { Inspection, TREES } from "@/lib/db";
+import type { Inspection } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -76,7 +76,7 @@ export default function InspectionsDirectoryPage() {
           <div className="md:px-4">
             <div className="text-xs text-slate-500">Outbreak Escalations</div>
             <div className="text-xl font-semibold text-slate-900 mt-1 tabular-nums">{totalCriticalAlerts}</div>
-            <div className="text-xs text-slate-400 mt-0.5">Similarity &gt;= 0.82</div>
+            <div className="text-xs text-slate-400 mt-0.5">Similarity &gt;= 0.93</div>
           </div>
 
           <div className="md:px-4">

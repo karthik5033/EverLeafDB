@@ -9,10 +9,16 @@ import {
 import { requireStaffAuth } from "@/lib/request-auth";
 import { isPostgresEnabled, query } from "@/lib/pg/pool";
 import { blobIdFromUrl } from "@/lib/pg/images";
+import { listReportsPg, lookupReportPg } from "@/lib/pg/reports";
 import {
   hydrateCitizenReports,
   persistCitizenReports
 } from "@/lib/citizen-reports-persistence";
+
+const HAZARD_CATEGORIES = new Set([
+  "FALLING_BRANCH", "TRUNK_DECAY_FUNGUS", "ROOT_EXCAVATION_DAMAGE", "PEST_INFESTATION",
+  "OVERHANGING_POWERLINE", "DEAD_TREE_HAZARD", "OTHER",
+]);
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,7 +28,7 @@ export async function GET(request: NextRequest) {
 
     // Case 1: Public tracking lookup by code (non-sensitive fields only)
     if (trackingCode) {
-      const report = lookupCitizenReport(trackingCode);
+      const report = isPostgresEnabled() ? await lookupReportPg(trackingCode) : lookupCitizenReport(trackingCode);
       if (!report) {
         return NextResponse.json(
           {
@@ -49,12 +55,8 @@ export async function GET(request: NextRequest) {
     const urgency = searchParams.get("urgency") || undefined;
     const search = searchParams.get("search") || undefined;
 
-    const reports = listCitizenReports({
-      ward_id: wardId,
-      status,
-      urgency,
-      search
-    });
+    const filters = { ward_id: wardId, status, urgency, search };
+    const reports = isPostgresEnabled() ? await listReportsPg(filters) : listCitizenReports(filters);
 
     return NextResponse.json({
       success: true,
@@ -88,6 +90,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Same list as citizen_reports_hazard_category_check, so a bad value is a 400, not a silently unsaved row.
+    if (!HAZARD_CATEGORIES.has(body.hazard_category)) {
+      return NextResponse.json(
+        { success: false, error: `hazard_category must be one of: ${[...HAZARD_CATEGORIES].join(", ")}.` },
+        { status: 400 }
+      );
+    }
+
     // Public endpoint: only accept photos that were stored via /api/reports/upload
     if (body.photo_url && !blobIdFromUrl(body.photo_url)) {
       return NextResponse.json(
@@ -96,36 +106,41 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Builds the record (tracking code, urgency) from the input.
     const report = submitCitizenReport(body);
-    persistCitizenReports();
 
-    // Mirror into PostgreSQL; the BEFORE INSERT trigger assigns ward_id via ST_Contains.
-    let dbPersisted = false;
-    if (isPostgresEnabled()) {
-      try {
-        await query(
-          `INSERT INTO citizen_reports
-             (tracking_code, reporter_name, reporter_phone, reporter_email, location,
-              address_landmark, hazard_category, urgency_level, description, photo_url, status)
-           VALUES ($1, $2, $3, $4, ST_SetSRID(ST_MakePoint($5, $6), 4326), $7, $8, $9, $10, $11, $12)`,
-          [
-            report.tracking_code, report.reporter_name, report.reporter_phone ?? null, report.reporter_email ?? null,
-            report.longitude, report.latitude, report.address_landmark, report.hazard_category,
-            report.urgency_level, report.description, report.photo_url ?? null, report.status
-          ]
-        );
-        dbPersisted = true;
-      } catch (dbError) {
-        console.error("[reports POST] citizen_reports insert failed", dbError);
-      }
+    if (!isPostgresEnabled()) {
+      persistCitizenReports();
+      return NextResponse.json(
+        { success: true, message: "Community tree hazard report submitted successfully.", report: toPublicCitizenReport(report), db_persisted: false },
+        { status: 201 }
+      );
     }
 
+    // PostgreSQL is the source of truth; the BEFORE INSERT trigger assigns ward_id via ST_Contains.
+    try {
+      await query(
+        `INSERT INTO citizen_reports
+           (tracking_code, reporter_name, reporter_phone, reporter_email, location,
+            address_landmark, hazard_category, urgency_level, description, photo_url, status)
+         VALUES ($1, $2, $3, $4, ST_SetSRID(ST_MakePoint($5, $6), 4326), $7, $8, $9, $10, $11, $12)`,
+        [
+          report.tracking_code, report.reporter_name, report.reporter_phone ?? null, report.reporter_email ?? null,
+          report.longitude, report.latitude, report.address_landmark, report.hazard_category,
+          report.urgency_level, report.description, report.photo_url ?? null, report.status
+        ]
+      );
+    } catch (dbError) {
+      console.error("[reports POST] citizen_reports insert failed", dbError);
+      return NextResponse.json({ success: false, error: "Could not save the report. Please try again." }, { status: 500 });
+    }
+    const saved = await lookupReportPg(report.tracking_code);
     return NextResponse.json(
       {
         success: true,
         message: "Community tree hazard report submitted successfully.",
-        report: toPublicCitizenReport(report),
-        db_persisted: dbPersisted
+        report: toPublicCitizenReport(saved ?? report),
+        db_persisted: true
       },
       { status: 201 }
     );

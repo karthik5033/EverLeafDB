@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import L from "leaflet";
-import { Tree, WARDS } from "@/lib/db";
+import type { Tree } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { NearbySimilarResult } from "@/lib/hybrid-queries";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -73,6 +74,7 @@ export default function NearbySimilarMap({
   const candidatesLayerRef = useRef<L.LayerGroup | null>(null);
   const lastTargetIdRef = useRef<string | null>(null);
 
+  const { wards } = useCatalog();
   const [basemap, setBasemap] = useState<BasemapKey>("satellite");
   const [currentZoom, setCurrentZoom] = useState<number>(16);
 
@@ -156,7 +158,7 @@ export default function NearbySimilarMap({
     }
 
     // Find ward containing targetTree
-    const targetWard = WARDS.find((w) => w.ward_id === targetTree.ward_id) || WARDS[0];
+    const targetWard = wards.find((w) => w.ward_id === targetTree.ward_id) || wards[0];
     if (targetWard) {
       const latLngs: [number, number][] = targetWard.polygon.map(([lng, lat]) => [lat, lng]);
       const polygon = L.polygon(latLngs, {
@@ -173,7 +175,7 @@ export default function NearbySimilarMap({
       );
       wardPolygonRef.current = polygon;
     }
-  }, [targetTree.ward_id]);
+  }, [targetTree.ward_id, wards]);
 
   // 4. Render Target Focal Tree Marker & Buffer Circle
   useEffect(() => {

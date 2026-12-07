@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { WARDS, Ward } from "@/lib/db";
+import React, { useState, useEffect, useMemo } from "react";
+import type { Ward } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { stContains, stDistanceMeters, LngLat } from "@/lib/gis";
 import { MapPin, Compass, CheckCircle2, AlertCircle, Crosshair } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,7 @@ interface CoordinatePickerProps {
   onCoordinatesChange: (coords: {
     latitude: number;
     longitude: number;
-    detectedWard: Ward;
+    detectedWard: Ward | null;
   }) => void;
 }
 
@@ -37,17 +38,20 @@ export default function CoordinatePicker({
   initialLng = 77.5946,
   onCoordinatesChange
 }: CoordinatePickerProps) {
+  const { wards } = useCatalog();
   const [lat, setLat] = useState(initialLat);
   const [lng, setLng] = useState(initialLng);
 
   // Find containing ward via PostGIS ST_Contains
-  const point: LngLat = [lng, lat];
-  const detectedWard = WARDS.find((w) => stContains(w.polygon, point)) || WARDS[0];
-  const isContained = stContains(detectedWard.polygon, point);
+  const detectedWard = useMemo(() => {
+    const point: LngLat = [lng, lat];
+    return wards.find((w) => stContains(w.polygon, point)) || wards[0] || null;
+  }, [wards, lat, lng]);
+  const isContained = detectedWard ? stContains(detectedWard.polygon, [lng, lat]) : false;
 
   useEffect(() => {
     onCoordinatesChange({ latitude: lat, longitude: lng, detectedWard });
-  }, [lat, lng]);
+  }, [lat, lng, detectedWard]);
 
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -106,8 +110,8 @@ export default function CoordinatePicker({
           viewBox={`${MAP_BBOX.minLng} ${MAP_BBOX.minLat} ${MAP_BBOX.maxLng - MAP_BBOX.minLng} ${MAP_BBOX.maxLat - MAP_BBOX.minLat}`}
           className="absolute inset-0 w-full h-full transform scale-y-[-1] pointer-events-none"
         >
-          {WARDS.map((w) => {
-            const isMatch = w.ward_id === detectedWard.ward_id;
+          {wards.map((w) => {
+            const isMatch = w.ward_id === detectedWard?.ward_id;
             const pts = w.polygon.map(([x, y]) => `${x},${y}`).join(" ");
             return (
               <polygon
@@ -194,7 +198,7 @@ export default function CoordinatePicker({
             )}
           </div>
           <div className="text-xs font-bold truncate mt-0.5">
-            {detectedWard.name} ({detectedWard.ward_id.toUpperCase()})
+            {detectedWard ? `${detectedWard.name} (${detectedWard.ward_id.toUpperCase()})` : "Loading…"}
           </div>
         </div>
       </div>

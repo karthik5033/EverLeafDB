@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
-import { WARDS } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import {
   HybridQuery5Response,
   HybridQuery6Response,
@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 
 export default function CanopyHealthAnalyticsPage() {
+  const { wards, loading: catalogLoading } = useCatalog();
   const [activeTab, setActiveTab] = useState<"overdue" | "mortality">("overdue");
   const [overdueDays, setOverdueDays] = useState<number>(180);
   const [selectedWard, setSelectedWard] = useState<string>("all");
@@ -165,12 +166,16 @@ export default function CanopyHealthAnalyticsPage() {
                     className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
                   >
                     <option value="all">All Administrative Wards (Municipal Fleet)</option>
-                    {/* PostgreSQL responses carry the live ward list; the in-memory engine uses the seed list */}
-                    {(overdueData?.available_wards ?? WARDS.map((w) => ({ ward_id: w.ward_id, name: `${w.name} (${w.zone})` }))).map((w) => (
-                      <option key={w.ward_id} value={w.ward_id}>
-                        {w.name}
-                      </option>
-                    ))}
+                    {/* PostgreSQL responses carry the live ward list; fallback uses useCatalog() */}
+                    {!overdueData?.available_wards && catalogLoading && wards.length === 0 ? (
+                      <option disabled>Loading…</option>
+                    ) : (
+                      (overdueData?.available_wards ?? wards.map((w) => ({ ward_id: w.ward_id, name: `${w.name} (${w.zone})` }))).map((w) => (
+                        <option key={w.ward_id} value={w.ward_id}>
+                          {w.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
               </div>

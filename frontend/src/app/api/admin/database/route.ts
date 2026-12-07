@@ -262,7 +262,14 @@ export async function GET(request: NextRequest) {
         rows: active.rows,
         row_count: active.rows.length,
         tables: counts,
-        images: [...(await listDbImages()), ...listAllPublicImages()],
+        // Bundled files are labelled as such; citizen_*.jpg on disk are leftovers from the old
+        // disk-writing upload route and never reached the database, so they are not listed.
+        images: [
+          ...(await listDbImages()),
+          ...listAllPublicImages()
+            .filter((a) => !(a.category === "citizen" && a.filename.startsWith("citizen_")))
+            .map((a) => ({ ...a, category: `${a.category} (static file)` })),
+        ],
       });
     } catch (error) {
       console.error("[admin/database] PostgreSQL read failed, falling back to in-memory engine", error);

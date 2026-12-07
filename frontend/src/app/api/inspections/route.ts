@@ -6,7 +6,7 @@ import { isPostgresEnabled } from "@/lib/pg/pool";
 import { listInspections, createInspection, InspectionInputError } from "@/lib/pg/inspections";
 
 const PENDING_REASON =
-  "Photo stored with image_embedding = NULL (embedding pending): no real CLIP model is configured, so trg_inspection_images_risk_detection skipped it.";
+  "Photo stored with image_embedding = NULL (embedding pending), so trg_inspection_images_risk_detection skipped it.";
 
 // Runtime inspections storage
 const INSPECTIONS: Inspection[] = [
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: "tree_id is required." }, { status: 400 });
       }
       try {
-        const { inspection, tree } = await createInspection(
+        const { inspection, tree, alert, embeddingError } = await createInspection(
           { treeRef: String(tree_id), conditionScore: condition_score, organ, notes: symptom_notes, photoUrl: photo_url },
           { userId: auth.userId, role: auth.role, wardId: auth.wardId }
         );
@@ -94,14 +94,19 @@ export async function POST(request: NextRequest) {
           {
             success: true,
             data_source: "postgres",
-            message: inspection.photo_url
-              ? "Inspection and photo saved. Similarity alerting will run once the photo's embedding is computed."
-              : "Inspection saved.",
+            message: !inspection.photo_url
+              ? "Inspection saved."
+              : alert
+                ? `Inspection saved. CRITICAL alert raised: ${alert.reason} (similarity ${alert.similarity_score}).`
+                : embeddingError
+                  ? "Inspection and photo saved. The photo could not be embedded yet, so similarity alerting is pending."
+                  : "Inspection and photo saved. No close match to a critical disease case.",
             trigger_state: {
               function: "trg_fn_detect_severe_disease_alert()",
-              status: inspection.photo_url ? "PENDING_EMBEDDING" : "NO_PHOTO",
-              similarity_alerts_available: false,
-              reason: inspection.photo_url ? PENDING_REASON : "No photo attached."
+              status: !inspection.photo_url ? "NO_PHOTO" : alert ? "ALERT_RAISED" : embeddingError ? "PENDING_EMBEDDING" : "NO_MATCH",
+              similarity_alerts_available: Boolean(inspection.photo_url && !embeddingError),
+              threshold: 0.93,
+              reason: !inspection.photo_url ? "No photo attached." : embeddingError ? `${PENDING_REASON} ${embeddingError}` : null
             },
             triggers_executed: [
               {
@@ -115,7 +120,7 @@ export async function POST(request: NextRequest) {
               { name: "trg_fn_audit_trail()", table_name: "trees", action: "UPDATE" }
             ],
             inspection,
-            alert: null
+            alert
           },
           { status: 201 }
         );

@@ -3,7 +3,9 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import L from "leaflet";
-import { WARDS, TREES, Tree, Ward, SPECIES_SEED } from "@/lib/db";
+import type { Tree, Ward } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
+import type { CitizenReport } from "@/lib/citizen-reporting";
 import { stDistanceMeters, stContains, LngLat } from "@/lib/gis";
 import {
   Sheet,
@@ -93,19 +95,26 @@ export default function GisMapExplorer({
   const radiusCircleRef = useRef<L.Circle | null>(null);
 
   // Core interactive states
-  const [trees, setTrees] = useState<Tree[]>(TREES);
+  const { wards, trees: catalogTrees, species, loading: catalogLoading } = useCatalog();
+  const [apiTrees, setApiTrees] = useState<Tree[] | null>(null);
+  const trees = apiTrees ?? catalogTrees;
   const [basemap, setBasemap] = useState<BasemapKey>("streets");
   const [selectedWardId, setSelectedWardId] = useState<string>(initialWardId);
-  const [activeTree, setActiveTree] = useState<Tree | null>(
-    TREES.find((t) => t.tree_id === initialTreeId) || TREES[0]
-  );
+  const [activeTree, setActiveTree] = useState<Tree | null>(null);
+
+  useEffect(() => {
+    if (trees.length > 0 && !activeTree) {
+      const match = initialTreeId ? trees.find((t) => t.tree_id === initialTreeId) : null;
+      setActiveTree(match || trees[0]);
+    }
+  }, [trees, initialTreeId, activeTree]);
 
   useEffect(() => {
     fetch("/api/trees")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.trees && Array.isArray(data.trees) && data.trees.length > 0) {
-          setTrees(data.trees);
+          setApiTrees(data.trees);
           if (initialTreeId) {
             const match = data.trees.find((t: Tree) => t.tree_id === initialTreeId);
             if (match) setActiveTree(match);
@@ -122,6 +131,21 @@ export default function GisMapExplorer({
   const [showTrees, setShowTrees] = useState(true);
   const [healthFilter, setHealthFilter] = useState<"ALL" | "HEALTHY" | "MONITOR" | "CRITICAL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  // Citizen reports (staff-only API); plotted so a tracking code, report ID or photo ID can be found on the map.
+  const [reports, setReports] = useState<CitizenReport[]>([]);
+  useEffect(() => {
+    fetch("/api/reports")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => Array.isArray(d?.reports) && setReports(d.reports))
+      .catch(() => {});
+  }, []);
+  const matchedReports = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return reports;
+    return reports.filter((r) =>
+      [r.tracking_code, r.report_id, r.photo_url ?? ""].some((v) => v.toLowerCase().includes(q))
+    );
+  }, [reports, searchQuery]);
   const [hoveredWard, setHoveredWard] = useState<Ward | null>(null);
   const [cursorCoords, setCursorCoords] = useState<{ lat: number; lng: number }>({
     lat: 12.9716,
@@ -132,10 +156,8 @@ export default function GisMapExplorer({
 
   // Active species metadata for the currently selected tree
   const activeSpecies = useMemo(() => {
-    return (
-      SPECIES_SEED.find((s) => s.species_id === activeTree?.species_id) || SPECIES_SEED[0]
-    );
-  }, [activeTree]);
+    return species.find((s) => s.species_id === activeTree?.species_id) || species[0];
+  }, [species, activeTree]);
 
   // Filtered trees according to user filters
   const filteredTrees = useMemo(() => {
@@ -153,7 +175,7 @@ export default function GisMapExplorer({
       // Text search
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
-        const matchesTag = tree.tag_number.toLowerCase().includes(q);
+        const matchesTag = tree.tag_number.toLowerCase().includes(q) || tree.tree_id.toLowerCase().includes(q);
         const matchesCommon = tree.species_common.toLowerCase().includes(q);
         const matchesScientific = tree.species_scientific.toLowerCase().includes(q);
         const matchesWard = tree.ward_name.toLowerCase().includes(q);
@@ -275,7 +297,7 @@ export default function GisMapExplorer({
 
     if (!showWards) return;
 
-    WARDS.forEach((ward) => {
+    wards.forEach((ward) => {
       const isSelected = ward.ward_id === selectedWardId;
       const latLngs: [number, number][] = ward.polygon.map(([lng, lat]) => [lat, lng]);
 
@@ -323,7 +345,7 @@ export default function GisMapExplorer({
 
       group.addLayer(polygon);
     });
-  }, [selectedWardId, showWards]);
+  }, [wards, selectedWardId, showWards]);
 
   // 4. Render Clean Small Dots for All Tree Specimens
   useEffect(() => {
@@ -337,7 +359,25 @@ export default function GisMapExplorer({
     filteredTrees.forEach((tree) => {
       renderSingleTreeMarker(tree, group, map);
     });
-  }, [filteredTrees, currentZoom, activeTree, showTrees]);
+
+    // Citizen reports: violet dots, distinct from the tree health colours
+    matchedReports.forEach((r) => {
+      L.circleMarker([r.latitude, r.longitude], {
+        radius: 6, fillColor: "#7c3aed", color: "#ffffff", weight: 2, opacity: 1, fillOpacity: 0.95
+      })
+        .bindTooltip(`Citizen report ${r.tracking_code} · ${r.hazard_category.replace(/_/g, " ")} · ${r.status.replace(/_/g, " ")}`, {
+          direction: "top", offset: [0, -6]
+        })
+        .addTo(group);
+    });
+  }, [filteredTrees, matchedReports, currentZoom, activeTree, showTrees]);
+
+  // A search that pins down exactly one citizen report (and no tree) flies to it.
+  useEffect(() => {
+    if (!searchQuery.trim() || matchedReports.length !== 1 || filteredTrees.length > 0) return;
+    const r = matchedReports[0];
+    mapInstanceRef.current?.flyTo([r.latitude, r.longitude], 17, { duration: 1.2 });
+  }, [searchQuery, matchedReports, filteredTrees.length]);
 
   // Helper: Render Small Crisp Point Dot + Popup
   const renderSingleTreeMarker = (tree: Tree, group: L.LayerGroup, map: L.Map) => {
@@ -452,7 +492,7 @@ export default function GisMapExplorer({
 
   const handleSelectWard = (wardId: string) => {
     setSelectedWardId(wardId);
-    const ward = WARDS.find((w) => w.ward_id === wardId);
+    const ward = wards.find((w) => w.ward_id === wardId);
     if (ward && mapInstanceRef.current) {
       const latLngs: [number, number][] = ward.polygon.map(([lng, lat]) => [lat, lng]);
       mapInstanceRef.current.flyToBounds(L.latLngBounds(latLngs), { padding: [50, 50], duration: 1.2 });
@@ -575,7 +615,7 @@ export default function GisMapExplorer({
             <Search className="w-3.5 h-3.5 text-slate-400 mr-2 shrink-0" />
             <input
               type="text"
-              placeholder="Search tree ID or species..."
+              placeholder="Tree ID, species or report code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
@@ -618,11 +658,15 @@ export default function GisMapExplorer({
               onChange={(e) => handleSelectWard(e.target.value)}
               className="bg-transparent font-medium text-slate-800 text-xs outline-none cursor-pointer"
             >
-              {WARDS.map((w) => (
-                <option key={w.ward_id} value={w.ward_id}>
-                  {w.name}
-                </option>
-              ))}
+              {catalogLoading && wards.length === 0 ? (
+                <option value="">Loading…</option>
+              ) : (
+                wards.map((w) => (
+                  <option key={w.ward_id} value={w.ward_id}>
+                    {w.name}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -825,15 +869,17 @@ export default function GisMapExplorer({
                 <div className="grid grid-cols-2 gap-2 font-mono">
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
                     <div className="text-xs text-slate-500">Growth Rate</div>
-                    <div className="font-bold text-slate-900">{activeSpecies.growth_rate}</div>
+                    <div className="font-bold text-slate-900">{activeSpecies?.growth_rate ?? "—"}</div>
                   </div>
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
                     <div className="text-xs text-slate-500">Typical Lifespan</div>
-                    <div className="font-bold text-slate-900">{activeSpecies.typical_lifespan_years} yrs</div>
+                    <div className="font-bold text-slate-900">
+                      {activeSpecies ? `${activeSpecies.typical_lifespan_years} yrs` : "—"}
+                    </div>
                   </div>
                   <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 col-span-2">
                     <div className="text-xs text-slate-500">Foliage Phenology</div>
-                    <div className="font-bold text-slate-900">{activeSpecies.foliage_type}</div>
+                    <div className="font-bold text-slate-900">{activeSpecies?.foliage_type ?? "—"}</div>
                   </div>
                 </div>
               </div>

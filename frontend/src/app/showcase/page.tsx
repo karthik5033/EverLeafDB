@@ -48,10 +48,12 @@ import {
   MoreVertical,
   Plus
 } from "lucide-react";
-import { TREES, Ward } from "@/lib/db";
+import type { Ward } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import WardSelector from "@/components/WardSelector";
 
 export default function ShowcasePage() {
+  const { trees, loading } = useCatalog();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedWard, setSelectedWard] = useState<Ward | null>(null);
 
@@ -186,8 +188,8 @@ export default function ShowcasePage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ward_01">Ward 01 (Central Business District)</SelectItem>
-                      <SelectItem value="ward_02">Ward 02 (Lalbagh Botanical Zone)</SelectItem>
-                      <SelectItem value="ward_03">Ward 03 (Cubbon Park Heritage)</SelectItem>
+                      <SelectItem value="ward_02">Ward 02 (Vishveshwara Puram)</SelectItem>
+                      <SelectItem value="ward_03">Ward 03 (Sampangiram Nagar)</SelectItem>
                       <SelectItem value="ward_04">Ward 04 (Indiranagar Forest)</SelectItem>
                     </SelectContent>
                   </Select>
@@ -268,24 +270,32 @@ export default function ShowcasePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {TREES.map((tree) => (
-                  <TableRow key={tree.tree_id}>
-                    <TableCell className="font-mono font-bold text-foreground">{tree.tag_number}</TableCell>
-                    <TableCell className="font-semibold">{tree.species_common}</TableCell>
-                    <TableCell className="italic text-muted-foreground text-xs">{tree.species_scientific}</TableCell>
-                    <TableCell>{tree.ward_name}</TableCell>
-                    <TableCell className="font-mono text-xs">{tree.height_m}m / {tree.dbh_cm}cm</TableCell>
-                    <TableCell>
-                      {tree.health_status === "CRITICAL" ? (
-                        <Badge variant="critical">{tree.health_status}</Badge>
-                      ) : tree.health_status === "MONITOR" ? (
-                        <Badge variant="warning">{tree.health_status}</Badge>
-                      ) : (
-                        <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-200">{tree.health_status}</Badge>
-                      )}
+                {loading && trees.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-6 text-xs text-muted-foreground">
+                      Loading…
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  trees.map((tree) => (
+                    <TableRow key={tree.tree_id}>
+                      <TableCell className="font-mono font-bold text-foreground">{tree.tag_number}</TableCell>
+                      <TableCell className="font-semibold">{tree.species_common}</TableCell>
+                      <TableCell className="italic text-muted-foreground text-xs">{tree.species_scientific}</TableCell>
+                      <TableCell>{tree.ward_name}</TableCell>
+                      <TableCell className="font-mono text-xs">{tree.height_m}m / {tree.dbh_cm}cm</TableCell>
+                      <TableCell>
+                        {tree.health_status === "CRITICAL" ? (
+                          <Badge variant="critical">{tree.health_status}</Badge>
+                        ) : tree.health_status === "MONITOR" ? (
+                          <Badge variant="warning">{tree.health_status}</Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-slate-100 text-slate-800 border-slate-200">{tree.health_status}</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </CardContent>

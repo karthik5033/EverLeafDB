@@ -289,10 +289,10 @@ export async function listWardsGeoJson() {
 export async function findWardForPoint(lat: number, lng: number) {
   const sql = `${WARD_SELECT}
    WHERE w.ward_id = (SELECT ward_id FROM fn_detect_ward_for_coordinate($1, $2))`;
-  const { rows } = await query<WardRow & { distance_to_centroid_meters: number }>(
+  const { rows } = await query<WardRow & { distance_to_centroid_meters: number; distance_to_boundary_meters: number }>(
     sql.replace(
       "AS assigned_inspector",
-      "AS assigned_inspector, ROUND(ST_Distance(ST_Centroid(w.boundary_geom)::geography, ST_SetSRID(ST_Point($1, $2), 4326)::geography)::numeric, 1) AS distance_to_centroid_meters"
+      "AS assigned_inspector, ROUND(ST_Distance(ST_Centroid(w.boundary_geom)::geography, ST_SetSRID(ST_Point($1, $2), 4326)::geography)::numeric, 1) AS distance_to_centroid_meters, ROUND(ST_Distance(w.boundary_geom::geography, ST_SetSRID(ST_Point($1, $2), 4326)::geography)::numeric, 1) AS distance_to_boundary_meters"
     ),
     [lng, lat]
   );
@@ -309,6 +309,7 @@ export async function findWardForPoint(lat: number, lng: number) {
       tree_count: props.tree_count,
       area_sq_km: props.area_sq_km,
       distance_to_centroid_meters: w.distance_to_centroid_meters,
+      distance_to_boundary_meters: Number(w.distance_to_boundary_meters), // 0 = point lies inside the ward
     },
     sql: normalize(sql),
   };

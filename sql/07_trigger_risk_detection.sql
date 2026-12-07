@@ -8,7 +8,7 @@
 -- 01. TRIGGER FUNCTION: trg_fn_detect_severe_disease_alert()
 -- Description: Executes an autonomous HNSW cosine vector search inside the
 --              transaction boundary whenever an inspection photo is saved.
---              If cosine similarity >= 0.82 against a confirmed critical disease
+--              If cosine similarity >= 0.93 against a confirmed critical disease
 --              precedent of the same species, it autonomously inserts a
 --              CRITICAL alert and transitions the specimen to 'under_treatment'.
 -- ----------------------------------------------------------------------------
@@ -23,8 +23,8 @@ DECLARE
     v_min_distance FLOAT8 := 1.0;
     v_similarity FLOAT8 := 0.0;
     v_alert_id UUID;
-    c_SIMILARITY_THRESHOLD CONSTANT FLOAT8 := 0.82; -- Calibrated empirical threshold
-    c_DISTANCE_THRESHOLD CONSTANT FLOAT8 := 0.18;   -- (1.0 - 0.82)
+    c_SIMILARITY_THRESHOLD CONSTANT FLOAT8 := 0.93; -- gemini-embedding-2: distinct diseases score up to 0.89 against each other
+    c_DISTANCE_THRESHOLD CONSTANT FLOAT8 := 0.07;   -- (1.0 - 0.93)
 BEGIN
     -- Guard: Only proceed if an image embedding vector is provided
     IF NEW.image_embedding IS NULL THEN
@@ -80,7 +80,7 @@ BEGIN
         v_similarity := 0.0;
     END IF;
 
-    -- If visual similarity meets or exceeds empirical 0.82 threshold:
+    -- If visual similarity meets or exceeds the 0.93 threshold:
     IF v_similarity >= c_SIMILARITY_THRESHOLD THEN
         -- 1. Insert high-priority outbreak alert
         INSERT INTO alerts (

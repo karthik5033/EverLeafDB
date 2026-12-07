@@ -19,7 +19,7 @@ import {
   User,
   ArrowRight
 } from "lucide-react";
-import { TREES, WARDS, DISEASES } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 
 const GithubIcon = ({ className }: { className?: string }) => (
   <svg
@@ -50,6 +50,7 @@ const NAV_LINKS = [
 
 export default function Navbar() {
   const pathname = usePathname();
+  const { trees, wards, diseases, loading } = useCatalog();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -69,14 +70,14 @@ export default function Navbar() {
   // Quick search results
   const searchResults = searchQuery.trim()
     ? {
-        trees: TREES.filter(
+        trees: trees.filter(
           (t) =>
             t.species_common.toLowerCase().includes(searchQuery.toLowerCase()) ||
             t.tag_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
             t.ward_name.toLowerCase().includes(searchQuery.toLowerCase())
         ),
-        wards: WARDS.filter((w) => w.name.toLowerCase().includes(searchQuery.toLowerCase())),
-        diseases: DISEASES.filter((d) => d.common_name.toLowerCase().includes(searchQuery.toLowerCase()))
+        wards: wards.filter((w) => w.name.toLowerCase().includes(searchQuery.toLowerCase())),
+        diseases: diseases.filter((d) => d.common_name.toLowerCase().includes(searchQuery.toLowerCase()))
       }
     : null;
 
@@ -241,6 +242,10 @@ export default function Navbar() {
               {!searchQuery.trim() ? (
                 <div className="p-4 text-center text-slate-400 font-sans text-xs">
                   Type to search trees by tag (e.g. <span className="font-mono text-slate-900 font-semibold">TREE-1084</span>), species (<span className="font-mono text-slate-900 font-semibold">Banyan</span>), or ward (<span className="font-mono text-slate-900 font-semibold">Cubbon</span>).
+                </div>
+              ) : loading && trees.length === 0 && wards.length === 0 && diseases.length === 0 ? (
+                <div className="p-4 text-center text-slate-400 font-sans text-xs">
+                  Loading…
                 </div>
               ) : searchResults && (
                 <>

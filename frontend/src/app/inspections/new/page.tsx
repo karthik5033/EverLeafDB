@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
-import { TREES, WARDS, DISEASES, Tree } from "@/lib/db";
+import type { Tree } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -68,17 +69,25 @@ function InspectionForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resultAlert, setResultAlert] = useState<any | null>(null);
 
-  // Start with the bundled list, then switch to the API's (PostgreSQL when configured).
-  const [trees, setTrees] = useState<Tree[]>(TREES);
+  const { trees: catalogTrees, loading: catalogLoading } = useCatalog();
+  const [apiTrees, setApiTrees] = useState<Tree[] | null>(null);
+  const trees = apiTrees ?? catalogTrees;
+
   useEffect(() => {
     fetch("/api/trees")
       .then((res) => res.json())
       .then((data) => {
         const list: Tree[] | undefined = data.trees ?? data.data;
-        if (Array.isArray(list) && list.length) setTrees(list);
+        if (Array.isArray(list) && list.length) setApiTrees(list);
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (trees.length > 0 && !trees.some((t) => t.tree_id === selectedTreeId)) {
+      setSelectedTreeId(trees[0].tree_id);
+    }
+  }, [trees, selectedTreeId]);
 
   const targetTree = trees.find((t) => t.tree_id === selectedTreeId) || trees[0];
 
@@ -142,6 +151,7 @@ function InspectionForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!targetTree) return;
     setSubmitting(true);
     setErrorMsg(null);
     setResultAlert(null);
@@ -225,14 +235,14 @@ function InspectionForm() {
                 <div className="flex items-center gap-2">
                   <Badge variant="critical">AUTOMATED RISK ALERT FIRED</Badge>
                   <span className="text-xs font-mono font-bold text-destructive">
-                    Cosine Sim: {(resultAlert.cosine_similarity * 100).toFixed(1)}% &gt;= 82.0%
+                    Cosine Sim: {(resultAlert.cosine_similarity * 100).toFixed(1)}% &gt;= 93.0%
                   </span>
                 </div>
                 <h3 className="text-lg font-extrabold text-rose-950">
                   {resultAlert.detected_disease} Detected
                 </h3>
                 <p className="text-xs text-rose-900 leading-relaxed">
-                  PostgreSQL PL/pgSQL trigger <code className="font-mono bg-rose-100 px-1 py-0.5 rounded">trg_fn_detect_severe_disease_alert()</code> has automatically escalated specimen <strong>{targetTree.tag_number}</strong> to the municipal alert queue for supervisor work order dispatch.
+                  PostgreSQL PL/pgSQL trigger <code className="font-mono bg-rose-100 px-1 py-0.5 rounded">trg_fn_detect_severe_disease_alert()</code> has automatically escalated specimen <strong>{targetTree?.tag_number ?? selectedTreeId}</strong> to the municipal alert queue for supervisor work order dispatch.
                 </p>
               </div>
             </div>
@@ -264,7 +274,7 @@ function InspectionForm() {
                 <CardTitle className="text-base flex items-center justify-between">
                   <span>1. Target Tree Specimen</span>
                   <Badge variant="outline" className="font-mono text-xs">
-                    {targetTree.tag_number}
+                    {targetTree?.tag_number ?? (catalogLoading ? "Loading…" : "—")}
                   </Badge>
                 </CardTitle>
               </CardHeader>
@@ -274,25 +284,31 @@ function InspectionForm() {
                   onChange={(e) => setSelectedTreeId(e.target.value)}
                   className="w-full bg-background border border-border rounded-xl p-3 text-sm font-semibold focus:outline-hidden"
                 >
-                  {trees.map((t) => (
-                    <option key={t.tree_id} value={t.tree_id}>
-                      {t.tag_number} — {t.species_common} ({t.ward_name})
-                    </option>
-                  ))}
+                  {trees.length === 0 ? (
+                    <option value="">{catalogLoading ? "Loading…" : "No trees available"}</option>
+                  ) : (
+                    trees.map((t) => (
+                      <option key={t.tree_id} value={t.tree_id}>
+                        {t.tag_number} — {t.species_common} ({t.ward_name})
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono p-3 bg-muted/40 rounded-xl border border-border">
                   <div>
                     <span className="text-muted-foreground text-[10px] uppercase block">Ward</span>
-                    <span className="font-bold text-foreground">{targetTree.ward_name}</span>
+                    <span className="font-bold text-foreground">{targetTree?.ward_name ?? "—"}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground text-[10px] uppercase block">Height/DBH</span>
-                    <span className="font-bold text-foreground">{targetTree.height_m}m / {targetTree.dbh_cm}cm</span>
+                    <span className="font-bold text-foreground">
+                      {targetTree ? `${targetTree.height_m}m / ${targetTree.dbh_cm}cm` : "—"}
+                    </span>
                   </div>
                   <div>
                     <span className="text-muted-foreground text-[10px] uppercase block">Status</span>
-                    <span className="font-bold text-slate-800">{targetTree.health_status}</span>
+                    <span className="font-bold text-slate-800">{targetTree?.health_status ?? "—"}</span>
                   </div>
                 </div>
               </CardContent>
@@ -505,7 +521,7 @@ function InspectionForm() {
               <CardFooter className="flex flex-col gap-2">
                 <Button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !targetTree}
                   className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold h-11"
                 >
                   {submitting ? "Vectorizing & Ingesting..." : "Commit Field Inspection"}

@@ -22,8 +22,9 @@ interface Specimen { blob_id: string; photo_url: string; body_part: string; case
 interface Diagnosis { disease_id: number; disease_name: string; severity: string; category: string; cases: number }
 interface TreatmentStat { treatment_name: string; treatment_type: string; total: number; successful: number; partial: number; failed: number; ongoing: number; avg_cost: number }
 interface Match {
-  blob_id: string; photo_url: string; body_part: string; similarity: number;
-  strength: "strong" | "moderate" | "weak"; cases: number;
+  blob_id: string; photo_url: string; body_part: string; similarity: number; score: number | null;
+  strength: "strong" | "moderate" | "weak"; cases: number; source: "field" | "reference";
+  reference: { shows: string; title: string; author: string | null; license: string; source_url: string } | null;
   diagnoses: Diagnosis[]; treatments: TreatmentStat[];
   trees: { tag_number: string; species: string; ward: string; inspected_at: string; notes: string | null }[];
 }
@@ -35,7 +36,7 @@ interface Recommendation {
 interface SearchResult {
   success: boolean; error?: string; query_kind: "stored_photo" | "uploaded_photo" | "text";
   model: string; elapsed_ms: number; query_case: Diagnosis[];
-  recommendation: Recommendation | null; matches: Match[]; sql_executed: string;
+  recommendation: Recommendation | null; healthy_support?: number | null; symptom_check?: { symptomatic: boolean; symptoms: string } | null; matches: Match[]; sql_executed: string;
 }
 
 type Mode = "stored" | "upload" | "text";
@@ -67,6 +68,7 @@ const date = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "
 export default function SimilarityPage() {
   const [mode, setMode] = useState<Mode>("stored");
   const [specimens, setSpecimens] = useState<Specimen[]>([]);
+  const [specimensLoaded, setSpecimensLoaded] = useState(false);
   const [selected, setSelected] = useState<Specimen | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
@@ -133,6 +135,7 @@ export default function SimilarityPage() {
           return;
         }
         setSpecimens(data.specimens);
+        setSpecimensLoaded(true);
         if (data.specimens[0]) searchStored(data.specimens[0], "");
       })
       .catch(() => setError("Could not load specimen photos."));
@@ -199,7 +202,11 @@ export default function SimilarityPage() {
                         </div>
                       </button>
                     ))}
-                    {specimens.length === 0 && !error && <p className="col-span-full text-xs text-slate-400">Loading photos…</p>}
+                    {specimens.length === 0 && !error && (
+                      <p className="col-span-full text-xs text-slate-400">
+                        {specimensLoaded ? "No embedded field photos yet. Run scripts/embed-inspection-images.mjs." : "Loading photos…"}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -290,8 +297,9 @@ export default function SimilarityPage() {
 
             <div className="text-[11px] text-slate-500 leading-relaxed px-1">
               Photos and descriptions are embedded with <span className="font-mono">{result?.model ?? "gemini-embedding-2"}</span> (512 dimensions)
-              and ranked in PostgreSQL by pgvector cosine distance (<code>&lt;=&gt;</code>) against confirmed inspection photos.
-              Scores compare within one search; text and photo scores use different scales.
+              and ranked in PostgreSQL by pgvector cosine distance (<code>&lt;=&gt;</code>) against inspection photos and a labelled
+              Wikimedia Commons reference gallery. For photos, the score out of 100 places the raw cosine between a typical
+              unrelated photo (0) and a typical photo of the same disease (100); unrelated tree photos already have a cosine near 0.77.
             </div>
           </div>
 
@@ -311,6 +319,21 @@ export default function SimilarityPage() {
 
             {result && !loading && (
               <>
+                {!result.recommendation && result.healthy_support != null && (
+                  <div className="bg-white rounded-2xl border border-[#dce8eb] p-5 flex items-start gap-4">
+                    {queryImage && <img src={queryImage} alt="Your specimen" className="w-24 h-24 rounded-xl object-cover border border-slate-200 shrink-0" />}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        Most similar cases had no disease
+                      </div>
+                      <h2 className="text-xl font-semibold text-slate-950 mt-1">Looks healthy</h2>
+                      <p className="text-xs text-slate-500 mt-1">
+                        {Math.round(result.healthy_support * 100)}% of the weighted evidence comes from trees inspected with no disease found. A field inspector should confirm.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 {result.recommendation && (
                   <div className="bg-white rounded-2xl border border-[#dce8eb] p-5">
                     <div className="flex items-start gap-4">
@@ -350,9 +373,17 @@ export default function SimilarityPage() {
                   </div>
                 )}
 
+                {result.symptom_check && (
+                  <p className="px-1 text-xs text-slate-600">
+                    Gemini sees: <span className="font-medium text-slate-800">{result.symptom_check.symptoms}</span>.{" "}
+                    {result.symptom_check.symptomatic
+                      ? "Compared only with photos of diagnosed trees."
+                      : "Compared with all photos, healthy and diseased."}
+                  </p>
+                )}
                 <div className="flex items-center justify-between px-1">
                   <h3 className="text-sm font-medium text-slate-900">
-                    {isOnFile ? "Look-alikes to rule out" : "Most similar confirmed cases"}
+                    {isOnFile ? "Look-alikes to rule out" : "Most similar cases"}
                   </h3>
                   <span className="text-xs font-mono text-slate-500">{result.matches.length} photos · {result.elapsed_ms} ms</span>
                 </div>
@@ -371,12 +402,25 @@ export default function SimilarityPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-mono text-slate-400">#{i + 1}</span>
                           <span className={`px-2 py-0.5 rounded-full border text-[11px] font-medium ${STRENGTH_STYLE[m.strength]}`}>
-                            {m.strength} match · {m.similarity.toFixed(3)}
+                            {m.strength} match{m.score != null ? ` · ${m.score}/100` : ` · ${m.similarity.toFixed(3)}`}
                           </span>
-                          <span className="text-[11px] font-mono text-slate-500 capitalize">{m.body_part} photo · {m.cases} confirmed cases</span>
+                          {m.score != null && (
+                            <span className="text-[11px] font-mono text-slate-400" title="Raw pgvector cosine similarity (1 - <=>)">cosine {m.similarity.toFixed(3)}</span>
+                          )}
+                          <span className="text-[11px] font-mono text-slate-500 capitalize">
+                            {m.reference ? "Reference photo · Wikimedia Commons" : `${m.body_part} photo · ${m.cases} confirmed cases`}
+                          </span>
                         </div>
 
-                        <div className="flex flex-wrap gap-1.5">
+                        {m.reference && (
+                          <div className="space-y-1">
+                            <div className="text-sm font-medium text-slate-950">{m.reference.shows}</div>
+                            <a href={m.reference.source_url} target="_blank" rel="noreferrer" className="block text-[11px] text-slate-500 hover:text-slate-800 truncate">
+                              {m.reference.title} · {m.reference.author ?? "unknown author"} · {m.reference.license}
+                            </a>
+                          </div>
+                        )}
+                        <div className={`flex flex-wrap gap-1.5 ${m.reference ? "hidden" : ""}`}>
                           {m.diagnoses.map((d) => (
                             <span key={d.disease_id} className="text-sm font-medium text-slate-950">
                               {d.disease_name}

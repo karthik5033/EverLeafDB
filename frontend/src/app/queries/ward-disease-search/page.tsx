@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
-import { WARDS, SPECIES_SEED } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { HybridQuery2Response, WardDiseaseSearchResult } from "@/lib/hybrid-queries";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,10 +26,23 @@ import {
 } from "lucide-react";
 
 export default function WardDiseaseSearchPage() {
+  const { wards, species, loading: catalogLoading } = useCatalog();
   const [selectedWardId, setSelectedWardId] = useState<string>("ward_03");
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
   const [data, setData] = useState<HybridQuery2Response | null>(null);
+
+  useEffect(() => {
+    if (wards.length > 0 && !wards.some((w) => w.ward_id === selectedWardId)) {
+      setSelectedWardId(wards[0].ward_id);
+    }
+  }, [wards, selectedWardId]);
+
+  useEffect(() => {
+    if (species.length > 0 && !species.some((s) => s.species_id === selectedSpeciesId)) {
+      setSelectedSpeciesId(species[0].species_id);
+    }
+  }, [species, selectedSpeciesId]);
 
   const fetchWardCases = async (wardId: string, speciesId: number) => {
     setLoading(true);
@@ -56,7 +69,7 @@ export default function WardDiseaseSearchPage() {
     fetchWardCases(selectedWardId, selectedSpeciesId);
   }, [selectedWardId, selectedSpeciesId]);
 
-  const activeWard = WARDS.find((w) => w.ward_id === selectedWardId) || WARDS[0];
+  const activeWard = wards.find((w) => w.ward_id === selectedWardId) || wards[0];
 
   return (
     <DashboardShell>
@@ -98,11 +111,15 @@ export default function WardDiseaseSearchPage() {
                 onChange={(e) => setSelectedWardId(e.target.value)}
                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
               >
-                {WARDS.map((w) => (
-                  <option key={w.ward_id} value={w.ward_id}>
-                    {w.name} ({w.zone} • {w.tree_count} trees)
-                  </option>
-                ))}
+                {catalogLoading && wards.length === 0 ? (
+                  <option value="">Loading…</option>
+                ) : (
+                  wards.map((w) => (
+                    <option key={w.ward_id} value={w.ward_id}>
+                      {w.name} ({w.zone} • {w.tree_count} trees)
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -117,11 +134,15 @@ export default function WardDiseaseSearchPage() {
                 onChange={(e) => setSelectedSpeciesId(Number(e.target.value))}
                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
               >
-                {SPECIES_SEED.map((s) => (
-                  <option key={s.species_id} value={s.species_id}>
-                    {s.common_name} ({s.scientific_name})
-                  </option>
-                ))}
+                {catalogLoading && species.length === 0 ? (
+                  <option value="">Loading…</option>
+                ) : (
+                  species.map((s) => (
+                    <option key={s.species_id} value={s.species_id}>
+                      {s.common_name} ({s.scientific_name})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -130,11 +151,11 @@ export default function WardDiseaseSearchPage() {
               <div>
                 <span className="text-muted-foreground block text-[10px]">Zone &amp; Cover:</span>
                 <span className="font-bold text-foreground">
-                  {activeWard.zone} • {activeWard.canopy_cover_percent}% Cover
+                  {activeWard ? `${activeWard.zone} • ${activeWard.canopy_cover_percent}% Cover` : "Loading…"}
                 </span>
               </div>
               <Badge variant="outline" className="font-mono text-[11px]">
-                {activeWard.area_sq_km} km²
+                {activeWard ? `${activeWard.area_sq_km} km²` : "—"}
               </Badge>
             </div>
           </div>
@@ -216,7 +237,7 @@ export default function WardDiseaseSearchPage() {
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-lg text-foreground flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-slate-700" />
-              Curated Successful Treatment Precedents in {activeWard.name}
+              Curated Successful Treatment Precedents in {activeWard?.name ?? "…"}
             </h3>
             <span className="text-xs font-mono text-muted-foreground">
               {data?.results.length || 0} Successful Cases Retrieved

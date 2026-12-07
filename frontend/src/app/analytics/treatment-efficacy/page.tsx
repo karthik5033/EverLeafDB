@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
-import { DISEASES } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import {
   HybridQuery4Response,
   TreatmentEfficacyRecord,
@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 
 export default function TreatmentEfficacyPage() {
+  const { diseases, loading: catalogLoading } = useCatalog();
   const [selectedDiseaseId, setSelectedDiseaseId] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState<boolean>(false);
   const [data, setData] = useState<HybridQuery4Response | null>(null);
@@ -184,19 +185,23 @@ export default function TreatmentEfficacyPage() {
             >
               All Diseases ({data?.records.length || 0})
             </button>
-            {(data?.available_diseases ?? DISEASES.slice(0, 7)).map((d) => (
-              <button
-                key={d.disease_id}
-                onClick={() => setSelectedDiseaseId(d.disease_id)}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-                  selectedDiseaseId === d.disease_id
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                }`}
-              >
-                {d.common_name}
-              </button>
-            ))}
+            {!data?.available_diseases && catalogLoading && diseases.length === 0 ? (
+              <span className="px-3 py-1 text-xs text-muted-foreground">Loading…</span>
+            ) : (
+              (data?.available_diseases ?? diseases.slice(0, 7)).map((d) => (
+                <button
+                  key={d.disease_id}
+                  onClick={() => setSelectedDiseaseId(d.disease_id)}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                    selectedDiseaseId === d.disease_id
+                      ? "bg-slate-900 text-white shadow-xs"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  }`}
+                >
+                  {d.common_name}
+                </button>
+              ))
+            )}
           </div>
         </Card>
 

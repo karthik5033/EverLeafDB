@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
-import { TREES, WARDS, Tree } from "@/lib/db";
+import type { Tree } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,19 +24,20 @@ import {
 } from "lucide-react";
 
 export default function TreesDirectoryPage() {
-  const [trees, setTrees] = useState<Tree[]>(TREES);
+  const { wards, trees: catalogTrees, loading: catalogLoading } = useCatalog();
+  const [apiTrees, setApiTrees] = useState<Tree[] | null>(null);
+  const trees = apiTrees ?? catalogTrees;
   const [search, setSearch] = useState("");
   const [selectedWard, setSelectedWard] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
 
-  // Load the registry from the API (PostgreSQL when DATABASE_URL is set); the bundled
-  // demo records render until the response arrives.
+  // Load the registry from the API (PostgreSQL when DATABASE_URL is set).
   useEffect(() => {
     let cancelled = false;
     fetch("/api/trees")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled && data?.success && Array.isArray(data.trees)) setTrees(data.trees);
+        if (!cancelled && data?.success && Array.isArray(data.trees)) setApiTrees(data.trees);
       })
       .catch(() => {});
     return () => {
@@ -138,11 +140,15 @@ export default function TreesDirectoryPage() {
                 className="bg-white border border-slate-200 text-xs rounded-lg px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-400"
               >
                 <option value="all">All Wards (Geofences)</option>
-                {WARDS.map((w) => (
-                  <option key={w.ward_id} value={w.ward_id}>
-                    {w.name} (#{w.ward_number})
-                  </option>
-                ))}
+                {catalogLoading && wards.length === 0 ? (
+                  <option disabled>Loading…</option>
+                ) : (
+                  wards.map((w) => (
+                    <option key={w.ward_id} value={w.ward_id}>
+                      {w.name} (#{w.ward_number})
+                    </option>
+                  ))
+                )}
               </select>
 
               <select
@@ -189,7 +195,13 @@ export default function TreesDirectoryPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredTrees.length === 0 ? (
+              {catalogLoading && apiTrees === null && trees.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-10 text-slate-400 text-xs">
+                    Loading…
+                  </TableCell>
+                </TableRow>
+              ) : filteredTrees.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-10 text-slate-400 text-xs">
                     No registered specimens match the selected filters.

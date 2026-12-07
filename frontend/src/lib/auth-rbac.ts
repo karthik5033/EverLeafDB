@@ -71,7 +71,7 @@ export const SYSTEM_USERS: SystemUser[] = [
     role: "admin",
     title: "Chief Municipal Forester & System Administrator",
     assigned_ward_id: null, // Full city-wide access
-    assigned_ward_name: "All 198 Metropolitan Wards",
+    assigned_ward_name: "All wards",
     permissions: {
       can_view_catalog: true,
       can_insert_trees: true,
@@ -109,7 +109,7 @@ export const SYSTEM_USERS: SystemUser[] = [
     role: "field_inspector",
     title: "Field Inspector (Ward 03 - Cubbon Park)",
     assigned_ward_id: "ward_03",
-    assigned_ward_name: "Cubbon Park Heritage (Ward 03)",
+    assigned_ward_name: "Sampangiram Nagar (Ward 03)",
     permissions: {
       can_view_catalog: true,
       can_insert_trees: true, // Only in ward_03

@@ -4,7 +4,9 @@ import { isPostgresEnabled } from "@/lib/pg/pool";
 import { isUuid } from "@/lib/pg/ids";
 import { extractTextNotesEmbedding, extractVisualEmbedding, GEMINI_EMBEDDING_MODEL } from "@/lib/embedding";
 import { MAX_FILE_SIZE_BYTES, prepareUploadedImage } from "@/lib/storage";
-import { blobBytes, findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob } from "@/lib/pg/similarity";
+import { checkSymptoms, type SymptomCheck } from "@/lib/report-vision";
+import { getImageBlob } from "@/lib/pg/images";
+import { findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob } from "@/lib/pg/similarity";
 
 const ROLES: Parameters<typeof requireStaffAuth>[1] = ["admin", "supervisor", "field_inspector"];
 const MAX_TEXT_CHARS = 300;
@@ -36,6 +38,15 @@ export async function POST(request: NextRequest) {
     let excludeBlobId: string | null = null;
     let organ: string | null = null;
     let queryKind: "stored_photo" | "uploaded_photo" | "text";
+    // Photo queries: Gemini first says whether disease signs are visible. Whole-photo embeddings weigh
+    // leaf shape and colour more than small lesions, so a healthy look-alike can outscore a real precedent.
+    let symptomCheck: Promise<SymptomCheck | null> = Promise.resolve(null);
+    const startSymptomCheck = (bytes: Buffer, mime: string) => {
+      symptomCheck = checkSymptoms(bytes, mime).catch((e: Error) => {
+        console.warn("[similarity] symptom check unavailable:", e.message);
+        return null;
+      });
+    };
 
     if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
       const form = await request.formData();
@@ -45,6 +56,7 @@ export async function POST(request: NextRequest) {
       if (file.size > MAX_FILE_SIZE_BYTES) return fail("Photo exceeds the 10MB limit.", 413);
       const img = await prepareUploadedImage(Buffer.from(await file.arrayBuffer()), file.type || "image/jpeg").catch((e: Error) => e);
       if (img instanceof Error) return fail(img.message, 400);
+      startSymptomCheck(img.cleanBuffer, img.mimeType);
       const emb = await extractVisualEmbedding(img.cleanBuffer, file.name);
       if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the photo.", 503);
       vector = emb.embedding;
@@ -55,10 +67,12 @@ export async function POST(request: NextRequest) {
       if (typeof body?.blob_id === "string") {
         if (!isUuid(body.blob_id)) return fail("Invalid blob_id.", 400);
         excludeBlobId = body.blob_id.toLowerCase();
+        const blob = await getImageBlob(excludeBlobId!);
+        if (!blob) return fail("Photo not found.", 404);
+        const bytes = blob.content;
+        startSymptomCheck(bytes, blob.mime_type);
         vector = await storedEmbeddingForBlob(excludeBlobId!);
         if (!vector) {
-          const bytes = await blobBytes(excludeBlobId!);
-          if (!bytes) return fail("Photo not found.", 404);
           const emb = await extractVisualEmbedding(bytes);
           if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the photo.", 503);
           vector = emb.embedding;
@@ -76,7 +90,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { matches, recommendation, query_case, sql } = await findPrecedents({ vector, kind: queryKind, excludeBlobId, organ });
+    const symptom_check = await symptomCheck;
+    // Only a positive verdict narrows the search: a missed symptom must never hide a diseased precedent.
+    const health = symptom_check?.symptomatic ? "diseased" : null;
+    const { matches, recommendation, healthy_support, query_case, sql } = await findPrecedents({ vector, kind: queryKind, excludeBlobId, organ, health });
     return NextResponse.json({
       success: true,
       query_kind: queryKind,
@@ -85,6 +102,8 @@ export async function POST(request: NextRequest) {
       elapsed_ms: Math.round(performance.now() - started),
       query_case,
       recommendation,
+      healthy_support,
+      symptom_check,
       matches,
       sql_executed: sql,
     });

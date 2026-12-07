@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { DashboardShell } from "@/components/DashboardShell";
-import { WARDS, TREES, Tree } from "@/lib/db";
+import type { Tree } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 
 const GisMapExplorer = dynamic(() => import("@/components/GisMapExplorer"), {
   ssr: false,
@@ -16,14 +17,16 @@ const GisMapExplorer = dynamic(() => import("@/components/GisMapExplorer"), {
 });
 
 export default function MapPage() {
-  const [trees, setTrees] = useState<Tree[]>(TREES);
+  const { wards, trees: catalogTrees } = useCatalog();
+  const [apiTrees, setApiTrees] = useState<Tree[] | null>(null);
+  const trees = apiTrees ?? catalogTrees;
 
   useEffect(() => {
     fetch("/api/trees")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.trees && Array.isArray(data.trees) && data.trees.length > 0) {
-          setTrees(data.trees);
+          setApiTrees(data.trees);
         }
       })
       .catch(() => {});
@@ -42,7 +45,7 @@ export default function MapPage() {
               Spatial Map
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Geospatial distribution of {trees.length} cataloged trees across {WARDS.length} municipal wards (SRID 4326).
+              Geospatial distribution of {trees.length} cataloged trees across {wards.length} municipal wards (SRID 4326).
             </p>
           </div>
 

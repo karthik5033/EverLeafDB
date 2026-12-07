@@ -4,7 +4,8 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
-import { TREES, WARDS, SPECIES_SEED, Tree, Disease } from "@/lib/db";
+import type { Tree, SpeciesSeed } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -25,7 +26,7 @@ import {
 } from "lucide-react";
 
 interface RemoteTree extends Tree {
-  species?: (typeof SPECIES_SEED)[number];
+  species?: SpeciesSeed;
   ward?: { ward_id: string; name: string; zone: string | null; area_sq_km: number; canopy_cover_percent: number | null };
 }
 
@@ -33,30 +34,50 @@ export default function TreeDetailPage() {
   const params = useParams();
   const router = useRouter();
   const treeId = typeof params?.id === "string" ? params.id : "";
+  const { trees, wards, species: speciesList, loading: catalogLoading } = useCatalog();
 
-  // Fetch the record from the API (PostgreSQL when DATABASE_URL is set); bundled demo
-  // data renders until the response arrives.
+  // Fetch the record from the API (PostgreSQL when DATABASE_URL is set).
   const [remote, setRemote] = useState<RemoteTree | null>(null);
+  const [remoteLoading, setRemoteLoading] = useState(true);
   useEffect(() => {
     let cancelled = false;
+    setRemoteLoading(true);
     fetch(`/api/trees/${encodeURIComponent(treeId)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data?.success) setRemote(data.tree);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setRemoteLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, [treeId]);
 
-  const mockTree = TREES.find((t) => t.tree_id.toLowerCase() === treeId.toLowerCase()) || TREES[0];
-  const tree: Tree = remote ?? mockTree;
-  const mockWard = WARDS.find((w) => w.ward_id.toLowerCase() === tree.ward_id.toLowerCase()) || WARDS[0];
+  const catalogTree = trees.find((t) => t.tree_id.toLowerCase() === treeId.toLowerCase()) || trees[0];
+  const tree: Tree | undefined = remote ?? catalogTree;
+
+  if (!tree) {
+    return (
+      <DashboardShell>
+        <div className="p-8 max-w-6xl mx-auto text-sm text-muted-foreground">
+          {catalogLoading || remoteLoading ? "Loading…" : "Tree specimen not found."}
+        </div>
+      </DashboardShell>
+    );
+  }
+
+  const catalogWard = wards.find((w) => w.ward_id.toLowerCase() === tree.ward_id.toLowerCase()) || wards[0];
   const ward = remote?.ward
-    ? { ...mockWard, ...remote.ward, ward_number: Number(remote.ward.ward_id.match(/\d+/)?.[0] ?? mockWard.ward_number) }
-    : mockWard;
-  const species = remote?.species ?? SPECIES_SEED.find((s) => s.species_id === tree.species_id) ?? SPECIES_SEED[0];
+    ? {
+        ...(catalogWard ?? {}),
+        ...remote.ward,
+        ward_number: Number(remote.ward.ward_id.match(/\d+/)?.[0] ?? catalogWard?.ward_number ?? 0),
+      }
+    : catalogWard;
+  const species = remote?.species ?? speciesList.find((s) => s.species_id === tree.species_id) ?? speciesList[0];
 
   const estimatedAgeYears = Math.max(1, new Date().getFullYear() - new Date(tree.planted_at).getFullYear());
   const wktGeometry = `SRID=4326;POINT(${tree.longitude.toFixed(6)} ${tree.latitude.toFixed(6)})`;
@@ -149,21 +170,21 @@ export default function TreeDetailPage() {
             <CardContent className="space-y-3 text-sm">
               <div className="flex items-center justify-between py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Binomial Taxon:</span>
-                <span className="font-semibold italic">{species.scientific_name}</span>
+                <span className="font-semibold italic">{species?.scientific_name ?? tree.species_scientific}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Growth Rate:</span>
                 <Badge variant="outline" className="font-mono text-xs font-bold text-slate-800 bg-slate-100 border-slate-300">
-                  {species.growth_rate}
+                  {species?.growth_rate ?? "—"}
                 </Badge>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Typical Lifespan:</span>
-                <span className="font-bold">{species.typical_lifespan_years} years</span>
+                <span className="font-bold">{species ? `${species.typical_lifespan_years} years` : "—"}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Foliage Classification:</span>
-                <span className="font-medium">{species.foliage_type}</span>
+                <span className="font-medium">{species?.foliage_type ?? "—"}</span>
               </div>
               <div className="flex items-center justify-between py-1.5">
                 <span className="text-muted-foreground">Initial Planting Date:</span>
@@ -185,12 +206,12 @@ export default function TreeDetailPage() {
               <div className="flex items-center justify-between py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Designated Ward:</span>
                 <span className="font-bold text-foreground">
-                  {ward.name} (#{ward.ward_number})
+                  {ward ? `${ward.name} (#${ward.ward_number})` : tree.ward_name}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50">
                 <span className="text-muted-foreground">Administrative Zone:</span>
-                <span className="font-medium">{ward.zone} Zone</span>
+                <span className="font-medium">{ward?.zone ? `${ward.zone} Zone` : "—"}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-border/50 font-mono text-xs">
                 <span className="text-muted-foreground">Latitude / Longitude:</span>

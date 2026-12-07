@@ -151,7 +151,18 @@ VALUES
 
   -- Arjuna Tree (Terminalia arjuna)
   (24, 1, 'MODERATE'),
-  (24, 12, 'HIGH')
+  (24, 12, 'HIGH'),
+
+  -- Pongamia (Millettia pinnata): Cercospora leaf spot, Ravenelia rust
+  (17, 8, 'MODERATE'),
+  (17, 9, 'LOW'),
+
+  -- Tamarind (Tamarindus indica): powdery mildew, sooty mould on scale honeydew
+  (14, 4, 'MODERATE'),
+  (14, 6, 'LOW'),
+
+  -- Golden Shower (Cassia fistula): leaf spot
+  (21, 8, 'LOW')
 ON CONFLICT (species_id, disease_id) DO UPDATE SET
   vulnerability_index = EXCLUDED.vulnerability_index;
 

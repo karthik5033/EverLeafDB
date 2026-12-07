@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import L from "leaflet";
-import { TREES, WARDS } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { ContagionHazardCluster, EndangeredTree } from "@/lib/hybrid-queries";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,6 +73,7 @@ export default function ContagionClustersMap({
   const zonesLayerRef = useRef<L.LayerGroup | null>(null);
   const lastCenteredAlertIdRef = useRef<string | null>(null);
 
+  const { trees } = useCatalog();
   const [basemap, setBasemap] = useState<BasemapKey>("satellite");
   const [currentZoom, setCurrentZoom] = useState<number>(15);
 
@@ -243,7 +244,7 @@ export default function ContagionClustersMap({
     if (activeZone) {
       endangeredTrees.forEach((t) => {
         const isSelected = selectedTree?.endangered_tree_id === t.endangered_tree_id;
-        const matchingDbTree = TREES.find((dbT) => dbT.tree_id === t.endangered_tree_id);
+        const matchingDbTree = trees.find((dbT) => dbT.tree_id === t.endangered_tree_id);
 
         let lat = t.latitude || matchingDbTree?.latitude;
         let lng = t.longitude || matchingDbTree?.longitude;
@@ -338,7 +339,7 @@ export default function ContagionClustersMap({
         group.addLayer(treeMarker);
       });
     }
-  }, [hazardZones, activeZone, radiusMeters, endangeredTrees, selectedTree]);
+  }, [hazardZones, activeZone, radiusMeters, endangeredTrees, selectedTree, trees]);
 
   // Helpers
   const handleZoomIn = () => mapInstanceRef.current?.zoomIn();

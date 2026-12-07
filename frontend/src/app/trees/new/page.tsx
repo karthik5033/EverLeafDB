@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
-import { SPECIES_SEED, WARDS, Ward } from "@/lib/db";
+import type { Ward } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import CoordinatePicker from "@/components/CoordinatePicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -23,25 +24,40 @@ import {
 
 export default function NewTreeRegistrationPage() {
   const router = useRouter();
+  const { species, wards, loading: catalogLoading } = useCatalog();
   const [speciesId, setSpeciesId] = useState(1);
   const [heightM, setHeightM] = useState(12.5);
   const [dbhCm, setDbhCm] = useState(45.0);
   const [healthStatus, setHealthStatus] = useState("HEALTHY");
   const [plantedDate, setPlantedDate] = useState("2018-06-15");
-  const [coords, setCoords] = useState<{ latitude: number; longitude: number; detectedWard: Ward }>({
+  const [coords, setCoords] = useState<{ latitude: number; longitude: number; detectedWard: Ward | null }>({
     latitude: 12.9716,
     longitude: 77.5946,
-    detectedWard: WARDS[2]
+    detectedWard: null
   });
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const selectedSpecies = SPECIES_SEED.find((s) => s.species_id === speciesId) || SPECIES_SEED[0];
+  useEffect(() => {
+    if (species.length > 0 && !species.some((s) => s.species_id === speciesId)) {
+      setSpeciesId(species[0].species_id);
+    }
+  }, [species, speciesId]);
+
+  useEffect(() => {
+    if (wards.length > 0 && !coords.detectedWard) {
+      const defaultWard = wards.find((w) => w.ward_id === "ward_03") || wards[2] || wards[0];
+      setCoords((prev) => ({ ...prev, detectedWard: defaultWard }));
+    }
+  }, [wards, coords.detectedWard]);
+
+  const selectedSpecies = species.find((s) => s.species_id === speciesId) || species[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedSpecies || !coords.detectedWard) return;
     setLoading(true);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -132,22 +148,28 @@ export default function NewTreeRegistrationPage() {
                     onChange={(e) => setSpeciesId(Number(e.target.value))}
                     className="w-full bg-background border border-border rounded-xl p-3 text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-400"
                   >
-                    {SPECIES_SEED.map((s) => (
-                      <option key={s.species_id} value={s.species_id}>
-                        {s.common_name} — {s.scientific_name} ({s.growth_rate} growth)
-                      </option>
-                    ))}
+                    {catalogLoading && species.length === 0 ? (
+                      <option value="">Loading…</option>
+                    ) : (
+                      species.map((s) => (
+                        <option key={s.species_id} value={s.species_id}>
+                          {s.common_name} — {s.scientific_name} ({s.growth_rate} growth)
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
                 <div className="p-3 bg-muted/40 rounded-xl border border-border flex items-center justify-between text-xs">
                   <div>
                     <span className="text-muted-foreground">Lifespan Expectancy: </span>
-                    <span className="font-bold text-foreground">{selectedSpecies.typical_lifespan_years} years</span>
+                    <span className="font-bold text-foreground">
+                      {selectedSpecies ? `${selectedSpecies.typical_lifespan_years} years` : "—"}
+                    </span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Foliage Classification: </span>
-                    <span className="font-bold text-foreground">{selectedSpecies.foliage_type}</span>
+                    <span className="font-bold text-foreground">{selectedSpecies?.foliage_type ?? "—"}</span>
                   </div>
                 </div>
               </CardContent>
@@ -260,7 +282,7 @@ export default function NewTreeRegistrationPage() {
                   &nbsp;&nbsp;height_meters, girth_cm, health_status<br/>
                   )<br/>
                   <span className="text-purple-400">VALUES</span> (<br/>
-                  &nbsp;&nbsp;{speciesId}, <span className="text-amber-300">&apos;{coords.detectedWard.ward_id}&apos;</span>,<br/>
+                  &nbsp;&nbsp;{speciesId}, <span className="text-amber-300">&apos;{coords.detectedWard?.ward_id ?? "..."}&apos;</span>,<br/>
                   &nbsp;&nbsp;<span className="text-slate-300">ST_SetSRID</span>(<br/>
                   &nbsp;&nbsp;&nbsp;&nbsp;<span className="text-slate-300">ST_Point</span>({coords.longitude.toFixed(4)}, {coords.latitude.toFixed(4)}),<br/>
                   &nbsp;&nbsp;&nbsp;&nbsp;4326<br/>
@@ -272,7 +294,7 @@ export default function NewTreeRegistrationPage() {
                 <div className="space-y-1.5 pt-2 text-[11px] text-muted-foreground">
                   <div className="flex items-center justify-between">
                     <span>Target Ward:</span>
-                    <span className="font-bold text-foreground">{coords.detectedWard.name}</span>
+                    <span className="font-bold text-foreground">{coords.detectedWard?.name ?? "Loading…"}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Index Accelerated:</span>
@@ -287,7 +309,7 @@ export default function NewTreeRegistrationPage() {
               <CardFooter className="flex flex-col gap-2">
                 <Button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !selectedSpecies || !coords.detectedWard}
                   className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold h-11"
                 >
                   {loading ? "Persisting to PostgreSQL..." : "Commit Tree to Database"}

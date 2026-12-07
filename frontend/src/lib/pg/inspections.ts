@@ -1,7 +1,8 @@
 // Field inspections and their photos against PostgreSQL.
 // Rows come back in the in-memory engine's Inspection shape (src/lib/db.ts) so pages need no changes.
 import type { Inspection } from "@/lib/db";
-import { query, withAppSession, type AppSessionContext } from "./pool";
+import { query, toVectorLiteral, withAppSession, type AppSessionContext } from "./pool";
+import { extractVisualEmbedding } from "@/lib/embedding";
 import { isUuid, tagFromTreeRef, treeCodeFromTag, wardIdFromCode } from "./ids";
 import { blobIdFromUrl, imageUrl, importBundledImage } from "./images";
 
@@ -110,8 +111,8 @@ function isBundledPhotoPath(p: string) {
 /**
  * Inserts an inspection, and its photo when one is given, in one transaction.
  * trg_inspections_update_last_inspected (sql/06) then refreshes the tree's last_inspected_at,
- * condition_score and health status. The photo is stored with image_embedding = NULL (pending)
- * because no real CLIP model is configured, so the risk-detection trigger skips it for now.
+ * condition_score and health status. The photo is embedded before insert, so the risk-detection
+ * trigger (sql/07) can raise a CRITICAL alert in the same transaction.
  */
 export async function createInspection(input: NewInspectionInput, session: AppSessionContext) {
   const score = Number(input.conditionScore);
@@ -153,6 +154,7 @@ export async function createInspection(input: NewInspectionInput, session: AppSe
       [t.tree_id, session.userId, score, input.notes?.trim() || null]
     );
     const inspectionId = ins.rows[0].inspection_id;
+    let embeddingError: string | null = null;
 
     if (photo) {
       // The photo's bytes must already be (or now be put) in image_blobs.
@@ -167,12 +169,37 @@ export async function createInspection(input: NewInspectionInput, session: AppSe
           throw new InspectionInputError(`Sample photo '${photo}' does not exist.`, 404);
         }
       }
+      // Embed now so the photo is searchable and trg_inspection_images_risk_detection checks it
+      // on INSERT. A photo already on file reuses its vector. If embedding fails the photo is still
+      // saved, with a NULL vector (pending) for scripts/embed-inspection-images.mjs to fill later.
+      const known = await client.query<{ v: string; m: string | null }>(
+        `SELECT image_embedding::text AS v, embedding_model AS m FROM inspection_images
+          WHERE blob_id = $1 AND image_embedding IS NOT NULL LIMIT 1`,
+        [blobId]
+      );
+      let vector = known.rows[0]?.v ?? null;
+      let model = known.rows[0]?.m ?? null;
+      if (!vector) {
+        const bytes = await client.query<{ content: Buffer }>("SELECT content FROM image_blobs WHERE blob_id = $1", [blobId]);
+        const emb = await extractVisualEmbedding(bytes.rows[0].content);
+        if (emb.available && emb.embedding) {
+          vector = toVectorLiteral(emb.embedding);
+          model = emb.model ?? emb.source;
+        } else {
+          embeddingError = emb.reason ?? "Embedding failed.";
+        }
+      }
       await client.query(
-        `INSERT INTO inspection_images (inspection_id, file_path, body_part, image_embedding, blob_id)
-         VALUES ($1, $2, $3::organ_body_part, NULL, $4)`,
-        [inspectionId, imageUrl(blobId), organ, blobId]
+        `INSERT INTO inspection_images (inspection_id, file_path, body_part, image_embedding, embedding_model, blob_id)
+         VALUES ($1, $2, $3::organ_body_part, $4::vector, $5, $6)`,
+        [inspectionId, imageUrl(blobId), organ, vector, model, blobId]
       );
     }
+
+    const raised = await client.query<{ alert_id: string; reason: string; similarity_score: string; severity: string }>(
+      `SELECT alert_id, reason, similarity_score::text, severity::text FROM alerts WHERE inspection_id = $1 LIMIT 1`,
+      [inspectionId]
+    );
 
     const row = await client.query<InspectionRow>(`${INSPECTION_SELECT} WHERE i.inspection_id = $1`, [inspectionId]);
     const after = await client.query<{ health_status: string; condition_score: number; last_inspected_at: Date }>(
@@ -182,6 +209,15 @@ export async function createInspection(input: NewInspectionInput, session: AppSe
     return {
       inspection: toInspection(row.rows[0]),
       tree: { ...after.rows[0], last_inspected_at: new Date(after.rows[0].last_inspected_at).toISOString() },
+      // Shape the new-inspection page's alert card reads.
+      alert: raised.rows[0]
+        ? {
+            ...raised.rows[0],
+            cosine_similarity: Number(raised.rows[0].similarity_score),
+            detected_disease: raised.rows[0].reason.replace(/^Vector match: /, ""),
+          }
+        : null,
+      embeddingError,
     };
   });
 }

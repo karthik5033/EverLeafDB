@@ -1,4 +1,5 @@
 // EverLeafDB Mock Database Engine with Spatial PostGIS & pgvector HNSW Simulation
+import { WARD_BOUNDARIES } from "./ward-boundaries";
 
 export interface Tree {
   tree_id: string;
@@ -123,7 +124,7 @@ export interface WorkOrder {
 // -------------------------------------------------------------
 // Seed Data: 10 Key Bangalore Municipal Wards (PostGIS Polygons)
 // -------------------------------------------------------------
-export const WARDS: Ward[] = [
+const WARD_META: Ward[] = [
   {
     ward_id: "ward_01",
     ward_number: 1,
@@ -305,6 +306,19 @@ export const WARDS: Ward[] = [
     ]
   }
 ];
+
+// Real KGIS boundary, name and area replace the placeholder rectangles above.
+const ringAreaSqKm = (ring: [number, number][]) =>
+  Math.abs(ring.reduce((sum, [x1, y1], i) => {
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    return sum + (x1 * y2 - x2 * y1);
+  }, 0) / 2) * 110.6 * 108.6;
+export const WARDS: Ward[] = WARD_META.map((w) => {
+  const real = WARD_BOUNDARIES[w.ward_number];
+  return real
+    ? { ...w, name: real.name, polygon: real.polygon, centroid: real.centroid, area_sq_km: Math.round(ringAreaSqKm(real.polygon) * 100) / 100 }
+    : w;
+});
 
 // -------------------------------------------------------------
 // Seed Data: Pathological Diseases Repository

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LandingHero } from "@/components/LandingHero";
 import { InteractiveVelocityChart } from "@/components/InteractiveVelocityChart";
 import { Geofence3DViewer } from "@/components/Geofence3DViewer";
+import { useCatalog } from "@/lib/use-catalog";
 import {
   Menu,
   Search,
@@ -46,6 +47,7 @@ const GithubIcon = ({ className }: { className?: string }) => (
 );
 
 export default function Home() {
+  const { wards } = useCatalog();
   const [activeStep, setActiveStep] = useState(0);
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -130,7 +132,7 @@ export default function Home() {
           </div>
           <div className="lg:px-6">
             <div className="text-xs text-slate-500">Municipal Wards</div>
-            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">198</div>
+            <div className="text-2xl font-semibold text-slate-950 mt-1 tabular-nums">{wards.length}</div>
             <div className="text-xs text-slate-400 mt-1">PostGIS SRID 4326 polygons</div>
           </div>
           <div className="lg:px-6">
@@ -1388,7 +1390,7 @@ export default function Home() {
                 nodes: "3-Node HA Patroni Cluster + PgBouncer",
                 specs: "3-Node HA Cluster with connection pooling & automated failover (16 vCPU, 64GB RAM)",
                 index: "B-Tree Composite + PostGIS GiST + pgvector HNSW (m=16, ef=64)",
-                isolation: "198 Municipal Wards Row-Level Security (RLS)",
+                isolation: "Municipal Wards Row-Level Security (RLS)",
                 latency: "< 7.2ms p95 scan",
                 command: "helm install everleafdb-cluster ./charts/everleafdb --set replicaCount=3,pgvector.hnsw.m=16"
               },

@@ -297,7 +297,7 @@ export default function ConsolePage() {
         </div>
 
         {/* Console Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left Presets Sidebar (4 cols) */}
           <div className="lg:col-span-4 flex flex-col gap-4">
             <div className="bg-white/75 backdrop-blur-sm p-4 rounded-2xl border border-white/90">
@@ -328,7 +328,7 @@ export default function ConsolePage() {
               </div>
 
               {/* Presets List */}
-              <div className="space-y-2 max-h-[460px] overflow-y-auto custom-scrollbar pr-1">
+              <div className="space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-1">
                 {filteredPresets.map((preset) => {
                   const isSelected = selectedPreset.id === preset.id;
                   return (
@@ -356,7 +356,7 @@ export default function ConsolePage() {
           </div>
 
           {/* Right Editor & Results (8 cols) */}
-          <div className="lg:col-span-8 flex flex-col gap-4">
+          <div className="lg:col-span-8 flex flex-col gap-4 min-h-0">
             {/* Ask in plain English (Gemini -> read-only SQL) */}
             <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-white/90 p-4 flex flex-col gap-3">
               <form
@@ -418,7 +418,7 @@ export default function ConsolePage() {
             </div>
 
             {/* SQL Textarea (Light Ice-Blue Editor) */}
-            <div className="bg-white/85 backdrop-blur-sm text-slate-800 rounded-2xl border border-white/90 overflow-hidden flex flex-col">
+            <div className="bg-white/85 backdrop-blur-sm text-slate-800 rounded-2xl border border-white/90 overflow-hidden flex flex-col flex-1">
               <div className="bg-[#eaf3f5]/80 px-4 py-2.5 border-b border-[#dce8eb] flex items-center justify-between text-xs font-mono">
                 <span className="flex items-center gap-2 text-slate-700">
                   <Terminal className="w-3.5 h-3.5 text-[#1e3a42]" />
@@ -438,64 +438,65 @@ export default function ConsolePage() {
                 onChange={(e) => setQueryText(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={7}
-                className="w-full bg-transparent p-4 font-mono text-xs text-slate-800 outline-none resize-none leading-relaxed selection:bg-[#d3e6e9] h-[185px] custom-scrollbar"
+                className="w-full bg-transparent p-4 font-mono text-xs text-slate-800 outline-none resize-none leading-relaxed selection:bg-[#d3e6e9] flex-1 min-h-[185px] custom-scrollbar"
                 placeholder="Enter SQL, PostGIS, or pgvector query..."
               />
             </div>
 
-            {/* Results Panel */}
-            <div className="bg-white rounded-2xl border border-[#dce8eb] overflow-hidden flex flex-col">
-              <div className="border-b border-[#e5eef0] bg-[#f4f8f9] px-4 py-2.5 flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-900">
-                  Query Results {results?.row_count !== undefined && `(${results.row_count})`}
-                </span>
-                {results?.elapsed_ms !== undefined && (
-                  <span className="text-[11px] font-mono text-slate-500">
-                    {results.elapsed_ms}ms
-                  </span>
-                )}
-              </div>
+          </div>
+        </div>
 
-              <div className="p-4 flex-1">
-                {!results ? (
-                  <div className="py-12 flex flex-col items-center justify-center text-slate-400 text-xs">
-                    <Terminal className="w-7 h-7 mb-2 opacity-30" />
-                    Click &ldquo;Run Query&rdquo; or choose a preset to view results.
-                  </div>
-                ) : results.error ? (
-                  <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 font-mono text-xs flex items-start gap-3">
-                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <div className="font-semibold text-red-950">Query Error</div>
-                      <div className="text-red-800 text-[11px] leading-relaxed">{results.error}</div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto max-h-[320px] overflow-y-auto custom-scrollbar rounded-xl border border-[#e5eef0]">
-                    <table className="w-full text-left border-collapse font-mono text-xs">
-                      <thead className="sticky top-0 z-10 bg-[#f4f8f9] border-b border-[#e5eef0]">
-                        <tr className="text-[11px] text-slate-600">
-                          {results.columns?.map((col: string) => (
-                            <th key={col} className="p-2.5 font-semibold uppercase tracking-wider">{col}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#eef5f7] text-[11px]">
-                        {results.rows?.map((row: any, idx: number) => (
-                          <tr key={idx} className="hover:bg-[#f4f8f9]/60 transition-colors">
-                            {results.columns?.map((col: string) => (
-                              <td key={col} className="p-2.5 text-slate-800">
-                                {row[col]}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+        {/* Results Panel */}
+        <div className="bg-white rounded-2xl border border-[#dce8eb] overflow-hidden flex flex-col">
+          <div className="border-b border-[#e5eef0] bg-[#f4f8f9] px-4 py-2.5 flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-900">
+              Query Results {results?.row_count !== undefined && `(${results.row_count})`}
+            </span>
+            {results?.elapsed_ms !== undefined && (
+              <span className="text-[11px] font-mono text-slate-500">
+                {results.elapsed_ms}ms
+              </span>
+            )}
+          </div>
+
+          <div className="p-4 flex-1">
+            {!results ? (
+              <div className="py-12 flex flex-col items-center justify-center text-slate-400 text-xs">
+                <Terminal className="w-7 h-7 mb-2 opacity-30" />
+                Click &ldquo;Run Query&rdquo; or choose a preset to view results.
               </div>
-            </div>
+            ) : results.error ? (
+              <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 font-mono text-xs flex items-start gap-3">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-semibold text-red-950">Query Error</div>
+                  <div className="text-red-800 text-[11px] leading-relaxed">{results.error}</div>
+                </div>
+              </div>
+            ) : (
+              <div className="overflow-x-auto max-h-[520px] overflow-y-auto custom-scrollbar rounded-xl border border-[#e5eef0]">
+                <table className="w-full text-left border-collapse font-mono text-xs">
+                  <thead className="sticky top-0 z-10 bg-[#f4f8f9] border-b border-[#e5eef0]">
+                    <tr className="text-[11px] text-slate-600">
+                      {results.columns?.map((col: string) => (
+                        <th key={col} className="p-2.5 font-semibold uppercase tracking-wider">{col}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#eef5f7] text-[11px]">
+                    {results.rows?.map((row: any, idx: number) => (
+                      <tr key={idx} className="hover:bg-[#f4f8f9]/60 transition-colors">
+                        {results.columns?.map((col: string) => (
+                          <td key={col} className="p-2.5 text-slate-800">
+                            {row[col]}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       </div>

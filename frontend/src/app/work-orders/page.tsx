@@ -380,8 +380,8 @@ export default function WorkOrdersKanbanPage() {
                         <div className="flex items-start justify-between gap-1.5">
                           <div className="space-y-1 flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-xs font-bold text-foreground">
-                                {item.order_id}
+                              <span className="font-mono text-xs font-bold text-foreground whitespace-nowrap" title={item.order_id}>
+                                WO-{item.order_id.slice(0, 8).toUpperCase()}
                               </span>
                               {getPriorityBadge(item.priority)}
                             </div>

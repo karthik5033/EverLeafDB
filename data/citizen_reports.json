@@ -1,5 +1,66 @@
 [
   {
+    "report_id": "cr-mx8kja1x-qqha",
+    "tracking_code": "CR-2026-7353",
+    "reporter_name": "Anonymous Citizen",
+    "latitude": 12.923291,
+    "longitude": 77.501201,
+    "ward_id": 160,
+    "ward_name": "Rajarajeshwari Nagar (Pattanagere)",
+    "ward_zone": "RR Nagar",
+    "address_landmark": "RV Univ Road, Pattanagere, Bengaluru, 560059",
+    "hazard_category": "FALLING_BRANCH",
+    "urgency_level": "MODERATE",
+    "description": "jgihojojohiguyfufuygiughipipuf",
+    "photo_url": "/api/images/e68cf468-59b9-4840-a814-e5ba6a9d4232",
+    "status": "PENDING_TRIAGE",
+    "created_at": "2026-12-04T05:54:08.421Z",
+    "resolved_at": null,
+    "elapsed_hours": 0,
+    "is_sla_breached": false
+  },
+  {
+    "report_id": "cr-mx8eanqc-3yrj",
+    "tracking_code": "CR-2026-5805",
+    "reporter_name": "Anonymous Citizen",
+    "latitude": 12.923227,
+    "longitude": 77.505411,
+    "ward_id": 160,
+    "ward_name": "Rajarajeshwari Nagar (Pattanagere)",
+    "ward_zone": "RR Nagar",
+    "address_landmark": "Pattanagere, Bengaluru, 560098",
+    "hazard_category": "FALLING_BRANCH",
+    "urgency_level": "MODERATE",
+    "description": "jfghrth fdbdfndgd fdfbdfbadfndsgndsn",
+    "photo_url": "/api/images/ea013b57-e001-4a40-8bf0-485b1a969f4a",
+    "status": "PENDING_TRIAGE",
+    "supervisor_notes": "",
+    "created_at": "2026-12-04T02:59:28.548Z",
+    "resolved_at": null,
+    "elapsed_hours": 0.5,
+    "is_sla_breached": false
+  },
+  {
+    "report_id": "cr-mx8e4fwr-ax67",
+    "tracking_code": "CR-2026-3095",
+    "reporter_name": "Anonymous Citizen",
+    "latitude": 12.9238,
+    "longitude": 77.4996,
+    "ward_id": 160,
+    "ward_name": "Rajarajeshwari Nagar (Pattanagere)",
+    "ward_zone": "RR Nagar",
+    "address_landmark": "RVCE test",
+    "hazard_category": "OTHER",
+    "urgency_level": "LOW",
+    "description": "Claude e2e test: banyan photo evidence",
+    "photo_url": "/api/images/ea013b57-e001-4a40-8bf0-485b1a969f4a",
+    "status": "PENDING_TRIAGE",
+    "created_at": "2026-12-04T02:54:38.475Z",
+    "resolved_at": null,
+    "elapsed_hours": 0.6,
+    "is_sla_breached": false
+  },
+  {
     "report_id": "cr-mx730yn8-tnps",
     "tracking_code": "CR-2026-5162",
     "reporter_name": "Anonymous Citizen",
@@ -16,7 +77,7 @@
     "status": "PENDING_TRIAGE",
     "created_at": "2026-12-03T04:56:14.180Z",
     "resolved_at": null,
-    "elapsed_hours": 0,
+    "elapsed_hours": 22.5,
     "is_sla_breached": false
   },
   {
@@ -36,7 +97,7 @@
     "status": "PENDING_TRIAGE",
     "created_at": "2026-12-03T04:32:31.373Z",
     "resolved_at": null,
-    "elapsed_hours": 0.2,
+    "elapsed_hours": 22.9,
     "is_sla_breached": false
   },
   {
@@ -59,7 +120,7 @@
     "supervisor_notes": "Dispatched Field Inspector team 01 for site perimeter cordoning and hydraulic cherry picker assessment.",
     "created_at": "2026-12-02T14:32:31.367Z",
     "resolved_at": null,
-    "elapsed_hours": 14.2,
+    "elapsed_hours": 36.9,
     "is_sla_breached": false
   },
   {
@@ -81,7 +142,7 @@
     "status": "PENDING_TRIAGE",
     "created_at": "2026-12-01T20:32:31.367Z",
     "resolved_at": null,
-    "elapsed_hours": 32.2,
+    "elapsed_hours": 54.9,
     "is_sla_breached": true
   },
   {
@@ -104,7 +165,7 @@
     "supervisor_notes": "Emergency utility work order issued (WO-2025-089) with BESCOM power shutdown coordination.",
     "created_at": "2026-12-02T22:32:31.367Z",
     "resolved_at": null,
-    "elapsed_hours": 6.2,
+    "elapsed_hours": 28.9,
     "is_sla_breached": false
   },
   {

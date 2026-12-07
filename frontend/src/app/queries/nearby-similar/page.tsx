@@ -4,7 +4,8 @@ import React, { useState, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
-import { TREES, SPECIES_SEED, Tree } from "@/lib/db";
+import type { Tree } from "@/lib/db";
+import { useCatalog } from "@/lib/use-catalog";
 import { NearbySimilarResult, HybridQuery1Response } from "@/lib/hybrid-queries";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,15 +39,22 @@ const NearbySimilarMap = dynamic(() => import("@/components/NearbySimilarMap"), 
 });
 
 export default function NearbySimilarQueryPage() {
+  const { trees, loading: catalogLoading } = useCatalog();
   const [selectedTreeId, setSelectedTreeId] = useState<string>("tree_1084");
   const [radiusMeters, setRadiusMeters] = useState<number>(500);
   const [loading, setLoading] = useState<boolean>(false);
   const [queryData, setQueryData] = useState<HybridQuery1Response | null>(null);
   const [selectedResult, setSelectedResult] = useState<NearbySimilarResult | null>(null);
 
+  useEffect(() => {
+    if (trees.length > 0 && !trees.some((t) => t.tree_id === selectedTreeId || (t as any).id === selectedTreeId)) {
+      setSelectedTreeId(trees[0].tree_id);
+    }
+  }, [trees, selectedTreeId]);
+
   const selectedTree = useMemo(() => {
-    return TREES.find((t) => t.tree_id === selectedTreeId || (t as any).id === selectedTreeId) || TREES[0];
-  }, [selectedTreeId]);
+    return trees.find((t) => t.tree_id === selectedTreeId || (t as any).id === selectedTreeId) || trees[0];
+  }, [trees, selectedTreeId]);
 
   const fetchNearbySimilar = async (treeId: string, radius: number) => {
     setLoading(true);
@@ -78,7 +86,9 @@ export default function NearbySimilarQueryPage() {
 
   // Scaled coordinates for SVG mini-map rendering
   const mapCenter = useMemo(() => {
-    return { lat: selectedTree.latitude, lng: selectedTree.longitude };
+    return selectedTree
+      ? { lat: selectedTree.latitude, lng: selectedTree.longitude }
+      : { lat: 12.9716, lng: 77.5946 };
   }, [selectedTree]);
 
   return (
@@ -117,7 +127,7 @@ export default function NearbySimilarQueryPage() {
                   Query 1 Parameters
                 </span>
                 <span className="text-[11px] font-mono text-slate-700 font-bold">
-                  {selectedTree.species_common}
+                  {selectedTree?.species_common ?? (catalogLoading ? "Loading…" : "—")}
                 </span>
               </div>
 
@@ -129,11 +139,15 @@ export default function NearbySimilarQueryPage() {
                   onChange={(e) => setSelectedTreeId(e.target.value)}
                   className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-medium focus:ring-2 focus:ring-slate-400"
                 >
-                  {TREES.slice(0, 8).map((t) => (
-                    <option key={t.tree_id || (t as any).id} value={t.tree_id || (t as any).id}>
-                      {t.tag_number} — {t.species_common} ({t.ward_name})
-                    </option>
-                  ))}
+                  {trees.length === 0 ? (
+                    <option value="">{catalogLoading ? "Loading…" : "No trees available"}</option>
+                  ) : (
+                    trees.slice(0, 8).map((t) => (
+                      <option key={t.tree_id || (t as any).id} value={t.tree_id || (t as any).id}>
+                        {t.tag_number} — {t.species_common} ({t.ward_name})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 
@@ -173,7 +187,7 @@ export default function NearbySimilarQueryPage() {
                 <div className="flex justify-between text-muted-foreground">
                   <span>Target Coordinates:</span>
                   <span className="text-foreground font-bold">
-                    {selectedTree.latitude.toFixed(4)}, {selectedTree.longitude.toFixed(4)}
+                    {selectedTree ? `${selectedTree.latitude.toFixed(4)}, ${selectedTree.longitude.toFixed(4)}` : "—"}
                   </span>
                 </div>
               </div>
@@ -215,13 +229,19 @@ export default function NearbySimilarQueryPage() {
           {/* Right Column: Interactive Spatial Buffer Map & Results (7 cols) */}
           <div className="lg:col-span-7 space-y-5">
             {/* Production Leaflet GIS Map with Real Satellite/Dark/Street Tiles */}
-            <NearbySimilarMap
-              targetTree={selectedTree}
-              radiusMeters={radiusMeters}
-              results={queryData?.results || []}
-              selectedResult={selectedResult}
-              onSelectResult={setSelectedResult}
-            />
+            {selectedTree ? (
+              <NearbySimilarMap
+                targetTree={selectedTree}
+                radiusMeters={radiusMeters}
+                results={queryData?.results || []}
+                selectedResult={selectedResult}
+                onSelectResult={setSelectedResult}
+              />
+            ) : (
+              <div className="w-full h-[420px] rounded-xl flex items-center justify-center bg-slate-950 text-slate-300 border border-slate-800 text-xs font-mono">
+                Loading…
+              </div>
+            )}
 
             {/* Selected Specimen Preview Card */}
             {selectedResult && (

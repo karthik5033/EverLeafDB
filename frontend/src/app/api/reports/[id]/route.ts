@@ -9,6 +9,7 @@ import {
   persistCitizenReports
 } from "@/lib/citizen-reports-persistence";
 import { isPostgresEnabled, query } from "@/lib/pg/pool";
+import { updateReportStatusPg } from "@/lib/pg/reports";
 
 export async function PATCH(
   request: NextRequest,
@@ -34,6 +35,16 @@ export async function PATCH(
         },
         { status: 400 }
       );
+    }
+
+    if (isPostgresEnabled()) {
+      const report = await updateReportStatusPg(id, status, supervisor_notes, { userId: auth.userId, role: auth.role, wardId: auth.wardId });
+      return NextResponse.json({
+        success: true,
+        message: `Citizen report ${report.tracking_code} updated to status '${status}'.`,
+        report,
+        db_persisted: true
+      });
     }
 
     const updated = updateCitizenReportStatus(

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -36,8 +36,7 @@ import {
 import {
   CitizenHazardCategory,
   CitizenUrgencyLevel,
-  CitizenReport,
-  assignWardBySpatialLocation
+  CitizenReport
 } from "@/lib/citizen-reporting";
 import { CitizenShell } from "@/components/CitizenShell";
 
@@ -49,15 +48,6 @@ const HAZARD_CATEGORIES: { id: CitizenHazardCategory; label: string; desc: strin
   { id: "OVERHANGING_POWERLINE", label: "Overhanging Powerlines", desc: "Live high-voltage electric distribution line touching tree limbs." },
   { id: "DEAD_TREE_HAZARD", label: "Standing Dead Tree Hazard", desc: "Completely desiccant or severely leaning tree with imminent collapse hazard." },
   { id: "OTHER", label: "Other Community Hazard", desc: "General pathological decline or municipal obstruction." }
-];
-
-const WARD_PRESETS = [
-  { label: "Central (Cubbon Park)", lat: 12.9735, lng: 77.6015 },
-  { label: "Lalbagh Botanical", lat: 12.9512, lng: 77.5845 },
-  { label: "Indiranagar (12th Main)", lat: 12.9782, lng: 77.6385 },
-  { label: "Koramangala (80 Feet Rd)", lat: 12.9348, lng: 77.6212 },
-  { label: "Jayanagar 4th Block", lat: 12.9298, lng: 77.5828 },
-  { label: "Pattanagere (RVCE)", lat: 12.9238, lng: 77.4996 }
 ];
 
 export default function CitizenReportingPage() {
@@ -80,9 +70,46 @@ export default function CitizenReportingPage() {
   const [uploadInfo, setUploadInfo] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Gemini reads the stored photo and suggests category, urgency and description; the citizen can edit all of them.
+  const [aiNote, setAiNote] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const lastAiDescription = useRef("");
+
+  const analyzePhoto = async (url: string) => {
+    setIsAnalyzing(true);
+    setAiNote(null);
+    try {
+      const res = await fetch("/api/reports/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photo_url: url }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setAiNote({ tone: "warn", text: `Automatic fill unavailable: ${data.error || "analysis failed"}. Please fill the fields yourself.` });
+        return;
+      }
+      const a = data.analysis;
+      if (!a.shows_tree) {
+        setAiNote({ tone: "warn", text: `Gemini could not see a tree in this photo, so nothing was filled. ${a.description}` });
+        return;
+      }
+      setHazardCategory(a.hazard_category);
+      setUrgencyLevel(a.urgency_level);
+      const text = a.species ? `${a.species}: ${a.description}` : a.description;
+      // Never overwrite something the citizen typed themselves.
+      setDescription((current) => (!current.trim() || current === lastAiDescription.current ? text : current));
+      lastAiDescription.current = text;
+      setAiNote({ tone: "ok", text: `Filled by Gemini from your photo (${a.confidence.toLowerCase()} confidence). Please check and correct anything that is wrong.` });
+    } catch {
+      setAiNote({ tone: "warn", text: "Automatic fill unavailable. Please fill the fields yourself." });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   // Sends a file (multipart) or a link (JSON) to be stored in PostgreSQL; returns the stored URL or null.
-  const uploadEvidence = async (input: File | string): Promise<string | null> => {
+  const uploadEvidence = async (input: File | string, analyze = true): Promise<string | null> => {
     setIsUploadingImage(true);
     setUploadError(null);
     try {
@@ -104,6 +131,7 @@ export default function CitizenReportingPage() {
       setUploadInfo(
         `Stored in PostgreSQL image_blobs · ${data.mime_type} · ${data.size_kb} KB${data.deduplicated ? " · identical image already stored, reused" : ""}`
       );
+      if (analyze) void analyzePhoto(data.url);
       return data.url as string;
     } catch {
       setUploadError("Failed to upload image.");
@@ -119,6 +147,7 @@ export default function CitizenReportingPage() {
     setUploadInfo(null);
     setUploadError(null);
     setLinkPreviewFailed(false);
+    setAiNote(null);
   };
 
   // Geo status
@@ -130,13 +159,7 @@ export default function CitizenReportingPage() {
     ward_zone: string;
     is_exact_match: boolean;
     distance_km: number;
-  }>({
-    ward_id: 1,
-    ward_name: "Central Business District",
-    ward_zone: "Central",
-    is_exact_match: true,
-    distance_km: 0
-  });
+  } | null>(null);
 
   // Submission result
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -150,12 +173,29 @@ export default function CitizenReportingPage() {
   const [triageFilterStatus, setTriageFilterStatus] = useState("ALL");
   const [actioningId, setActioningId] = useState<string | null>(null);
 
-  // Recalculate spatial ward assignment whenever coordinates change
+  // Ask PostGIS (fn_detect_ward_for_coordinate) for the ward whenever coordinates settle
   useEffect(() => {
-    if (!isNaN(latitude) && !isNaN(longitude)) {
-      const ward = assignWardBySpatialLocation(latitude, longitude);
-      setAssignedWard(ward);
-    }
+    if (isNaN(latitude) || isNaN(longitude)) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/wards?lat=${latitude}&lng=${longitude}`, { signal: ctrl.signal });
+        const data = await res.json();
+        if (!data.success) return setAssignedWard(null);
+        const w = data.matched_ward;
+        const edge = w.distance_to_boundary_meters ?? 0;
+        setAssignedWard({
+          ward_id: w.ward_number, // KGIS ward number; w.ward_id is the internal "ward_01" key
+          ward_name: w.name,
+          ward_zone: w.zone,
+          is_exact_match: edge === 0,
+          distance_km: Math.round(edge / 100) / 10
+        });
+      } catch {
+        if (!ctrl.signal.aborted) setAssignedWard(null);
+      }
+    }, 400);
+    return () => { clearTimeout(t); ctrl.abort(); };
   }, [latitude, longitude]);
 
   // Load triage reports
@@ -183,7 +223,7 @@ export default function CitizenReportingPage() {
   // Live browser geolocation, then reverse-geocode via /api/geocode for the landmark field
   const handleDetectLocation = () => {
     if (!("geolocation" in navigator)) {
-      setGeoStatus("This browser does not support location access. Use a preset or address lookup.");
+      setGeoStatus("This browser does not support location access. Enter coordinates or use address lookup.");
       return;
     }
     setIsLocating(true);
@@ -209,10 +249,10 @@ export default function CitizenReportingPage() {
       (err) => {
         setGeoStatus(
           err.code === err.PERMISSION_DENIED
-            ? "Location permission denied. Allow it in your browser, or use a preset / address lookup."
+            ? "Location permission denied. Allow it in your browser, or use address lookup."
             : err.code === err.TIMEOUT
               ? "Location request timed out. Try again or use address lookup."
-              : "Could not determine your location. Use a preset or address lookup."
+              : "Could not determine your location. Enter coordinates or use address lookup."
         );
         setIsLocating(false);
       },
@@ -264,7 +304,7 @@ export default function CitizenReportingPage() {
     try {
       let storedPhotoUrl = photoUrl;
       if (!storedPhotoUrl && imageLink.trim()) {
-        storedPhotoUrl = (await uploadEvidence(imageLink.trim())) || "";
+        storedPhotoUrl = (await uploadEvidence(imageLink.trim(), false)) || "";
         if (!storedPhotoUrl) throw new Error("The image link could not be stored. Fix the link or remove it, then submit again.");
       }
       const res = await fetch("/api/reports", {
@@ -452,220 +492,15 @@ export default function CitizenReportingPage() {
                 </div>
               )}
 
-              {/* Spatial Location Card */}
-              <Card className="border-slate-200 shadow-sm">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle className="text-lg flex items-center gap-2 text-slate-900">
-                        <MapPin className="w-5 h-5 text-slate-700" />
-                        1. Hazard Location & Spatial Ward Routing
-                      </CardTitle>
-                      <CardDescription className="text-xs text-slate-500">
-                        Coordinates are analyzed via PostGIS ST_Contains to route directly to the local ward office.
-                      </CardDescription>
-                    </div>
-                    <Badge variant="outline" className="border-[#dce8eb] bg-[#f4f8f9] text-slate-800 font-mono text-xs whitespace-nowrap">
-                      {assignedWard.is_exact_match
-                        ? `Ward ${assignedWard.ward_id}: ${assignedWard.ward_name} (${assignedWard.ward_zone})`
-                        : `Nearest Ward: #${assignedWard.ward_id} ${assignedWard.ward_name} (${assignedWard.distance_km} km)`}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Quick Preset Buttons */}
-                  <div>
-                    <label className="text-xs font-medium text-slate-700 block mb-1.5">
-                      Quick Bangalore Coordinate Presets:
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {WARD_PRESETS.map((preset) => (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() => {
-                            setLatitude(preset.lat);
-                            setLongitude(preset.lng);
-                            setAddressLandmark(preset.label);
-                          }}
-                          className={`px-2.5 py-1 text-xs rounded-md border transition-all ${
-                            latitude === preset.lat && longitude === preset.lng
-                              ? "bg-slate-900 text-white border-slate-900 font-medium shadow-sm"
-                              : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={handleDetectLocation}
-                        disabled={isLocating}
-                        className="text-xs h-7 gap-1 rounded-full"
-                      >
-                        <Compass className={`w-3.5 h-3.5 ${isLocating ? "animate-spin" : ""}`} />
-                        {isLocating ? "Detecting GPS..." : "Detect Current GPS"}
-                      </Button>
-                    </div>
-                    {geoStatus && (
-                      <p className="text-xs text-slate-500 mt-2">{geoStatus}</p>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label className="text-xs font-medium text-slate-700 block mb-1">
-                        Latitude (EPSG:4326)
-                      </label>
-                      <Input
-                        type="number"
-                        step="any"
-                        value={latitude}
-                        onChange={(e) => setLatitude(parseFloat(e.target.value) || 0)}
-                        required
-                        className="font-mono text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-slate-700 block mb-1">
-                        Longitude (EPSG:4326)
-                      </label>
-                      <Input
-                        type="number"
-                        step="any"
-                        value={longitude}
-                        onChange={(e) => setLongitude(parseFloat(e.target.value) || 0)}
-                        required
-                        className="font-mono text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-slate-700 block mb-1">
-                        Nearest Street Address / Landmark *
-                      </label>
-                      <div className="flex gap-1.5">
-                        <Input
-                          placeholder="e.g., Pattanagere, Bengaluru"
-                          value={addressLandmark}
-                          onChange={(e) => setAddressLandmark(e.target.value)}
-                          required
-                          className="text-sm"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={handleLookupAddress}
-                          disabled={isLocating}
-                          title="Fetch latitude & longitude for this address"
-                          className="shrink-0 h-9 px-2.5 text-xs"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Hazard Classification Card */}
-              <Card className="border-slate-200 shadow-sm">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg flex items-center gap-2 text-slate-900">
-                    <AlertTriangle className="w-5 h-5 text-amber-500" />
-                    2. Hazard Type & Severity Assessment
-                  </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
-                    Select the physiological or structural threat observed to trigger appropriate inspection protocol.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {HAZARD_CATEGORIES.map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setHazardCategory(cat.id)}
-                        className={`p-3 rounded-xl border text-left transition-all ${
-                          hazardCategory === cat.id
-                            ? "border-slate-900 bg-slate-100 ring-1 ring-slate-900"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="font-semibold text-xs text-slate-900 mb-1 flex items-center justify-between">
-                          <span>{cat.label}</span>
-                          {hazardCategory === cat.id && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-slate-900" />
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">{cat.desc}</p>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Urgency Selector */}
-                  <div className="pt-2">
-                    <label className="text-xs font-medium text-slate-700 block mb-1.5">
-                      Estimated Urgency Level:
-                    </label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {(["LOW", "MODERATE", "HIGH", "EMERGENCY"] as CitizenUrgencyLevel[]).map((level) => {
-                        const colors: Record<CitizenUrgencyLevel, string> = {
-                          LOW: "hover:border-slate-400 text-slate-700",
-                          MODERATE: "hover:border-amber-400 text-amber-800",
-                          HIGH: "hover:border-orange-500 text-orange-800",
-                          EMERGENCY: "hover:border-red-600 text-red-800"
-                        };
-                        const activeColors: Record<CitizenUrgencyLevel, string> = {
-                          LOW: "bg-slate-100 border-slate-500 text-slate-900 ring-1 ring-slate-500",
-                          MODERATE: "bg-amber-50 border-amber-500 text-amber-900 ring-1 ring-amber-500",
-                          HIGH: "bg-orange-50 border-orange-500 text-orange-900 ring-1 ring-orange-500",
-                          EMERGENCY: "bg-red-50 border-red-600 text-red-900 ring-1 ring-red-600 font-bold"
-                        };
-                        return (
-                          <button
-                            key={level}
-                            type="button"
-                            onClick={() => setUrgencyLevel(level)}
-                            className={`py-2 px-3 text-xs rounded-lg border text-center transition-all ${
-                              urgencyLevel === level ? activeColors[level] : `bg-white border-slate-200 ${colors[level]}`
-                            }`}
-                          >
-                            {level}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <div>
-                    <label className="text-xs font-medium text-slate-700 block mb-1">
-                      Detailed Observation Description *
-                    </label>
-                    <Textarea
-                      rows={3}
-                      placeholder="Describe the visible damage, proximity to vehicles or powerlines, tree species if known, and any immediate threats..."
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      required
-                      className="text-sm"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
               {/* Photo Evidence & Presets */}
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-lg flex items-center gap-2 text-slate-900">
                     <Camera className="w-5 h-5 text-slate-600" />
-                    3. Visual Photographic Evidence
+                    1. Photo (fills the form for you)
                   </CardTitle>
                   <CardDescription className="text-xs text-slate-500">
-                    Photographic documentation facilitates rapid supervisor verification and visual similarity query matching.
+                    Upload or paste a photo first: Gemini reads it and fills in the hazard type, urgency and description below. You can correct anything.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -754,8 +589,198 @@ export default function CitizenReportingPage() {
                     </div>
                   )}
                   {uploadError && <p className="text-xs text-red-600">{uploadError}</p>}
+                  {isAnalyzing && <p className="text-xs text-slate-500">Gemini is reading the photo to fill the report…</p>}
+                  {aiNote && (
+                    <p className={`text-xs ${aiNote.tone === "ok" ? "text-emerald-700" : "text-amber-700"}`}>{aiNote.text}</p>
+                  )}
                 </CardContent>
               </Card>
+
+              {/* Spatial Location Card */}
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg flex items-center gap-2 text-slate-900">
+                        <MapPin className="w-5 h-5 text-slate-700" />
+                        2. Hazard Location & Spatial Ward Routing
+                      </CardTitle>
+                      <CardDescription className="text-xs text-slate-500">
+                        Coordinates are analyzed via PostGIS ST_Contains to route directly to the local ward office.
+                      </CardDescription>
+                    </div>
+                    <Badge variant="outline" className="border-[#dce8eb] bg-[#f4f8f9] text-slate-800 font-mono text-xs whitespace-nowrap">
+                      {!assignedWard
+                        ? "Ward: resolving…"
+                        : assignedWard.is_exact_match
+                        ? `Ward ${assignedWard.ward_id}: ${assignedWard.ward_name} (${assignedWard.ward_zone})`
+                        : `Nearest Ward: #${assignedWard.ward_id} ${assignedWard.ward_name} (${assignedWard.distance_km} km)`}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleDetectLocation}
+                        disabled={isLocating}
+                        className="text-xs h-7 gap-1 rounded-full"
+                      >
+                        <Compass className={`w-3.5 h-3.5 ${isLocating ? "animate-spin" : ""}`} />
+                        {isLocating ? "Detecting GPS..." : "Detect Current GPS"}
+                      </Button>
+                    </div>
+                    {geoStatus && (
+                      <p className="text-xs text-slate-500 mt-2">{geoStatus}</p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="text-xs font-medium text-slate-700 block mb-1">
+                        Latitude (EPSG:4326)
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={latitude}
+                        onChange={(e) => setLatitude(parseFloat(e.target.value) || 0)}
+                        required
+                        className="font-mono text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-slate-700 block mb-1">
+                        Longitude (EPSG:4326)
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={longitude}
+                        onChange={(e) => setLongitude(parseFloat(e.target.value) || 0)}
+                        required
+                        className="font-mono text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-slate-700 block mb-1">
+                        Nearest Street Address / Landmark *
+                      </label>
+                      <div className="flex gap-1.5">
+                        <Input
+                          placeholder="e.g., Pattanagere, Bengaluru"
+                          value={addressLandmark}
+                          onChange={(e) => setAddressLandmark(e.target.value)}
+                          required
+                          className="text-sm"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleLookupAddress}
+                          disabled={isLocating}
+                          title="Fetch latitude & longitude for this address"
+                          className="shrink-0 h-9 px-2.5 text-xs"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Hazard Classification Card */}
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2 text-slate-900">
+                    <AlertTriangle className="w-5 h-5 text-amber-500" />
+                    3. Hazard Type & Severity Assessment
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Select the physiological or structural threat observed to trigger appropriate inspection protocol.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {HAZARD_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setHazardCategory(cat.id)}
+                        className={`p-3 rounded-xl border text-left transition-all ${
+                          hazardCategory === cat.id
+                            ? "border-slate-900 bg-slate-100 ring-1 ring-slate-900"
+                            : "border-slate-200 bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="font-semibold text-xs text-slate-900 mb-1 flex items-center justify-between">
+                          <span>{cat.label}</span>
+                          {hazardCategory === cat.id && (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-slate-900" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-relaxed">{cat.desc}</p>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Urgency Selector */}
+                  <div className="pt-2">
+                    <label className="text-xs font-medium text-slate-700 block mb-1.5">
+                      Estimated Urgency Level:
+                    </label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {(["LOW", "MODERATE", "HIGH", "EMERGENCY"] as CitizenUrgencyLevel[]).map((level) => {
+                        const colors: Record<CitizenUrgencyLevel, string> = {
+                          LOW: "hover:border-slate-400 text-slate-700",
+                          MODERATE: "hover:border-amber-400 text-amber-800",
+                          HIGH: "hover:border-orange-500 text-orange-800",
+                          EMERGENCY: "hover:border-red-600 text-red-800"
+                        };
+                        const activeColors: Record<CitizenUrgencyLevel, string> = {
+                          LOW: "bg-slate-100 border-slate-500 text-slate-900 ring-1 ring-slate-500",
+                          MODERATE: "bg-amber-50 border-amber-500 text-amber-900 ring-1 ring-amber-500",
+                          HIGH: "bg-orange-50 border-orange-500 text-orange-900 ring-1 ring-orange-500",
+                          EMERGENCY: "bg-red-50 border-red-600 text-red-900 ring-1 ring-red-600 font-bold"
+                        };
+                        return (
+                          <button
+                            key={level}
+                            type="button"
+                            onClick={() => setUrgencyLevel(level)}
+                            className={`py-2 px-3 text-xs rounded-lg border text-center transition-all ${
+                              urgencyLevel === level ? activeColors[level] : `bg-white border-slate-200 ${colors[level]}`
+                            }`}
+                          >
+                            {level}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <label className="text-xs font-medium text-slate-700 block mb-1">
+                      Detailed Observation Description *
+                    </label>
+                    <Textarea
+                      rows={3}
+                      placeholder="Describe the visible damage, proximity to vehicles or powerlines, tree species if known, and any immediate threats..."
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      required
+                      className="text-sm"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
 
               {/* Citizen Contact Info */}
               <Card className="border-slate-200 shadow-sm">
