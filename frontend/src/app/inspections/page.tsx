@@ -6,6 +6,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import type { Inspection } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PhotoProvenanceBadge, type PhotoLocationSource } from "@/components/PhotoProvenanceBadge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import {
@@ -21,8 +22,16 @@ import {
   Leaf
 } from "lucide-react";
 
+type InspectionWithProvenance = Inspection & {
+  location_source?: PhotoLocationSource | null;
+  capture_lat?: number | null;
+  capture_lng?: number | null;
+  metres_from_tree?: number | null;
+  on_site_verified?: boolean | null;
+};
+
 export default function InspectionsDirectoryPage() {
-  const [inspections, setInspections] = useState<Inspection[]>([]);
+  const [inspections, setInspections] = useState<InspectionWithProvenance[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterScore, setFilterScore] = useState<string>("all");
 
@@ -175,9 +184,20 @@ export default function InspectionsDirectoryPage() {
                           </div>
                         )}
                         <div>
-                          <Badge variant="outline" className="text-[10px] font-mono capitalize">
-                            {insp.organ}
-                          </Badge>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline" className="text-[10px] font-mono capitalize">
+                              {insp.organ}
+                            </Badge>
+                            {insp.photo_url && (
+                              <PhotoProvenanceBadge
+                                location_source={insp.location_source}
+                                capture_lat={insp.capture_lat}
+                                capture_lng={insp.capture_lng}
+                                metres_from_tree={insp.metres_from_tree}
+                                on_site_verified={insp.on_site_verified}
+                              />
+                            )}
+                          </div>
                           <div className="text-[11px] text-muted-foreground truncate max-w-[180px] mt-0.5">
                             {insp.symptom_notes}
                           </div>

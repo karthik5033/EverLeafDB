@@ -7,6 +7,9 @@ import { Trees, ArrowRight, User, ShieldCheck } from "lucide-react";
 import { SYSTEM_USERS, homePathForRole, type UserRole } from "@/lib/auth-rbac";
 
 const AUTHORITY_USERS = SYSTEM_USERS.filter((u) => u.role !== "citizen_reporter");
+const ADMIN_USERS = AUTHORITY_USERS.filter((u) => u.role === "admin");
+const SUPERVISOR_USERS = AUTHORITY_USERS.filter((u) => u.role === "supervisor");
+const INSPECTOR_USERS = AUTHORITY_USERS.filter((u) => u.role === "field_inspector");
 
 export default function LoginPage() {
   const router = useRouter();
@@ -165,11 +168,27 @@ export default function LoginPage() {
                     onChange={(e) => setSelectedAuthorityId(e.target.value)}
                     className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   >
-                    {AUTHORITY_USERS.map((u) => (
-                      <option key={u.user_id} value={u.user_id}>
-                        {u.name} ({u.role.replace("_", " ")})
-                      </option>
-                    ))}
+                    <optgroup label="Admin">
+                      {ADMIN_USERS.map((u) => (
+                        <option key={u.user_id} value={u.user_id}>
+                          {u.name} (All wards)
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Zone Supervisors">
+                      {SUPERVISOR_USERS.map((u) => (
+                        <option key={u.user_id} value={u.user_id}>
+                          {u.name} — {u.zone || "Zone"} Zone
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Ward Inspectors">
+                      {INSPECTOR_USERS.map((u) => (
+                        <option key={u.user_id} value={u.user_id}>
+                          {u.name} — {u.assigned_ward_name}
+                        </option>
+                      ))}
+                    </optgroup>
                   </select>
                 </div>
 

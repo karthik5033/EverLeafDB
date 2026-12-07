@@ -26,8 +26,24 @@ interface InspectorWorkOrder {
   review_comment: string | null;
 }
 
+interface IncomingWardReport {
+  report_id: string;
+  tracking_code: string;
+  hazard_category: string;
+  urgency_level: string;
+  description: string;
+  address_landmark: string | null;
+  ward_id: number | null;
+  ward_name: string | null;
+  status: string;
+  sla_due_at: string | null;
+  escalation_level: number;
+  created_at: string;
+}
+
 export default function InspectorConsolePage() {
   const [orders, setOrders] = useState<InspectorWorkOrder[]>([]);
+  const [incomingReports, setIncomingReports] = useState<IncomingWardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +56,7 @@ export default function InspectorConsolePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load work orders.");
       setOrders(data.work_orders || []);
+      setIncomingReports(data.incoming_reports || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load work orders.");
     } finally {
@@ -180,6 +197,56 @@ export default function InspectorConsolePage() {
                           <Button size="sm">Mark Complete</Button>
                         </Link>
                       )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        <div className="bg-white border border-border rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-700">Incoming in my ward</span>
+            <span className="text-[11px] text-slate-500">Read-only · {incomingReports.length} open</span>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tracking</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Urgency</TableHead>
+                <TableHead>Landmark &amp; Description</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>SLA Due</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-xs text-slate-500 py-6">
+                    Loading ward reports...
+                  </TableCell>
+                </TableRow>
+              ) : incomingReports.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-xs text-slate-500 py-6">
+                    No open citizen reports routed to your ward.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                incomingReports.map((r) => (
+                  <TableRow key={r.report_id}>
+                    <TableCell className="font-mono text-xs">{r.tracking_code}</TableCell>
+                    <TableCell className="text-xs">{r.hazard_category}</TableCell>
+                    <TableCell className="text-xs">{r.urgency_level}</TableCell>
+                    <TableCell className="text-xs text-slate-600 max-w-sm">
+                      {r.address_landmark && <div className="font-medium text-slate-800">{r.address_landmark}</div>}
+                      <div className="truncate">{r.description}</div>
+                    </TableCell>
+                    <TableCell className="text-xs font-mono">{r.status}</TableCell>
+                    <TableCell className="text-xs font-mono">
+                      {r.sla_due_at ? new Date(r.sla_due_at).toLocaleString() : "—"}
                     </TableCell>
                   </TableRow>
                 ))

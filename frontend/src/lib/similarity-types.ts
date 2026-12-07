@@ -47,6 +47,7 @@ export interface AnalysisPatterns {
   ward_name: string | null;
   within_1km_90d_count: number | null;
   recent_90d_count: number;
+  on_site_verified_photo_count: number;
   dominant_ward_name: string | null;
   dominant_ward_90d_count: number;
   active_cluster_nearby: boolean;

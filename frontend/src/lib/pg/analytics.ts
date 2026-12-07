@@ -91,14 +91,27 @@ export async function pgWardHealthSummary(useMaterializedView = true) {
 }
 
 export async function pgExecutiveOverview() {
-  const [kpiRes, citizenRes, healthRes, speciesRes, wards] = await Promise.all([
+  const [kpiRes, citizenRes, healthRes, speciesRes, wards, rollupRes] = await Promise.all([
     query("SELECT * FROM vw_executive_city_kpis"),
     query<{ total: string; pending: string }>(
-      "SELECT COUNT(*)::text AS total, COUNT(*) FILTER (WHERE status = 'PENDING_TRIAGE')::text AS pending FROM citizen_reports"
+      "SELECT COUNT(*)::text AS total, COUNT(*) FILTER (WHERE status NOT IN ('RESOLVED', 'REJECTED', 'DISMISSED'))::text AS pending FROM citizen_reports"
     ),
     query("SELECT * FROM vw_health_status_distribution"),
     query("SELECT * FROM vw_species_biodiversity_distribution ORDER BY population_count DESC, common_name"),
     pgWardHealthSummary(true),
+    query<{
+      rollup_level: string;
+      ward_id: number | null;
+      ward_number: string | null;
+      ward_name: string | null;
+      zone: string;
+      total_reports: number;
+      open_count: number;
+      resolved_count: number;
+      escalated_count: number;
+      avg_resolution_hours: number | null;
+      sla_breach_count: number;
+    }>("SELECT * FROM vw_resolution_rollup WHERE rollup_level = 'zone' ORDER BY zone"),
   ]);
 
   const k = kpiRes.rows[0] ?? {};
@@ -139,7 +152,13 @@ export async function pgExecutiveOverview() {
     diseased_count: num(r.diseased_count),
   }));
 
-  return { kpis, health_distribution, species_biodiversity, ward_summaries: wards.data };
+  return {
+    kpis,
+    health_distribution,
+    species_biodiversity,
+    ward_summaries: wards.data,
+    resolution_rollup: rollupRes.rows,
+  };
 }
 
 // ---------- Hybrid Query 5: overdue inspections ----------

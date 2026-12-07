@@ -127,6 +127,12 @@ const NAV_SECTIONS: NavSection[] = [
         roles: ["admin", "supervisor"]
       },
       {
+        title: "Query Planner",
+        href: "/planner",
+        icon: BarChart3,
+        roles: ["admin", "supervisor"]
+      },
+      {
         title: "Database",
         href: "/admin/database",
         icon: ClipboardList,

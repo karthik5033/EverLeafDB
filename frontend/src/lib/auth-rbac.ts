@@ -24,6 +24,7 @@ export interface SystemUser {
   name: string;
   role: UserRole;
   title: string;
+  zone?: string;
   assigned_ward_id: string | null;
   assigned_ward_name: string | null;
   avatar_url?: string;
@@ -61,6 +62,72 @@ export interface RlsAuthorizationDecision {
   sql_session_stmt: string;
 }
 
+const SUPERVISOR_PERMISSIONS: SystemUser["permissions"] = {
+  can_view_catalog: true,
+  can_insert_trees: true,
+  can_insert_inspections: true,
+  can_triage_alerts: true,
+  can_dispatch_orders: true,
+  can_manage_users: false,
+  can_export_reports: true
+};
+
+const INSPECTOR_PERMISSIONS: SystemUser["permissions"] = {
+  can_view_catalog: true,
+  can_insert_trees: true,
+  can_insert_inspections: true,
+  can_triage_alerts: false,
+  can_dispatch_orders: false,
+  can_manage_users: false,
+  can_export_reports: false
+};
+
+function makeSupervisor(
+  user_id: string,
+  username: string,
+  email: string,
+  name: string,
+  zone: string,
+  wardsLabel: string
+): SystemUser {
+  return {
+    user_id,
+    username,
+    email,
+    name,
+    role: "supervisor",
+    title: `Zone Supervisor (${zone} Zone)`,
+    zone,
+    assigned_ward_id: null,
+    assigned_ward_name: `${zone} Zone (${wardsLabel})`,
+    permissions: SUPERVISOR_PERMISSIONS
+  };
+}
+
+function makeInspector(
+  user_id: string,
+  username: string,
+  email: string,
+  name: string,
+  wardId: number,
+  wardName: string,
+  zone: string
+): SystemUser {
+  const padded = String(wardId).padStart(2, "0");
+  return {
+    user_id,
+    username,
+    email,
+    name,
+    role: "field_inspector",
+    title: `Field Inspector (Ward ${wardId} - ${wardName})`,
+    zone,
+    assigned_ward_id: `ward_${padded}`,
+    assigned_ward_name: `${wardName} (Ward ${wardId})`,
+    permissions: INSPECTOR_PERMISSIONS
+  };
+}
+
 // Pre-seeded system users for simulated authentication
 export const SYSTEM_USERS: SystemUser[] = [
   {
@@ -70,6 +137,7 @@ export const SYSTEM_USERS: SystemUser[] = [
     name: "Dr. S. Ramanathan",
     role: "admin",
     title: "Chief Municipal Forester & System Administrator",
+    zone: "City",
     assigned_ward_id: null, // Full city-wide access
     assigned_ward_name: "All wards",
     permissions: {
@@ -82,63 +150,30 @@ export const SYSTEM_USERS: SystemUser[] = [
       can_export_reports: true
     }
   },
-  {
-    user_id: "00000000-0000-0000-0000-000000000002",
-    username: "supervisor_rajesh",
-    email: "rajesh.supervisor@everleaf.gov.in",
-    name: "Dr. Rajesh Kumar",
-    role: "supervisor",
-    title: "Municipal Tree Supervisor (Clinical Triage)",
-    assigned_ward_id: null, // Full city-wide triage authority
-    assigned_ward_name: "City-Wide Clinical Jurisdiction",
-    permissions: {
-      can_view_catalog: true,
-      can_insert_trees: true,
-      can_insert_inspections: true,
-      can_triage_alerts: true,
-      can_dispatch_orders: true,
-      can_manage_users: false,
-      can_export_reports: true
-    }
-  },
-  {
-    user_id: "00000000-0000-0000-0000-000000000003",
-    username: "inspector_vikram",
-    email: "vikram.mehta@everleaf.gov.in",
-    name: "Vikram Mehta",
-    role: "field_inspector",
-    title: "Field Inspector (Ward 03 - Cubbon Park)",
-    assigned_ward_id: "ward_03",
-    assigned_ward_name: "Sampangiram Nagar (Ward 03)",
-    permissions: {
-      can_view_catalog: true,
-      can_insert_trees: true, // Only in ward_03
-      can_insert_inspections: true, // Only in ward_03
-      can_triage_alerts: false,
-      can_dispatch_orders: false,
-      can_manage_users: false,
-      can_export_reports: false
-    }
-  },
-  {
-    user_id: "00000000-0000-0000-0000-000000000004",
-    username: "inspector_priya",
-    email: "priya.sharma@everleaf.gov.in",
-    name: "Priya Sharma",
-    role: "field_inspector",
-    title: "Field Inspector (Ward 02 - Malleswaram)",
-    assigned_ward_id: "ward_02",
-    assigned_ward_name: "Malleswaram Canopy (Ward 02)",
-    permissions: {
-      can_view_catalog: true,
-      can_insert_trees: true, // Only in ward_02
-      can_insert_inspections: true, // Only in ward_02
-      can_triage_alerts: false,
-      can_dispatch_orders: false,
-      can_manage_users: false,
-      can_export_reports: false
-    }
-  },
+  // Zone Supervisors (1 per zone, scoped via supervisor_wards)
+  makeSupervisor("00000000-0000-0000-0000-000000000002", "supervisor_rajesh", "rajesh.supervisor@everleaf.gov.in", "Dr. Rajesh Kumar", "East", "Wards 1, 3, 4, 9, 14"),
+  makeSupervisor("00000000-0000-0000-0001-000000000001", "supervisor_meera", "meera.supervisor@everleaf.gov.in", "Meera Krishnan", "South", "Wards 2, 5, 7"),
+  makeSupervisor("00000000-0000-0000-0001-000000000002", "supervisor_arvind", "arvind.supervisor@everleaf.gov.in", "Arvind Deshmukh", "West", "Ward 6"),
+  makeSupervisor("00000000-0000-0000-0001-000000000003", "supervisor_deepa", "deepa.supervisor@everleaf.gov.in", "Deepa Nair", "Mahadevapura", "Wards 8, 1108, 1115"),
+  makeSupervisor("00000000-0000-0000-0001-000000000004", "supervisor_suresh", "suresh.supervisor@everleaf.gov.in", "Suresh Gowda", "RR Nagar", "Wards 1034, 1048"),
+  makeSupervisor("00000000-0000-0000-0001-000000000005", "supervisor_lakshmi", "lakshmi.supervisor@everleaf.gov.in", "Lakshmi Venkatesh", "Yelahanka", "Wards 1001, 1008"),
+  // Ward Inspectors (1 per ward)
+  makeInspector("00000000-0000-0000-0000-000000000003", "inspector_vikram", "vikram.mehta@everleaf.gov.in", "Vikram Mehta", 1, "Shantala Nagar", "East"),
+  makeInspector("00000000-0000-0000-0000-000000000004", "inspector_priya", "priya.sharma@everleaf.gov.in", "Priya Sharma", 2, "Vishveshwara Puram", "South"),
+  makeInspector("00000000-0000-0000-0002-000000000003", "inspector_karthik", "karthik.rao@everleaf.gov.in", "Karthik Rao", 3, "Sampangiram Nagar", "East"),
+  makeInspector("00000000-0000-0000-0002-000000000004", "inspector_anjali", "anjali.menon@everleaf.gov.in", "Anjali Menon", 4, "Hoysala Nagar", "East"),
+  makeInspector("00000000-0000-0000-0002-000000000005", "inspector_rohan", "rohan.kulkarni@everleaf.gov.in", "Rohan Kulkarni", 5, "BTM Layout", "South"),
+  makeInspector("00000000-0000-0000-0002-000000000006", "inspector_sneha", "sneha.iyer@everleaf.gov.in", "Sneha Iyer", 6, "Kadu Malleshwara", "West"),
+  makeInspector("00000000-0000-0000-0002-000000000007", "inspector_manoj", "manoj.hegde@everleaf.gov.in", "Manoj Hegde", 7, "Basavanagudi", "South"),
+  makeInspector("00000000-0000-0000-0002-000000000008", "inspector_divya", "divya.reddy@everleaf.gov.in", "Divya Reddy", 8, "Whitefield", "Mahadevapura"),
+  makeInspector("00000000-0000-0000-0002-000000000009", "inspector_harish", "harish.babu@everleaf.gov.in", "Harish Babu", 9, "Lingarajapura", "East"),
+  makeInspector("00000000-0000-0000-0002-000000000014", "inspector_nandini", "nandini.joshi@everleaf.gov.in", "Nandini Joshi", 14, "Ulsoor", "East"),
+  makeInspector("00000000-0000-0000-0002-000000001001", "inspector_pranav", "pranav.shetty@everleaf.gov.in", "Pranav Shetty", 1001, "Kempegowda Ward", "Yelahanka"),
+  makeInspector("00000000-0000-0000-0002-000000001008", "inspector_pooja", "pooja.bhat@everleaf.gov.in", "Pooja Bhat", 1008, "Jakkuru", "Yelahanka"),
+  makeInspector("00000000-0000-0000-0002-000000001034", "inspector_siddharth", "siddharth.patil@everleaf.gov.in", "Siddharth Patil", 1034, "Bande Mutt", "RR Nagar"),
+  makeInspector("00000000-0000-0000-0002-000000001048", "inspector_kaveri", "kaveri.murthy@everleaf.gov.in", "Kaveri Murthy", 1048, "Jnana Bharathi", "RR Nagar"),
+  makeInspector("00000000-0000-0000-0002-000000001108", "inspector_nitin", "nitin.verma@everleaf.gov.in", "Nitin Verma", 1108, "Dodda Nekkundi", "Mahadevapura"),
+  makeInspector("00000000-0000-0000-0002-000000001115", "inspector_swati", "swati.desai@everleaf.gov.in", "Swati Desai", 1115, "Bellanduru", "Mahadevapura"),
   {
     user_id: "00000000-0000-0000-0000-000000000005",
     username: "citizen_ananya",
@@ -350,7 +385,8 @@ export function isRouteAllowedForRole(pathname: string, role: UserRole): boolean
       !pathname.startsWith("/analytics") &&
       !pathname.startsWith("/alerts") &&
       !pathname.startsWith("/work-orders") &&
-      !pathname.startsWith("/similarity")
+      !pathname.startsWith("/similarity") &&
+      !pathname.startsWith("/planner")
     );
   }
   return false;

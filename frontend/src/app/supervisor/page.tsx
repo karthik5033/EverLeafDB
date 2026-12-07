@@ -26,6 +26,10 @@ interface CitizenReport {
   ward_id: number | null;
   ward_name: string | null;
   status: string;
+  routed_inspector_id?: string | null;
+  sla_due_at?: string | null;
+  escalation_level?: number;
+  escalated_at?: string | null;
   created_at: string;
   nearest_tree_id: string | null;
   nearest_tree_tag: string | null;
@@ -47,6 +51,7 @@ interface TriagedAlert {
 interface Inspector {
   user_id: string;
   username: string;
+  full_name?: string;
   email: string;
   assigned_ward_id: number | null;
   ward_name: string | null;
@@ -91,10 +96,37 @@ interface WardTree {
   ward_id: number;
 }
 
+interface OverdueOrder {
+  order_id: string;
+  tree_id: string;
+  tree_tag: string;
+  ward_id: number;
+  ward_name: string;
+  priority: string;
+  status: string;
+  due_date: string;
+  overdue_flagged_at: string | null;
+  assigned_to_user_id: string;
+  inspector_username: string;
+  assignment_notes: string | null;
+}
+
+interface ResolvedReport {
+  report_id: string;
+  tracking_code: string;
+  ward_id: number | null;
+  ward_name: string | null;
+  hazard_category: string;
+  urgency_level: string;
+  resolved_at: string | null;
+  resolved_by_name: string | null;
+  resolution_summary: string | null;
+}
+
 type AssignTarget =
   | { mode: "create_report"; report: CitizenReport }
   | { mode: "create_alert"; alert: TriagedAlert }
-  | { mode: "reassign_order"; order: ActiveOrder };
+  | { mode: "reassign_order"; order: ActiveOrder | OverdueOrder };
 
 export default function SupervisorConsolePage() {
   const [wards, setWards] = useState<Ward[]>([]);
@@ -110,6 +142,9 @@ export default function SupervisorConsolePage() {
   const [reviewOrders, setReviewOrders] = useState<ReviewOrder[]>([]);
   const [activeOrders, setActiveOrders] = useState<ActiveOrder[]>([]);
   const [wardTrees, setWardTrees] = useState<WardTree[]>([]);
+  const [escalatedReports, setEscalatedReports] = useState<CitizenReport[]>([]);
+  const [overdueOrders, setOverdueOrders] = useState<OverdueOrder[]>([]);
+  const [resolvedReports, setResolvedReports] = useState<ResolvedReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,6 +176,9 @@ export default function SupervisorConsolePage() {
       setReviewOrders(data.review_orders || []);
       setActiveOrders(data.active_orders || []);
       setWardTrees(data.ward_trees || []);
+      setEscalatedReports(data.escalated_reports || []);
+      setOverdueOrders(data.overdue_orders || []);
+      setResolvedReports(data.resolved_reports || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard.");
     } finally {
@@ -172,7 +210,11 @@ export default function SupervisorConsolePage() {
     const pool = wardInspectors.length > 0 ? wardInspectors : inspectors;
 
     if (target.mode === "create_report") {
-      setSelectedInspectorId(pool[0]?.user_id || "");
+      const preselected =
+        target.report.routed_inspector_id && inspectors.some((i) => i.user_id === target.report.routed_inspector_id)
+          ? target.report.routed_inspector_id
+          : pool[0]?.user_id || "";
+      setSelectedInspectorId(preselected);
       setSelectedTreeId(target.report.nearest_tree_id || "");
       setPriority(target.report.urgency_level === "MODERATE" ? "MEDIUM" : target.report.urgency_level);
       setDueDate(defaultDueDate());
@@ -311,6 +353,12 @@ export default function SupervisorConsolePage() {
             <TabsTrigger value="queue">Unassigned Queue ({reports.length + alerts.length})</TabsTrigger>
             <TabsTrigger value="active">Active Work Orders ({activeOrders.length})</TabsTrigger>
             <TabsTrigger value="review">Verify &amp; Close ({reviewOrders.length})</TabsTrigger>
+            <TabsTrigger value="escalations">
+              Escalations &amp; Overdue ({escalatedReports.length + overdueOrders.length})
+            </TabsTrigger>
+            <TabsTrigger value="resolved">
+              Resolved &rarr; Sent up to Admin ({resolvedReports.length})
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="queue" className="space-y-6">
@@ -507,6 +555,146 @@ export default function SupervisorConsolePage() {
               </Table>
             </div>
           </TabsContent>
+
+          <TabsContent value="escalations" className="space-y-6">
+            <div className="bg-white border border-border rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-border text-xs font-medium text-slate-700">
+                SLA-Breached &amp; Escalated Citizen Reports
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Tracking</TableHead>
+                    <TableHead>Ward</TableHead>
+                    <TableHead>Urgency</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>SLA Due</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {escalatedReports.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-xs text-slate-500 py-6">
+                        No SLA-breached reports in your zone.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    escalatedReports.map((r) => (
+                      <TableRow key={r.report_id}>
+                        <TableCell className="font-mono text-xs">{r.tracking_code}</TableCell>
+                        <TableCell className="text-xs">{r.ward_name || "—"}</TableCell>
+                        <TableCell className="text-xs">{r.urgency_level}</TableCell>
+                        <TableCell className="text-xs font-mono">{r.status}</TableCell>
+                        <TableCell className="text-xs font-mono">
+                          {r.sla_due_at ? new Date(r.sla_due_at).toLocaleString() : "—"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button size="sm" variant="outline" onClick={() => openAssign({ mode: "create_report", report: r })}>
+                            Assign
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="bg-white border border-border rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-border text-xs font-medium text-slate-700">
+                Overdue Work Orders
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Tree</TableHead>
+                    <TableHead>Ward</TableHead>
+                    <TableHead>Inspector</TableHead>
+                    <TableHead>Due Date</TableHead>
+                    <TableHead>Flagged</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {overdueOrders.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center text-xs text-slate-500 py-6">
+                        No overdue work orders in your zone.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    overdueOrders.map((o) => (
+                      <TableRow key={o.order_id}>
+                        <TableCell className="font-mono text-xs">
+                          <Link href={`/trees/${o.tree_id}`} className="underline">
+                            {o.tree_tag}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-xs">{o.ward_name}</TableCell>
+                        <TableCell className="text-xs">{o.inspector_username}</TableCell>
+                        <TableCell className="text-xs font-mono">{o.due_date?.slice(0, 10)}</TableCell>
+                        <TableCell className="text-xs font-mono">
+                          {o.overdue_flagged_at ? new Date(o.overdue_flagged_at).toLocaleDateString() : "Past due"}
+                        </TableCell>
+                        <TableCell className="text-xs">{o.status}</TableCell>
+                        <TableCell className="text-right">
+                          <Button size="sm" variant="outline" onClick={() => openAssign({ mode: "reassign_order", order: o })}>
+                            Reassign
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="resolved">
+            <div className="bg-white border border-border rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-border text-xs font-medium text-slate-700">
+                Resolved &rarr; Sent up to Admin
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Tracking</TableHead>
+                    <TableHead>Ward</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Reviewed / Resolved By</TableHead>
+                    <TableHead>Resolved At</TableHead>
+                    <TableHead>Resolution Summary</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {resolvedReports.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-xs text-slate-500 py-6">
+                        No resolved reports in your zone yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    resolvedReports.map((r) => (
+                      <TableRow key={r.report_id}>
+                        <TableCell className="font-mono text-xs">{r.tracking_code}</TableCell>
+                        <TableCell className="text-xs">{r.ward_name || "—"}</TableCell>
+                        <TableCell className="text-xs">{r.hazard_category}</TableCell>
+                        <TableCell className="text-xs">{r.resolved_by_name || "—"}</TableCell>
+                        <TableCell className="text-xs font-mono">
+                          {r.resolved_at ? new Date(r.resolved_at).toLocaleDateString() : "—"}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-600 max-w-sm">
+                          {r.resolution_summary || "Approved and closed."}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
         </Tabs>
 
         <Dialog open={Boolean(assignTarget)} onOpenChange={(o) => !o && setAssignTarget(null)}>
@@ -544,7 +732,7 @@ export default function SupervisorConsolePage() {
                 >
                   {inspectorOptions.map((i) => (
                     <option key={i.user_id} value={i.user_id}>
-                      {i.username} ({i.ward_name || "Unassigned"})
+                      {i.full_name || i.username} ({i.ward_name || "Unassigned"})
                     </option>
                   ))}
                 </select>

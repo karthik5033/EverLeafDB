@@ -59,14 +59,18 @@ export default function CitizenReportingPage() {
   const [reporterName, setReporterName] = useState("");
   const [reporterPhone, setReporterPhone] = useState("");
   const [reporterEmail, setReporterEmail] = useState("");
-  const [latitude, setLatitude] = useState(12.9735);
-  const [longitude, setLongitude] = useState(77.6015);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [locationSource, setLocationSource] = useState<"device" | "exif" | "manual" | null>(null);
+  const [locationAccuracyM, setLocationAccuracyM] = useState<number | null>(null);
   const [addressLandmark, setAddressLandmark] = useState("");
   const [hazardCategory, setHazardCategory] = useState<CitizenHazardCategory>("FALLING_BRANCH");
   const [urgencyLevel, setUrgencyLevel] = useState<CitizenUrgencyLevel>("MODERATE");
   const [description, setDescription] = useState("");
   // photoUrl: the stored /api/images/<blob_id> once uploaded; imageLink: what the user pasted
   const [photoUrl, setPhotoUrl] = useState("");
+  const [photoBlobId, setPhotoBlobId] = useState<string | null>(null);
+  const [photoExifGps, setPhotoExifGps] = useState<{ lat: number; lng: number; capturedAt: string | null } | null>(null);
   const [imageLink, setImageLink] = useState("");
   const [linkPreviewFailed, setLinkPreviewFailed] = useState(false);
   const [uploadInfo, setUploadInfo] = useState<string | null>(null);
@@ -90,7 +94,11 @@ export default function CitizenReportingPage() {
       const res = await fetch("/api/reports/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photo_url: url, latitude, longitude }),
+        body: JSON.stringify({
+          photo_url: url,
+          latitude: latitude ?? undefined,
+          longitude: longitude ?? undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -139,6 +147,8 @@ export default function CitizenReportingPage() {
         return null;
       }
       setPhotoUrl(data.url);
+      setPhotoBlobId(data.blob_id ?? null);
+      setPhotoExifGps(data.exif_gps ?? null);
       setUploadInfo(
         `Stored in PostgreSQL image_blobs · ${data.mime_type} · ${data.size_kb} KB${data.deduplicated ? " · identical image already stored, reused" : ""}`
       );
@@ -154,6 +164,8 @@ export default function CitizenReportingPage() {
 
   const clearEvidence = () => {
     setPhotoUrl("");
+    setPhotoBlobId(null);
+    setPhotoExifGps(null);
     setImageLink("");
     setUploadInfo(null);
     setUploadError(null);
@@ -189,7 +201,10 @@ export default function CitizenReportingPage() {
 
   // Ask PostGIS (fn_detect_ward_for_coordinate) for the ward whenever coordinates settle
   useEffect(() => {
-    if (isNaN(latitude) || isNaN(longitude)) return;
+    if (latitude === null || longitude === null || isNaN(latitude) || isNaN(longitude)) {
+      setAssignedWard(null);
+      return;
+    }
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try {
@@ -248,6 +263,8 @@ export default function CitizenReportingPage() {
         const lng = Number(coords.longitude.toFixed(6));
         setLatitude(lat);
         setLongitude(lng);
+        setLocationSource("device");
+        setLocationAccuracyM(Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy * 10) / 10 : null);
         let status = `GPS locked (±${Math.round(coords.accuracy)}m accuracy)`;
         try {
           const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
@@ -274,6 +291,27 @@ export default function CitizenReportingPage() {
     );
   };
 
+  const handleUsePhotoLocation = async () => {
+    if (!photoExifGps) return;
+    const lat = Number(photoExifGps.lat.toFixed(6));
+    const lng = Number(photoExifGps.lng.toFixed(6));
+    setLatitude(lat);
+    setLongitude(lng);
+    setLocationSource("exif");
+    setLocationAccuracyM(null);
+    let status = `Using photo EXIF GPS (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+    if (!addressLandmark.trim()) {
+      try {
+        const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+        const data = await res.json();
+        if (res.ok && data?.success && data.address) setAddressLandmark(data.address);
+      } catch {
+        // Reverse geocode is best-effort
+      }
+    }
+    setGeoStatus(status);
+  };
+
   const handleLookupAddress = async () => {
     const q = addressLandmark.trim();
     if (!q) {
@@ -291,6 +329,8 @@ export default function CitizenReportingPage() {
       }
       setLatitude(data.lat);
       setLongitude(data.lng);
+      setLocationSource("manual");
+      setLocationAccuracyM(null);
       if (data.address) setAddressLandmark(data.address);
       setGeoStatus(`Coordinates resolved via ${data.provider === "google" ? "Google Maps" : "OpenStreetMap"}`);
     } catch {
@@ -305,6 +345,19 @@ export default function CitizenReportingPage() {
     e.preventDefault();
     setErrorMessage(null);
 
+    if (
+      latitude === null ||
+      longitude === null ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      setErrorMessage("Please set the hazard location using GPS, the photo's location, address lookup, or valid coordinates.");
+      return;
+    }
     if (!addressLandmark.trim()) {
       setErrorMessage("Please specify a nearby street address or landmark.");
       return;
@@ -330,11 +383,14 @@ export default function CitizenReportingPage() {
           reporter_email: reporterEmail || undefined,
           latitude,
           longitude,
+          location_source: locationSource ?? "manual",
+          location_accuracy_m: locationSource === "device" ? locationAccuracyM : null,
           address_landmark: addressLandmark,
           hazard_category: hazardCategory,
           urgency_level: urgencyLevel,
           description,
-          photo_url: storedPhotoUrl || undefined
+          photo_url: storedPhotoUrl || undefined,
+          photo_blob_id: photoBlobId ?? undefined,
         })
       });
 
@@ -488,6 +544,12 @@ export default function CitizenReportingPage() {
                       setSubmittedReport(null);
                       setDescription("");
                       setAddressLandmark("");
+                      setLatitude(null);
+                      setLongitude(null);
+                      setLocationSource(null);
+                      setLocationAccuracyM(null);
+                      setGeoStatus(null);
+                      clearEvidence();
                     }}
                     className="border-slate-300 text-slate-700"
                   >
@@ -531,6 +593,8 @@ export default function CitizenReportingPage() {
                           setImageLink(e.target.value);
                           setLinkPreviewFailed(false);
                           setPhotoUrl("");
+                          setPhotoBlobId(null);
+                          setPhotoExifGps(null);
                           setUploadInfo(null);
                           setUploadError(null);
                         }}
@@ -596,9 +660,25 @@ export default function CitizenReportingPage() {
                         />
                       )}
                       {uploadInfo && photoUrl && (
-                        <p className="text-[11px] text-emerald-700 mt-2 font-mono break-all">
+                        <p className="text-[11px] text-slate-600 mt-2 font-mono break-all">
                           {uploadInfo} · {photoUrl}
                         </p>
+                      )}
+                      {photoExifGps && locationSource !== "device" && (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                          <span>
+                            Photo EXIF GPS found ({photoExifGps.lat.toFixed(5)}, {photoExifGps.lng.toFixed(5)})
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleUsePhotoLocation}
+                            className="h-7 text-xs"
+                          >
+                            Use photo&apos;s location
+                          </Button>
+                        </div>
                       )}
                     </div>
                   )}
@@ -632,7 +712,9 @@ export default function CitizenReportingPage() {
                       </CardDescription>
                     </div>
                     <Badge variant="outline" className="border-[#dce8eb] bg-[#f4f8f9] text-slate-800 font-mono text-xs whitespace-nowrap">
-                      {!assignedWard
+                      {latitude === null || longitude === null
+                        ? "Ward: pick location"
+                        : !assignedWard
                         ? "Ward: resolving…"
                         : assignedWard.is_exact_match
                         ? `Ward ${assignedWard.ward_id}: ${assignedWard.ward_name} (${assignedWard.ward_zone})`
@@ -654,35 +736,65 @@ export default function CitizenReportingPage() {
                         <Compass className={`w-3.5 h-3.5 ${isLocating ? "animate-spin" : ""}`} />
                         {isLocating ? "Detecting GPS..." : "Detect Current GPS"}
                       </Button>
+                      {photoExifGps && locationSource !== "device" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={handleUsePhotoLocation}
+                          className="text-xs h-7 gap-1 rounded-full"
+                        >
+                          <MapPin className="w-3.5 h-3.5" />
+                          Use photo&apos;s location
+                        </Button>
+                      )}
                     </div>
-                    {geoStatus && (
+                    {geoStatus ? (
                       <p className="text-xs text-slate-500 mt-2">{geoStatus}</p>
-                    )}
+                    ) : latitude === null || longitude === null ? (
+                      <p className="text-xs text-slate-500 mt-2">
+                        Detect GPS, use the photo&apos;s EXIF location, look up an address, or enter coordinates below.
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="text-xs font-medium text-slate-700 block mb-1">
-                        Latitude (EPSG:4326)
+                        Latitude (EPSG:4326) *
                       </label>
                       <Input
                         type="number"
                         step="any"
-                        value={latitude}
-                        onChange={(e) => setLatitude(parseFloat(e.target.value) || 0)}
+                        placeholder="e.g., 12.9735"
+                        value={latitude ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value.trim();
+                          const n = v === "" ? null : parseFloat(v);
+                          setLatitude(n !== null && Number.isFinite(n) ? n : null);
+                          setLocationSource("manual");
+                          setLocationAccuracyM(null);
+                        }}
                         required
                         className="font-mono text-sm"
                       />
                     </div>
                     <div>
                       <label className="text-xs font-medium text-slate-700 block mb-1">
-                        Longitude (EPSG:4326)
+                        Longitude (EPSG:4326) *
                       </label>
                       <Input
                         type="number"
                         step="any"
-                        value={longitude}
-                        onChange={(e) => setLongitude(parseFloat(e.target.value) || 0)}
+                        placeholder="e.g., 77.6015"
+                        value={longitude ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value.trim();
+                          const n = v === "" ? null : parseFloat(v);
+                          setLongitude(n !== null && Number.isFinite(n) ? n : null);
+                          setLocationSource("manual");
+                          setLocationAccuracyM(null);
+                        }}
                         required
                         className="font-mono text-sm"
                       />

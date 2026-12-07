@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ...result,
         data_source: "postgres",
-        sql_executed: `CALL sp_refresh_ward_health_summary_concurrently('${auth.userId}');`,
-        message: "Materialized view mv_ward_health_summary refreshed concurrently."
+        sql_executed: `CALL sp_refresh_ward_health_summary_concurrently('${auth.userId}'); SELECT * FROM fn_escalate_overdue();`,
+        message: "Materialized view mv_ward_health_summary refreshed concurrently and overdue items escalated."
       });
     }
 
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         ...result,
         data_source: "postgres",
-        sql_executed: `CALL sp_refresh_ward_health_summary_concurrently('${auth.userId}');`
+        sql_executed: `CALL sp_refresh_ward_health_summary_concurrently('${auth.userId}'); SELECT * FROM fn_escalate_overdue();`
       });
     }
 

@@ -3,7 +3,13 @@ import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { MAX_FILE_SIZE_BYTES, prepareUploadedImage } from "@/lib/storage";
 import { isPostgresEnabled } from "@/lib/pg/pool";
-import { imageUrl, storeImageBlob } from "@/lib/pg/images";
+import {
+  imageUrl,
+  parseDeviceCaptureFromForm,
+  resolveCaptureProvenance,
+  storeImageBlob,
+} from "@/lib/pg/images";
+import { readExifGps } from "@/lib/exif-gps";
 
 // Citizen evidence photos: accepts a file ("file") or a public image link ("url"),
 // verifies + re-encodes the bytes, and stores them in PostgreSQL image_blobs.
@@ -71,15 +77,22 @@ export async function POST(request: NextRequest) {
     let bytes: Buffer;
     let mime: string;
     let source: "file" | "url";
+    let deviceCapture: { lat: number; lng: number; accuracyM: number | null } | null = null;
 
     if (contentType.toLowerCase().includes("multipart/form-data")) {
-      const file = (await request.formData()).get("file");
+      const formData = await request.formData();
+      const file = formData.get("file");
       if (!(file instanceof File)) {
         return NextResponse.json({ success: false, error: "No image file provided." }, { status: 400 });
       }
       if (file.size > MAX_FILE_SIZE_BYTES) {
         return NextResponse.json({ success: false, error: "Image exceeds maximum 10MB file size limit." }, { status: 413 });
       }
+      const parsedDevice = parseDeviceCaptureFromForm(formData);
+      if (!parsedDevice.ok) {
+        return NextResponse.json({ success: false, error: parsedDevice.error }, { status: 400 });
+      }
+      deviceCapture = parsedDevice.device;
       bytes = Buffer.from(await file.arrayBuffer());
       mime = file.type.toLowerCase();
       source = "file";
@@ -93,9 +106,12 @@ export async function POST(request: NextRequest) {
       source = "url";
     }
 
+    const exifGps = readExifGps(new Uint8Array(bytes));
+    const capture = resolveCaptureProvenance(exifGps, deviceCapture);
+
     // Hosts often send a generic content-type; the signature check in prepareUploadedImage is what matters.
     const img = await prepareUploadedImage(bytes, mime.startsWith("image/") ? mime : "image/jpeg");
-    const { blobId, deduplicated } = await storeImageBlob(img.cleanBuffer, img.mimeType, img.sha256Hash, null);
+    const { blobId, deduplicated } = await storeImageBlob(img.cleanBuffer, img.mimeType, img.sha256Hash, null, undefined, capture);
 
     return NextResponse.json({
       success: true,
@@ -105,6 +121,7 @@ export async function POST(request: NextRequest) {
       deduplicated,
       mime_type: img.mimeType,
       size_kb: Math.max(1, Math.round(img.cleanBuffer.length / 1024)),
+      exif_gps: exifGps,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to upload image.";

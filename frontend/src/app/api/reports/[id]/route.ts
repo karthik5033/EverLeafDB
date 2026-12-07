@@ -9,7 +9,7 @@ import {
   persistCitizenReports
 } from "@/lib/citizen-reports-persistence";
 import { isPostgresEnabled, query } from "@/lib/pg/pool";
-import { updateReportStatusPg } from "@/lib/pg/reports";
+import { ReportScopeError, updateReportStatusPg } from "@/lib/pg/reports";
 
 export async function PATCH(
   request: NextRequest,
@@ -77,6 +77,9 @@ export async function PATCH(
       db_persisted: dbPersisted
     });
   } catch (error: unknown) {
+    if (error instanceof ReportScopeError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     const message = error instanceof Error ? error.message : "Failed to update citizen report.";
     return NextResponse.json(
       {

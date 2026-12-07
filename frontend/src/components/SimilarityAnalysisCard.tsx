@@ -117,14 +117,29 @@ export function SimilarityAnalysisCard({
           </div>
         )}
 
-        {analysis.patterns.bullets.length > 0 && (
+        {(!noMatches || analysis.patterns.bullets.length > 0) && (
           <div className="space-y-1.5">
             <div className="text-xs font-medium text-slate-700">Patterns &amp; precedents</div>
-            <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600">
-              {analysis.patterns.bullets.map((bullet, idx) => (
-                <li key={idx}>{bullet}</li>
-              ))}
-            </ul>
+            <div className="text-xs text-slate-600">
+              <span className="font-medium text-slate-700">Inspection records near this location: </span>
+              {analysis.patterns.within_1km_90d_count !== null
+                ? `${analysis.patterns.within_1km_90d_count} within 1 km (90d) · `
+                : ""}
+              {analysis.patterns.ward_name
+                ? `${analysis.patterns.same_ward_90d_count} in ${analysis.patterns.ward_name} (90d) · `
+                : ""}
+              {analysis.patterns.recent_90d_count} in last 90 days
+              {" · "}
+              <span className="font-medium text-slate-700">Photos verified on site: </span>
+              {analysis.patterns.on_site_verified_photo_count ?? 0}
+            </div>
+            {analysis.patterns.bullets.length > 0 && (
+              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600">
+                {analysis.patterns.bullets.map((bullet, idx) => (
+                  <li key={idx}>{bullet}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 

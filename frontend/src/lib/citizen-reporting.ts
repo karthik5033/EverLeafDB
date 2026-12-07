@@ -11,6 +11,7 @@ import { WARDS } from "./db";
 import { stContains, stDistanceMeters, LngLat } from "./gis";
 import { recordAuditTrail } from "./audit";
 import { EXTENDED_BBMP_WARDS } from "./extended-wards";
+import { SYSTEM_USERS } from "./auth-rbac";
 
 export type CitizenHazardCategory =
   | "FALLING_BRANCH"
@@ -24,11 +25,20 @@ export type CitizenHazardCategory =
 export type CitizenUrgencyLevel = "LOW" | "MODERATE" | "HIGH" | "EMERGENCY";
 
 export type CitizenReportStatus =
+  | "SUBMITTED"
+  | "ROUTED"
+  | "ASSIGNED"
+  | "IN_PROGRESS"
+  | "RESOLVED_PENDING_REVIEW"
+  | "RESOLVED"
+  | "REJECTED"
+  | "ESCALATED"
   | "PENDING_TRIAGE"
   | "INVESTIGATING"
   | "ACTIONED"
-  | "RESOLVED"
   | "DISMISSED";
+
+export type CitizenReportLocationSource = "exif" | "device" | "manual";
 
 export interface CitizenReport {
   report_id: string;
@@ -46,12 +56,27 @@ export interface CitizenReport {
   urgency_level: CitizenUrgencyLevel;
   description: string;
   photo_url?: string;
+  photo_blob_id?: string | null;
+  location_source?: CitizenReportLocationSource | null;
+  location_accuracy_m?: number | null;
+  photo_distance_m?: number | null;
+  location_flag?: string | null;
   status: CitizenReportStatus;
   supervisor_notes?: string;
   created_at: string;
   resolved_at?: string | null;
   elapsed_hours: number;
   is_sla_breached: boolean;
+  routed_at?: string | null;
+  sla_due_at?: string | null;
+  escalation_level?: number;
+  escalated_at?: string | null;
+  resolution_summary?: string | null;
+  routed_supervisor_name?: string | null;
+  routed_inspector_name?: string | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  admin_city_name?: string | null;
 }
 
 export interface PublicCitizenReport {
@@ -67,15 +92,31 @@ export interface PublicCitizenReport {
   urgency_level: CitizenUrgencyLevel;
   description: string;
   photo_url?: string;
+  photo_blob_id?: string | null;
+  location_source?: CitizenReportLocationSource | null;
+  location_accuracy_m?: number | null;
+  photo_distance_m?: number | null;
+  location_flag?: string | null;
   status: CitizenReportStatus;
   created_at: string;
   resolved_at?: string | null;
   elapsed_hours: number;
   is_sla_breached: boolean;
+  routed_at?: string | null;
+  sla_due_at?: string | null;
+  escalation_level?: number;
+  escalated_at?: string | null;
+  resolution_summary?: string | null;
+  routed_supervisor_name?: string | null;
+  routed_inspector_name?: string | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  admin_city_name?: string | null;
 }
 
 /**
  * Strips reporter PII and internal supervisor notes for public tracking responses.
+ * Exposes staff display names only (never phone or email).
  */
 export function toPublicCitizenReport(report: CitizenReport): PublicCitizenReport {
   return {
@@ -91,11 +132,26 @@ export function toPublicCitizenReport(report: CitizenReport): PublicCitizenRepor
     urgency_level: report.urgency_level,
     description: report.description,
     photo_url: report.photo_url,
+    photo_blob_id: report.photo_blob_id ?? null,
+    location_source: report.location_source ?? null,
+    location_accuracy_m: report.location_accuracy_m ?? null,
+    photo_distance_m: report.photo_distance_m ?? null,
+    location_flag: report.location_flag ?? null,
     status: report.status,
     created_at: report.created_at,
     resolved_at: report.resolved_at,
     elapsed_hours: report.elapsed_hours,
-    is_sla_breached: report.is_sla_breached
+    is_sla_breached: report.is_sla_breached,
+    routed_at: report.routed_at ?? null,
+    sla_due_at: report.sla_due_at ?? null,
+    escalation_level: report.escalation_level ?? 0,
+    escalated_at: report.escalated_at ?? null,
+    resolution_summary: report.resolution_summary ?? null,
+    routed_supervisor_name: report.routed_supervisor_name ?? null,
+    routed_inspector_name: report.routed_inspector_name ?? null,
+    reviewed_by_name: report.reviewed_by_name ?? null,
+    reviewed_at: report.reviewed_at ?? null,
+    admin_city_name: report.admin_city_name ?? "Dr. S. Ramanathan"
   };
 }
 
@@ -110,6 +166,9 @@ export interface CreateCitizenReportInput {
   urgency_level?: CitizenUrgencyLevel;
   description: string;
   photo_url?: string;
+  photo_blob_id?: string | null;
+  location_source?: CitizenReportLocationSource;
+  location_accuracy_m?: number | null;
 }
 
 // ----------------------------------------------------------------------------
@@ -296,7 +355,7 @@ export function submitCitizenReport(input: CreateCitizenReportInput): CitizenRep
   if (!input.address_landmark || input.address_landmark.trim().length < 3) {
     throw new Error("Valid street address or landmark is required.");
   }
-  if (isNaN(input.latitude) || isNaN(input.longitude)) {
+  if (!Number.isFinite(input.latitude) || !Number.isFinite(input.longitude) || input.latitude < -90 || input.latitude > 90 || input.longitude < -180 || input.longitude > 180) {
     throw new Error("Valid geographic coordinates (latitude and longitude) are required.");
   }
 
@@ -305,7 +364,16 @@ export function submitCitizenReport(input: CreateCitizenReportInput): CitizenRep
 
   const trackingCode = generateTrackingCode();
   const reportId = `cr-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-  const now = new Date().toISOString();
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const urgency = input.urgency_level || "MODERATE";
+  const slaHours = urgency === "EMERGENCY" ? 4 : urgency === "HIGH" ? 24 : urgency === "MODERATE" ? 72 : 168;
+  const slaDue = new Date(nowDate.getTime() + slaHours * 3600 * 1000).toISOString();
+  const zoneSup = SYSTEM_USERS.find((u) => u.role === "supervisor" && u.zone === spatialWard.ward_zone);
+  const wardInsp = SYSTEM_USERS.find(
+    (u) => u.role === "field_inspector" && Number(u.assigned_ward_id?.replace(/\D/g, "")) === spatialWard.ward_id
+  );
+  const adminUser = SYSTEM_USERS.find((u) => u.role === "admin");
 
   const newReport: CitizenReport = {
     report_id: reportId,
@@ -320,15 +388,26 @@ export function submitCitizenReport(input: CreateCitizenReportInput): CitizenRep
     ward_zone: spatialWard.ward_zone,
     address_landmark: input.address_landmark.trim(),
     hazard_category: input.hazard_category,
-    urgency_level: input.urgency_level || "MODERATE",
+    urgency_level: urgency,
     description: input.description.trim(),
     photo_url: input.photo_url || undefined,
-    status: "PENDING_TRIAGE",
+    photo_blob_id: input.photo_blob_id ?? null,
+    location_source: input.location_source ?? "manual",
+    location_accuracy_m: input.location_accuracy_m ?? null,
+    photo_distance_m: null,
+    location_flag: null,
+    status: "ROUTED",
     supervisor_notes: undefined,
     created_at: now,
     resolved_at: null,
     elapsed_hours: 0,
-    is_sla_breached: false
+    is_sla_breached: false,
+    routed_at: now,
+    sla_due_at: slaDue,
+    escalation_level: 0,
+    routed_supervisor_name: zoneSup?.name ?? null,
+    routed_inspector_name: wardInsp?.name ?? null,
+    admin_city_name: adminUser?.name ?? "Dr. S. Ramanathan"
   };
 
   CITIZEN_REPORTS_STORE.unshift(newReport);

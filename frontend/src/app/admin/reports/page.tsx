@@ -7,11 +7,14 @@ import type { CitizenReport, CitizenReportStatus } from "@/lib/citizen-reporting
 
 const STATUS_OPTIONS: Array<"ALL" | CitizenReportStatus> = [
   "ALL",
-  "PENDING_TRIAGE",
-  "INVESTIGATING",
-  "ACTIONED",
+  "SUBMITTED",
+  "ROUTED",
+  "ASSIGNED",
+  "IN_PROGRESS",
+  "RESOLVED_PENDING_REVIEW",
   "RESOLVED",
-  "DISMISSED"
+  "REJECTED",
+  "ESCALATED"
 ];
 
 export default function AdminReportsHistoryPage() {

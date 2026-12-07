@@ -92,46 +92,78 @@ function ReportTrackerContent() {
     fetchReport(inputCode);
   };
 
-  // Determine active step index: 0 = PENDING_TRIAGE, 1 = INVESTIGATING, 2 = ACTIONED, 3 = RESOLVED
+  // Chain timeline step index:
+  // 0 = Submitted, 1 = Routed to Zone Supervisor, 2 = Assigned to Ward Inspector,
+  // 3 = In progress, 4 = Resolved / Reviewed, 5 = Visible to City Admin
   const getStepIndex = (status?: string): number => {
     switch (status) {
+      case "SUBMITTED":
+        return 0;
+      case "ROUTED":
       case "PENDING_TRIAGE":
-        return 0;
-      case "INVESTIGATING":
         return 1;
-      case "ACTIONED":
+      case "ASSIGNED":
+      case "INVESTIGATING":
         return 2;
+      case "IN_PROGRESS":
+      case "ACTIONED":
+        return 3;
+      case "RESOLVED_PENDING_REVIEW":
+        return 4;
       case "RESOLVED":
-        return 3;
+      case "REJECTED":
       case "DISMISSED":
-        return 3;
+        return 5;
+      case "ESCALATED":
+        return 2;
       default:
-        return 0;
+        return 1;
     }
   };
 
-  const steps = [
-    {
-      title: "Received & Logged",
-      desc: "Hazard logged into PostGIS staging queue",
-      icon: Clock
-    },
-    {
-      title: "Field Inspector Dispatched",
-      desc: "Clinical on-site hazard verification",
-      icon: Stethoscope
-    },
-    {
-      title: "Work Order Actioned",
-      desc: "Municipal tree crew dispatched",
-      icon: Wrench
-    },
-    {
-      title: "Hazard Remediated",
-      desc: "Resolved and public safety secured",
-      icon: ShieldCheck
-    }
-  ];
+  const steps = report
+    ? [
+        {
+          title: "Submitted",
+          desc: `Logged ${new Date(report.created_at).toLocaleDateString()}`,
+          icon: Clock
+        },
+        {
+          title: `Routed to ${report.routed_supervisor_name || "Zone Supervisor"}`,
+          desc: `${report.ward_zone || "Municipal"} Zone`,
+          icon: MapPin
+        },
+        {
+          title: `Assigned to ${report.routed_inspector_name || "Ward Inspector"}`,
+          desc: `Ward ${report.ward_id} · ${report.ward_name}`,
+          icon: Stethoscope
+        },
+        {
+          title: "In progress",
+          desc: "Field inspection & remediation",
+          icon: Wrench
+        },
+        {
+          title:
+            report.status === "RESOLVED"
+              ? `Resolved, reviewed by ${report.reviewed_by_name || report.routed_supervisor_name || "Zone Supervisor"}`
+              : report.status === "RESOLVED_PENDING_REVIEW"
+              ? "Resolved, pending supervisor review"
+              : report.status === "REJECTED" || report.status === "DISMISSED"
+              ? "Closed"
+              : "Supervisor review",
+          desc: report.resolved_at
+            ? `Completed ${new Date(report.resolved_at).toLocaleDateString()}`
+            : "Awaiting completion",
+          icon: CheckCircle2
+        },
+        {
+          title: "Visible to city admin",
+          desc: `${report.admin_city_name || "City Admin"} · Municipal oversight`,
+          icon: ShieldCheck
+        }
+      ]
+    : [];
 
   const currentStep = report ? getStepIndex(report.status) : -1;
 
@@ -248,12 +280,14 @@ function ReportTrackerContent() {
             </CardHeader>
 
             <CardContent className="pt-8 pb-8 px-4 sm:px-8">
-              {/* Desktop & Mobile Stepper */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 relative">
+              {/* 6-Step Command Chain Timeline */}
+              <div className="grid grid-cols-1 md:grid-cols-6 gap-4 relative">
                 {steps.map((step, idx) => {
                   const Icon = step.icon;
-                  const isCompleted = idx < currentStep || (idx === currentStep && report.status === "RESOLVED");
-                  const isCurrent = idx === currentStep && report.status !== "RESOLVED";
+                  const isTerminal =
+                    report.status === "RESOLVED" || report.status === "REJECTED" || report.status === "DISMISSED";
+                  const isCompleted = idx < currentStep || (idx <= currentStep && isTerminal);
+                  const isCurrent = idx === currentStep && !isTerminal;
 
                   return (
                     <div key={step.title} className="flex md:flex-col items-center md:items-center text-left md:text-center gap-3 md:gap-2">
@@ -284,6 +318,13 @@ function ReportTrackerContent() {
                   );
                 })}
               </div>
+
+              {(report.status === "ESCALATED" || (report.escalation_level ?? 0) > 0) && report.status !== "RESOLVED" && (
+                <div className="mt-5 p-3 rounded-lg border border-slate-300 bg-slate-50 text-xs text-slate-700">
+                  Escalated to City Admin ({report.admin_city_name || "City Admin"}) after SLA window
+                  {report.escalated_at ? ` on ${new Date(report.escalated_at).toLocaleString()}` : ""}.
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -323,6 +364,15 @@ function ReportTrackerContent() {
                       <span className="text-slate-500 block mb-1 font-medium">Supervisor Operational Notes:</span>
                       <div className="bg-slate-100 border border-slate-200 text-slate-900 p-3 rounded-lg">
                         {report.supervisor_notes}
+                      </div>
+                    </div>
+                  )}
+
+                  {report.resolution_summary && (
+                    <div>
+                      <span className="text-slate-500 block mb-1 font-medium">Resolution Summary:</span>
+                      <div className="bg-slate-100 border border-slate-200 text-slate-900 p-3 rounded-lg">
+                        {report.resolution_summary}
                       </div>
                     </div>
                   )}

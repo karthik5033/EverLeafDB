@@ -18,6 +18,11 @@ export interface PgInspection extends Inspection {
   tree_tag: string;
   inspector_name: string | null;
   embedding_status: "ready" | "pending" | "no_photo";
+  location_source?: "exif" | "device" | "commons" | "none" | null;
+  capture_lat?: number | null;
+  capture_lng?: number | null;
+  metres_from_tree?: number | null;
+  on_site_verified?: boolean | null;
 }
 
 // One row per inspection: its first photo, its latest diagnosis, and whether it raised an alert.
@@ -25,14 +30,18 @@ const INSPECTION_SELECT = `
   SELECT i.inspection_id, t.tag_number, i.inspector_id, u.username AS inspector_name,
          i.condition_score, i.field_notes, i.inspected_at,
          img.file_path, img.body_part, img.has_embedding,
+         img.location_source, img.capture_lat, img.capture_lng, img.metres_from_tree, img.on_site_verified,
          dx.disease_name, dx.similarity_score,
          EXISTS (SELECT 1 FROM alerts a WHERE a.inspection_id = i.inspection_id) AS escalated
     FROM inspections i
     JOIN trees t ON t.tree_id = i.tree_id
     LEFT JOIN users u ON u.user_id = i.inspector_id
     LEFT JOIN LATERAL (
-      SELECT ii.file_path, ii.body_part::text AS body_part, ii.image_embedding IS NOT NULL AS has_embedding
-        FROM inspection_images ii WHERE ii.inspection_id = i.inspection_id
+      SELECT ii.file_path, ii.body_part::text AS body_part, ii.image_embedding IS NOT NULL AS has_embedding,
+             vp.location_source, vp.capture_lat, vp.capture_lng, vp.metres_from_tree, vp.on_site_verified
+        FROM inspection_images ii
+        LEFT JOIN vw_inspection_photo_provenance vp ON vp.image_id = ii.image_id
+       WHERE ii.inspection_id = i.inspection_id
        ORDER BY ii.captured_at LIMIT 1
     ) img ON true
     LEFT JOIN LATERAL (
@@ -53,6 +62,11 @@ interface InspectionRow {
   file_path: string | null;
   body_part: string | null;
   has_embedding: boolean | null;
+  location_source: "exif" | "device" | "commons" | "none" | null;
+  capture_lat: number | null;
+  capture_lng: number | null;
+  metres_from_tree: number | null;
+  on_site_verified: boolean | null;
   disease_name: string | null;
   similarity_score: number | null;
   escalated: boolean;
@@ -74,6 +88,11 @@ function toInspection(r: InspectionRow): PgInspection {
     cosine_similarity: r.similarity_score ?? undefined,
     escalation_triggered: r.escalated,
     embedding_status: r.file_path == null ? "no_photo" : r.has_embedding ? "ready" : "pending",
+    location_source: r.location_source ?? null,
+    capture_lat: r.capture_lat != null ? Number(r.capture_lat) : null,
+    capture_lng: r.capture_lng != null ? Number(r.capture_lng) : null,
+    metres_from_tree: r.metres_from_tree != null ? Number(r.metres_from_tree) : null,
+    on_site_verified: r.on_site_verified ?? null,
   };
 }
 

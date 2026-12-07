@@ -76,8 +76,26 @@ export async function withAppSession<T>(ctx: AppSessionContext, fn: (client: Poo
       // RLS policies compare ward_id::TEXT, so "ward_03" is passed as "3".
       [ctx.userId ?? "", ctx.role ?? "", ctx.wardId ? String(ctx.wardId).match(/(\d+)$/)?.[1] ?? "" : ""]
     );
+    // Staff requests drop to the restricted role so row-level security (sql/33) filters every
+    // row to the user's ward (inspector), zone (supervisor) or city (admin).
+    if (ctx.userId && ctx.role && STAFF_ROLES.has(ctx.role)) {
+      await client.query("SET LOCAL ROLE everleaf_app");
+    }
     return fn(client);
   });
+}
+
+const STAFF_ROLES = new Set(["admin", "supervisor", "field_inspector"]);
+
+/** One read query under the signed-in user's data scope (ward / zone / city). */
+export async function scopedQuery<T extends QueryResultRow = QueryResultRow>(
+  ctx: AppSessionContext,
+  text: string,
+  params: unknown[] = []
+) {
+  const started = performance.now();
+  const result = await withAppSession(ctx, (client) => client.query<T>(text, params));
+  return { rows: result.rows, rowCount: result.rowCount ?? 0, latencyMs: round(performance.now() - started) };
 }
 
 /** pgvector literal for a JS number array, e.g. [0.1,0.2] -> '[0.1,0.2]'. */

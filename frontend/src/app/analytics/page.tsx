@@ -40,11 +40,22 @@ import {
 import { WardHealthSummaryRecord } from "@/lib/materialized-views";
 import { DashboardShell } from "@/components/DashboardShell";
 
+interface ZoneResolutionRollup {
+  zone: string;
+  total_reports: number;
+  open_count: number;
+  resolved_count: number;
+  escalated_count: number;
+  avg_resolution_hours: number | null;
+  sla_breach_count: number;
+}
+
 export default function ExecutiveAnalyticsDashboard() {
   const [kpis, setKpis] = useState<ExecutiveCityKpis | null>(null);
   const [healthDist, setHealthDist] = useState<HealthDistributionSlice[]>([]);
   const [speciesBio, setSpeciesBio] = useState<SpeciesBiodiversityBar[]>([]);
   const [wardSummaries, setWardSummaries] = useState<WardHealthSummaryRecord[]>([]);
+  const [resolutionRollup, setResolutionRollup] = useState<ZoneResolutionRollup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [wardSearch, setWardSearch] = useState("");
@@ -59,6 +70,7 @@ export default function ExecutiveAnalyticsDashboard() {
         setHealthDist(data.health_distribution || []);
         setSpeciesBio(data.species_biodiversity || []);
         setWardSummaries(data.ward_summaries || []);
+        setResolutionRollup(data.resolution_rollup || []);
       }
     } catch (err) {
       console.error("Failed to load executive overview:", err);
@@ -477,6 +489,49 @@ export default function ExecutiveAnalyticsDashboard() {
           </div>
         </CardContent>
       </Card>
+
+      {resolutionRollup.length > 0 && (
+        <Card className="border-slate-200 shadow-xs bg-white">
+          <CardHeader className="border-b border-slate-200 py-3.5">
+            <CardTitle className="text-base font-semibold text-slate-900">
+              Zone Resolution Rollup
+            </CardTitle>
+            <CardDescription className="text-xs text-slate-500">
+              Citizen report resolution and SLA metrics from <code className="text-slate-900 font-mono">vw_resolution_rollup</code>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="text-[11px] bg-muted/20">
+                    <TableHead className="font-semibold">Zone</TableHead>
+                    <TableHead className="font-semibold text-right">Open</TableHead>
+                    <TableHead className="font-semibold text-right">Resolved</TableHead>
+                    <TableHead className="font-semibold text-right">Escalated</TableHead>
+                    <TableHead className="font-semibold text-right">SLA Breaches</TableHead>
+                    <TableHead className="font-semibold text-right">Avg Resolution (hrs)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {resolutionRollup.map((z) => (
+                    <TableRow key={z.zone} className="text-xs">
+                      <TableCell className="font-medium text-slate-900">{z.zone}</TableCell>
+                      <TableCell className="text-right font-mono">{z.open_count}</TableCell>
+                      <TableCell className="text-right font-mono">{z.resolved_count}</TableCell>
+                      <TableCell className="text-right font-mono">{z.escalated_count}</TableCell>
+                      <TableCell className="text-right font-mono">{z.sla_breach_count}</TableCell>
+                      <TableCell className="text-right font-mono">
+                        {z.avg_resolution_hours != null ? `${z.avg_resolution_hours} h` : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       </div>
     </DashboardShell>
   );

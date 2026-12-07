@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Badge } from "@/components/ui/badge";
+import { PhotoProvenanceBadge, type PhotoLocationSource } from "@/components/PhotoProvenanceBadge";
 import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
 import type { SimilarityAnalysis } from "@/lib/similarity-types";
 import {
@@ -25,6 +26,11 @@ interface TreatmentStat { treatment_name: string; treatment_type: string; total:
 interface Match {
   blob_id: string; photo_url: string; body_part: string; similarity: number; score: number | null;
   strength: "strong" | "moderate" | "weak"; cases: number; source: "field" | "reference";
+  location_source?: PhotoLocationSource;
+  capture_lat?: number | null;
+  capture_lng?: number | null;
+  metres_from_tree?: number | null;
+  on_site_verified?: boolean;
   reference: { shows: string; title: string; author: string | null; license: string; source_url: string } | null;
   diagnoses: Diagnosis[]; treatments: TreatmentStat[];
   trees: { tag_number: string; species: string; ward: string; inspected_at: string; notes: string | null }[];
@@ -372,6 +378,13 @@ export default function SimilarityPage() {
                           <Badge variant={m.source === "reference" ? "outline" : "secondary"} className="text-[10px]">
                             {m.source === "reference" ? "Reference" : "Field"}
                           </Badge>
+                          <PhotoProvenanceBadge
+                            location_source={m.location_source}
+                            capture_lat={m.capture_lat}
+                            capture_lng={m.capture_lng}
+                            metres_from_tree={m.metres_from_tree}
+                            on_site_verified={m.on_site_verified}
+                          />
                           <span className="text-[11px] font-mono text-slate-500 capitalize">
                             {m.reference ? "Wikimedia Commons" : `${m.body_part} photo · ${m.cases} confirmed cases`}
                           </span>

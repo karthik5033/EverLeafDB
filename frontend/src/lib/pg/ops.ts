@@ -19,20 +19,26 @@ export async function databaseStatus() {
   return { ...rows[0], latency_ms: latencyMs };
 }
 
-/** CALL sp_refresh_ward_health_summary_concurrently (sql/17), which also writes an audit row. */
+/** CALL sp_refresh_ward_health_summary_concurrently (sql/17) and fn_escalate_overdue() (sql/30). */
 export async function refreshWardHealthSummary(session: AppSessionContext) {
   return withAppSession(session, async (client) => {
     const { rows } = await client.query<{ p_execution_status: string; p_rows_refreshed: number; p_duration_ms: number }>(
       "CALL sp_refresh_ward_health_summary_concurrently($1)",
       [session.userId ?? null]
     );
+    const escRes = await client.query<{ escalated_reports_count: number; flagged_work_orders_count: number }>(
+      "SELECT escalated_reports_count, flagged_work_orders_count FROM fn_escalate_overdue()"
+    );
     const r = rows[0];
+    const esc = escRes.rows[0] ?? { escalated_reports_count: 0, flagged_work_orders_count: 0 };
     return {
       success: r.p_execution_status === "COMPLETED",
       execution_status: r.p_execution_status,
       status: r.p_execution_status,
       rows_refreshed: r.p_rows_refreshed,
       duration_ms: r.p_duration_ms,
+      escalated_reports_count: esc.escalated_reports_count,
+      flagged_work_orders_count: esc.flagged_work_orders_count,
       refreshed_at: new Date().toISOString(),
     };
   });

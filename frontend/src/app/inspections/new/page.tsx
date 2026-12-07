@@ -6,6 +6,7 @@ import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
 import type { Tree } from "@/lib/db";
 import { useCatalog } from "@/lib/use-catalog";
+import { haversineMetres } from "@/lib/exif-gps";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +65,7 @@ function InspectionForm() {
   const [isUploading, setIsUploading] = useState(false);
   const [vectorEmbedding, setVectorEmbedding] = useState<number[] | null>(null);
   const [vectorSource, setVectorSource] = useState<string>("CLIP ViT-B/32 (Cached Precedent)");
+  const [photoCaptureLocation, setPhotoCaptureLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   // Submission state
   const [submitting, setSubmitting] = useState(false);
@@ -94,6 +96,29 @@ function InspectionForm() {
 
   const targetTree = trees.find((t) => t.tree_id === selectedTreeId) || trees[0];
 
+  const getBrowserPosition = (): Promise<{ lat: number; lng: number; accuracy: number | null } | null> =>
+    new Promise((resolve) => {
+      if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+        resolve(null);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
+            resolve({
+              lat: coords.latitude,
+              lng: coords.longitude,
+              accuracy: Number.isFinite(coords.accuracy) ? coords.accuracy : null,
+            });
+          } else {
+            resolve(null);
+          }
+        },
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+      );
+    });
+
   // Handle image upload from camera / file picker
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -101,6 +126,7 @@ function InspectionForm() {
 
     setIsUploading(true);
     setErrorMsg(null);
+    setPhotoCaptureLocation(null);
 
     // Create immediate local preview
     const localUrl = URL.createObjectURL(file);
@@ -108,8 +134,16 @@ function InspectionForm() {
     setUploadedFileName(file.name);
 
     try {
+      const deviceCoords = await getBrowserPosition();
       const formData = new FormData();
       formData.append("file", file);
+      if (deviceCoords) {
+        formData.append("capture_lat", String(deviceCoords.lat));
+        formData.append("capture_lng", String(deviceCoords.lng));
+        if (deviceCoords.accuracy !== null) {
+          formData.append("capture_accuracy_m", String(deviceCoords.accuracy));
+        }
+      }
 
       // Call Phase 11 /api/upload endpoint (stores file, strips EXIF, generates 512-d CLIP vector)
       const res = await fetch("/api/upload", {
@@ -129,6 +163,12 @@ function InspectionForm() {
         setVectorEmbedding(data.vector.embedding);
         setVectorSource(data.vector.embedding_source);
       }
+      const effectiveLoc = data.exif_gps
+        ? { lat: data.exif_gps.lat as number, lng: data.exif_gps.lng as number }
+        : deviceCoords
+          ? { lat: deviceCoords.lat, lng: deviceCoords.lng }
+          : null;
+      setPhotoCaptureLocation(effectiveLoc);
     } catch (err: any) {
       setErrorMsg(err.message || "Failed to process photo upload");
     } finally {
@@ -136,7 +176,23 @@ function InspectionForm() {
     }
   };
 
+  const photoDistanceMetres =
+    photoCaptureLocation &&
+    targetTree &&
+    Number.isFinite(targetTree.latitude) &&
+    Number.isFinite(targetTree.longitude)
+      ? Math.round(
+          haversineMetres(
+            photoCaptureLocation.lat,
+            photoCaptureLocation.lng,
+            targetTree.latitude,
+            targetTree.longitude
+          )
+        )
+      : null;
+
   const handleUsePreset = (type: "leaf" | "trunk") => {
+    setPhotoCaptureLocation(null);
     if (type === "leaf") {
       setPreviewUrl("/specimen_leaf.jpg");
       setUploadedFileName("specimen_leaf.jpg");
@@ -415,6 +471,15 @@ function InspectionForm() {
                     </button>
                   </div>
                 </div>
+
+                {photoDistanceMetres !== null && photoDistanceMetres > 100 && targetTree && (
+                  <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                    <span>
+                      This photo was taken {photoDistanceMetres} m from tree {targetTree.tag_number} — it will not count as on-site evidence.
+                    </span>
+                  </div>
+                )}
               </CardContent>
             </Card>
 

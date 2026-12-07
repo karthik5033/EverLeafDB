@@ -18,6 +18,96 @@ export function blobIdFromUrl(url: string): string | null {
 
 type Queryable = Pick<PoolClient, "query">;
 
+export type ImageLocationSource = "exif" | "device" | "commons" | "none";
+
+export interface ImageCaptureProvenance {
+  lat: number | null;
+  lng: number | null;
+  source: ImageLocationSource;
+  accuracyM: number | null;
+  captureTime: string | null;
+}
+
+/** Validates finite WGS-84 latitude (-90..90) and longitude (-180..180). */
+export function validateLatLng(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+  const la = typeof lat === "number" ? lat : typeof lat === "string" && lat.trim() !== "" ? Number(lat) : NaN;
+  const lo = typeof lng === "number" ? lng : typeof lng === "string" && lng.trim() !== "" ? Number(lng) : NaN;
+  if (!Number.isFinite(la) || !Number.isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) {
+    return null;
+  }
+  return { lat: la, lng: lo };
+}
+
+/** Validates finite horizontal GPS accuracy in metres (0..100000). */
+export function validateAccuracyMetres(raw: unknown): number | null {
+  const acc = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+  if (!Number.isFinite(acc) || acc < 0 || acc > 100000) return null;
+  return acc;
+}
+
+/** Parses optional device capture coordinates (capture_lat, capture_lng, capture_accuracy_m) from multipart form data. */
+export function parseDeviceCaptureFromForm(
+  formData: FormData
+): { ok: true; device: { lat: number; lng: number; accuracyM: number | null } | null } | { ok: false; error: string } {
+  const rawLat = formData.get("capture_lat");
+  const rawLng = formData.get("capture_lng");
+  const rawAcc = formData.get("capture_accuracy_m");
+  const hasLat = typeof rawLat === "string" && rawLat.trim() !== "";
+  const hasLng = typeof rawLng === "string" && rawLng.trim() !== "";
+  if (!hasLat && !hasLng) {
+    return { ok: true, device: null };
+  }
+  if (!hasLat || !hasLng) {
+    return { ok: false, error: "Both capture_lat and capture_lng must be provided together." };
+  }
+  const coords = validateLatLng(rawLat, rawLng);
+  if (!coords) {
+    return { ok: false, error: "capture_lat (-90..90) and capture_lng (-180..180) must be valid finite numbers." };
+  }
+  let accuracyM: number | null = null;
+  if (typeof rawAcc === "string" && rawAcc.trim() !== "") {
+    accuracyM = validateAccuracyMetres(rawAcc);
+    if (accuracyM === null) {
+      return { ok: false, error: "capture_accuracy_m must be a finite number between 0 and 100000." };
+    }
+  }
+  return { ok: true, device: { lat: coords.lat, lng: coords.lng, accuracyM } };
+}
+
+function safeCaptureTimestamp(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  return Number.isFinite(Date.parse(iso)) ? iso : null;
+}
+
+/** Resolves capture location prioritizing EXIF GPS over device geolocation, otherwise 'none'. */
+export function resolveCaptureProvenance(
+  exifGps: { lat: number; lng: number; capturedAt: string | null } | null,
+  device: { lat: number; lng: number; accuracyM: number | null } | null
+): ImageCaptureProvenance {
+  if (exifGps) {
+    const valid = validateLatLng(exifGps.lat, exifGps.lng);
+    if (valid) {
+      return {
+        lat: valid.lat,
+        lng: valid.lng,
+        source: "exif",
+        accuracyM: null,
+        captureTime: safeCaptureTimestamp(exifGps.capturedAt),
+      };
+    }
+  }
+  if (device) {
+    return {
+      lat: device.lat,
+      lng: device.lng,
+      source: "device",
+      accuracyM: device.accuracyM,
+      captureTime: null,
+    };
+  }
+  return { lat: null, lng: null, source: "none", accuracyM: null, captureTime: null };
+}
+
 /**
  * Stores the bytes once per distinct content (sha256 is UNIQUE) and returns the blob id.
  * Re-uploading an identical photo returns the existing row.
@@ -27,14 +117,48 @@ export async function storeImageBlob(
   mimeType: string,
   sha256: string,
   uploadedBy: string | null,
-  db: Queryable = getPool()
+  db: Queryable = getPool(),
+  capture?: ImageCaptureProvenance
 ): Promise<{ blobId: string; deduplicated: boolean }> {
+  const cap = capture ?? { lat: null, lng: null, source: "none" as const, accuracyM: null, captureTime: null };
   const { rows } = await db.query<{ blob_id: string; inserted: boolean }>(
-    `INSERT INTO image_blobs (content, mime_type, byte_size, sha256, uploaded_by)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (sha256) DO UPDATE SET sha256 = EXCLUDED.sha256
+    `INSERT INTO image_blobs
+       (content, mime_type, byte_size, sha256, uploaded_by, capture_geom, location_source, location_accuracy_m, capture_time)
+     VALUES (
+       $1, $2, $3, $4, $5,
+       CASE WHEN $6::float8 IS NOT NULL AND $7::float8 IS NOT NULL
+            THEN ST_SetSRID(ST_MakePoint($7::float8, $6::float8), 4326)
+            ELSE NULL END,
+       $8, $9, $10::timestamptz
+     )
+     ON CONFLICT (sha256) DO UPDATE SET
+       sha256 = EXCLUDED.sha256,
+       capture_geom = CASE
+         WHEN image_blobs.location_source = 'none' AND EXCLUDED.location_source <> 'none' THEN EXCLUDED.capture_geom
+         ELSE image_blobs.capture_geom
+       END,
+       location_source = CASE
+         WHEN image_blobs.location_source = 'none' AND EXCLUDED.location_source <> 'none' THEN EXCLUDED.location_source
+         ELSE image_blobs.location_source
+       END,
+       location_accuracy_m = CASE
+         WHEN image_blobs.location_source = 'none' AND EXCLUDED.location_source <> 'none' THEN EXCLUDED.location_accuracy_m
+         ELSE image_blobs.location_accuracy_m
+       END,
+       capture_time = COALESCE(image_blobs.capture_time, EXCLUDED.capture_time)
      RETURNING blob_id, (xmax = 0) AS inserted`,
-    [bytes, mimeType, bytes.length, sha256, uploadedBy && isUuid(uploadedBy) ? uploadedBy : null]
+    [
+      bytes,
+      mimeType,
+      bytes.length,
+      sha256,
+      uploadedBy && isUuid(uploadedBy) ? uploadedBy : null,
+      cap.lat,
+      cap.lng,
+      cap.source,
+      cap.accuracyM,
+      cap.captureTime,
+    ]
   );
   return { blobId: rows[0].blob_id, deduplicated: !rows[0].inserted };
 }

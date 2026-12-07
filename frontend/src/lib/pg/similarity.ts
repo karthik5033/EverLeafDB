@@ -97,6 +97,11 @@ export interface PrecedentMatch {
   strength: MatchStrength;
   /** field = an inspection photo of a city tree; reference = a labelled Wikimedia Commons photo. */
   source: "field" | "reference";
+  location_source: "exif" | "device" | "commons" | "none";
+  capture_lat: number | null;
+  capture_lng: number | null;
+  metres_from_tree: number | null;
+  on_site_verified: boolean;
   reference: { shows: string; title: string; author: string | null; license: string; source_url: string } | null;
   cases: number;
   diagnoses: { disease_id: number; disease_name: string; severity: string; category: string; cases: number }[];
@@ -178,7 +183,7 @@ LIMIT $5`;
   // A stored query photo has its own confirmed diagnoses: load them alongside, as ground truth.
   const diagBlobIds = params.excludeBlobId ? [...blobIds, params.excludeBlobId] : blobIds;
 
-  const [diag, treat, trees, refs] = await Promise.all([
+  const [diag, treat, trees, refs, provenance] = await Promise.all([
     query<{ blob_id: string; disease_id: number; disease_name: string; severity: string; category: string; cases: number }>(
       `SELECT ii.blob_id, dz.disease_id, dz.name AS disease_name, dz.severity_level::text AS severity,
               dz.category, COUNT(DISTINCT d.diagnosis_id)::int AS cases
@@ -230,11 +235,40 @@ LIMIT $5`;
        WHERE r.blob_id = ANY($1::uuid[])`,
       [blobIds]
     ),
+    query<{
+      blob_id: string;
+      location_source: "exif" | "device" | "commons" | "none";
+      capture_lat: number | null;
+      capture_lng: number | null;
+      metres_from_tree: number | null;
+      on_site_verified: boolean;
+    }>(
+      `SELECT b.blob_id,
+              b.location_source,
+              ST_Y(b.capture_geom) AS capture_lat,
+              ST_X(b.capture_geom) AS capture_lng,
+              p.metres_from_tree,
+              COALESCE(p.on_site_verified, FALSE) AS on_site_verified
+       FROM image_blobs b
+       LEFT JOIN LATERAL (
+         SELECT vp.metres_from_tree, vp.on_site_verified
+         FROM vw_inspection_photo_provenance vp
+         JOIN inspections i ON i.inspection_id = vp.inspection_id
+         WHERE vp.blob_id = b.blob_id
+         ORDER BY vp.on_site_verified DESC, i.inspected_at DESC
+         LIMIT 1
+       ) p ON TRUE
+       WHERE b.blob_id = ANY($1::uuid[])`,
+      [blobIds]
+    ),
   ]);
+
+  const provenanceByBlob = new Map(provenance.rows.map((p) => [p.blob_id, p]));
 
   const matches: PrecedentMatch[] = top.rows.map((r) => {
     const similarity = Math.round(Number(r.similarity) * 1000) / 1000;
     const ref = r.source === "reference" ? refs.rows.find((x) => x.blob_id === r.blob_id) : undefined;
+    const prov = provenanceByBlob.get(r.blob_id);
     // A disease reference photo counts as one labelled example of that disease when voting.
     const diagnoses = ref
       ? ref.disease_id ? [{ disease_id: ref.disease_id, disease_name: ref.disease_name!, severity: ref.severity!, category: ref.category!, cases: 1 }] : []
@@ -247,6 +281,11 @@ LIMIT $5`;
       score: matchScore(similarity, params.kind),
       strength: strengthOf(similarity, params.kind),
       source: r.source,
+      location_source: prov?.location_source ?? "none",
+      capture_lat: prov?.capture_lat !== null && prov?.capture_lat !== undefined ? Number(prov.capture_lat) : null,
+      capture_lng: prov?.capture_lng !== null && prov?.capture_lng !== undefined ? Number(prov.capture_lng) : null,
+      metres_from_tree: prov?.metres_from_tree !== null && prov?.metres_from_tree !== undefined ? Number(prov.metres_from_tree) : null,
+      on_site_verified: Boolean(prov?.on_site_verified),
       reference: ref
         ? { shows: ref.disease_name ?? `Healthy ${ref.species}`, title: ref.title, author: ref.author, license: ref.license, source_url: ref.source_url }
         : null,
@@ -366,6 +405,7 @@ function emptyAnalysis(symptomatic: boolean | null): SimilarityAnalysis {
       ward_name: null,
       within_1km_90d_count: null,
       recent_90d_count: 0,
+      on_site_verified_photo_count: 0,
       dominant_ward_name: null,
       dominant_ward_90d_count: 0,
       active_cluster_nearby: false,
@@ -632,17 +672,24 @@ async function buildAnalysis(args: {
   // 3. Spatial & temporal patterns (last 90 days, same ward, within 1 km, active contagion cluster)
   const minSim = BANDS[kind][1];
   const [countsRes, topWardRes, clusterRes, nearbyAlertRes] = await Promise.all([
-    query<{ recent_90d_count: number; same_ward_90d_count: number; within_1km_90d_count: number }>(
+    query<{
+      recent_90d_count: number;
+      same_ward_90d_count: number;
+      within_1km_90d_count: number;
+      on_site_verified_photo_count: number;
+    }>(
       `SELECT COUNT(DISTINCT t.tree_id) FILTER (WHERE i.inspected_at >= NOW() - INTERVAL '90 days')::int AS recent_90d_count,
               COUNT(DISTINCT t.tree_id) FILTER (WHERE $7::int IS NOT NULL AND t.ward_id = $7::int AND i.inspected_at >= NOW() - INTERVAL '90 days')::int AS same_ward_90d_count,
               COUNT(DISTINCT t.tree_id) FILTER (
                 WHERE $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL
                   AND i.inspected_at >= NOW() - INTERVAL '90 days'
                   AND ST_DWithin(t.location_geom::geography, ST_SetSRID(ST_Point($9::float8, $8::float8), 4326)::geography, 1000)
-              )::int AS within_1km_90d_count
+              )::int AS within_1km_90d_count,
+              COUNT(DISTINCT ii.image_id) FILTER (WHERE COALESCE(vp.on_site_verified, FALSE))::int AS on_site_verified_photo_count
        FROM inspection_images ii
        JOIN inspections i ON i.inspection_id = ii.inspection_id
        JOIN trees t ON t.tree_id = i.tree_id
+       LEFT JOIN vw_inspection_photo_provenance vp ON vp.image_id = ii.image_id
        WHERE ii.embedding_model = $2
          AND ii.image_embedding IS NOT NULL
          AND ii.blob_id IS DISTINCT FROM $3::uuid
@@ -693,7 +740,12 @@ async function buildAnalysis(args: {
       : Promise.resolve({ rows: [] }),
   ]);
 
-  const counts = countsRes.rows[0] ?? { recent_90d_count: 0, same_ward_90d_count: 0, within_1km_90d_count: 0 };
+  const counts = countsRes.rows[0] ?? {
+    recent_90d_count: 0,
+    same_ward_90d_count: 0,
+    within_1km_90d_count: 0,
+    on_site_verified_photo_count: 0,
+  };
   const topWard = topWardRes.rows[0] ?? null;
   const within1kmCount = ctx.lat !== null && ctx.lng !== null ? counts.within_1km_90d_count : null;
 
@@ -752,25 +804,29 @@ async function buildAnalysis(args: {
   if (ctx.wardId !== null && counts.same_ward_90d_count > 0) {
     const label = ctx.wardName ?? `Ward ${ctx.wardId}`;
     bullets.push(
-      `${counts.same_ward_90d_count} similar ${counts.same_ward_90d_count === 1 ? "case" : "cases"} in ${label} in the last 90 days${counts.same_ward_90d_count >= 3 ? " — possible spread" : ""}`
+      `${counts.same_ward_90d_count} inspection ${counts.same_ward_90d_count === 1 ? "record" : "records"} near this location (${label}, last 90 days)${counts.same_ward_90d_count >= 3 ? " — possible spread" : ""}`
     );
   } else if (topWard && topWard.cases_90d >= 2) {
     bullets.push(
-      `${topWard.cases_90d} similar cases in ${topWard.ward_name} in the last ${Math.min(90, topWard.span_days)} days${topWard.cases_90d >= 3 ? " — possible spread" : ""}`
+      `${topWard.cases_90d} inspection records in ${topWard.ward_name} in the last ${Math.min(90, topWard.span_days)} days${topWard.cases_90d >= 3 ? " — possible spread" : ""}`
     );
   } else if (counts.recent_90d_count > 0) {
     bullets.push(
-      `${counts.recent_90d_count} similar ${counts.recent_90d_count === 1 ? "case" : "cases"} in the last 90 days`
+      `${counts.recent_90d_count} inspection ${counts.recent_90d_count === 1 ? "record" : "records"} in the last 90 days`
     );
   }
 
   if (within1kmCount !== null) {
     bullets.push(
       within1kmCount > 0
-        ? `${within1kmCount} similar ${within1kmCount === 1 ? "case" : "cases"} within 1 km in the last 90 days`
-        : "No similar cases within 1 km in the last 90 days"
+        ? `${within1kmCount} inspection ${within1kmCount === 1 ? "record" : "records"} near this location (within 1 km, last 90 days)`
+        : "No inspection records near this location (within 1 km, last 90 days)"
     );
   }
+
+  bullets.push(
+    `${counts.on_site_verified_photo_count} ${counts.on_site_verified_photo_count === 1 ? "photo" : "photos"} verified on site`
+  );
 
   bullets.push(
     active_cluster
@@ -794,6 +850,7 @@ async function buildAnalysis(args: {
     ward_name: ctx.wardName,
     within_1km_90d_count: within1kmCount,
     recent_90d_count: counts.recent_90d_count,
+    on_site_verified_photo_count: counts.on_site_verified_photo_count,
     dominant_ward_name: topWard?.ward_name ?? null,
     dominant_ward_90d_count: topWard?.cases_90d ?? 0,
     active_cluster_nearby: active_cluster !== null,

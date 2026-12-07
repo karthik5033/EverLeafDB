@@ -7,9 +7,10 @@ import {
   CreateCitizenReportInput
 } from "@/lib/citizen-reporting";
 import { requireStaffAuth } from "@/lib/request-auth";
-import { isPostgresEnabled, query } from "@/lib/pg/pool";
-import { blobIdFromUrl } from "@/lib/pg/images";
-import { listReportsPg, lookupReportPg } from "@/lib/pg/reports";
+import { isPostgresEnabled } from "@/lib/pg/pool";
+import { blobIdFromUrl, imageUrl, validateAccuracyMetres, validateLatLng } from "@/lib/pg/images";
+import { isUuid } from "@/lib/pg/ids";
+import { insertReportPg, listReportsPg, lookupReportPg } from "@/lib/pg/reports";
 import {
   hydrateCitizenReports,
   persistCitizenReports
@@ -19,6 +20,8 @@ const HAZARD_CATEGORIES = new Set([
   "FALLING_BRANCH", "TRUNK_DECAY_FUNGUS", "ROOT_EXCAVATION_DAMAGE", "PEST_INFESTATION",
   "OVERHANGING_POWERLINE", "DEAD_TREE_HAZARD", "OTHER",
 ]);
+
+const REPORT_LOCATION_SOURCES = new Set(["exif", "device", "manual"]);
 
 export async function GET(request: NextRequest) {
   try {
@@ -56,7 +59,9 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search") || undefined;
 
     const filters = { ward_id: wardId, status, urgency, search };
-    const reports = isPostgresEnabled() ? await listReportsPg(filters) : listCitizenReports(filters);
+    const reports = isPostgresEnabled()
+      ? await listReportsPg(filters, { userId: auth.userId, role: auth.role, wardId: auth.wardId })
+      : listCitizenReports(filters);
 
     return NextResponse.json({
       success: true,
@@ -98,16 +103,65 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const coords = validateLatLng(body.latitude, body.longitude);
+    if (!coords) {
+      return NextResponse.json(
+        { success: false, error: "latitude (-90..90) and longitude (-180..180) must be valid finite numbers." },
+        { status: 400 }
+      );
+    }
+
+    const locationSource = body.location_source ?? "manual";
+    if (!REPORT_LOCATION_SOURCES.has(locationSource)) {
+      return NextResponse.json(
+        { success: false, error: "location_source must be one of: exif, device, manual." },
+        { status: 400 }
+      );
+    }
+
+    let locationAccuracyM: number | null = null;
+    if (body.location_accuracy_m !== undefined && body.location_accuracy_m !== null) {
+      locationAccuracyM = validateAccuracyMetres(body.location_accuracy_m);
+      if (locationAccuracyM === null) {
+        return NextResponse.json(
+          { success: false, error: "location_accuracy_m must be a finite number between 0 and 100000." },
+          { status: 400 }
+        );
+      }
+    }
+
     // Public endpoint: only accept photos that were stored via /api/reports/upload
-    if (body.photo_url && !blobIdFromUrl(body.photo_url)) {
+    const urlBlobId = body.photo_url ? blobIdFromUrl(body.photo_url) : null;
+    if (body.photo_url && !urlBlobId) {
       return NextResponse.json(
         { success: false, error: "photo_url must be an image uploaded through /api/reports/upload." },
         { status: 400 }
       );
     }
+    if (body.photo_blob_id != null && (typeof body.photo_blob_id !== "string" || !isUuid(body.photo_blob_id))) {
+      return NextResponse.json(
+        { success: false, error: "photo_blob_id must be a valid UUID." },
+        { status: 400 }
+      );
+    }
+    const normalizedBlobId = body.photo_blob_id ? body.photo_blob_id.toLowerCase() : urlBlobId;
+    if (urlBlobId && normalizedBlobId && urlBlobId !== normalizedBlobId) {
+      return NextResponse.json(
+        { success: false, error: "photo_blob_id does not match photo_url." },
+        { status: 400 }
+      );
+    }
 
     // Builds the record (tracking code, urgency) from the input.
-    const report = submitCitizenReport(body);
+    const report = submitCitizenReport({
+      ...body,
+      latitude: coords.lat,
+      longitude: coords.lng,
+      photo_blob_id: normalizedBlobId,
+      photo_url: body.photo_url ?? (normalizedBlobId ? imageUrl(normalizedBlobId) : undefined),
+      location_source: locationSource,
+      location_accuracy_m: locationAccuracyM,
+    });
 
     if (!isPostgresEnabled()) {
       persistCitizenReports();
@@ -119,18 +173,30 @@ export async function POST(request: NextRequest) {
 
     // PostgreSQL is the source of truth; the BEFORE INSERT trigger assigns ward_id via ST_Contains.
     try {
-      await query(
-        `INSERT INTO citizen_reports
-           (tracking_code, reporter_name, reporter_phone, reporter_email, location,
-            address_landmark, hazard_category, urgency_level, description, photo_url, status)
-         VALUES ($1, $2, $3, $4, ST_SetSRID(ST_MakePoint($5, $6), 4326), $7, $8, $9, $10, $11, $12)`,
-        [
-          report.tracking_code, report.reporter_name, report.reporter_phone ?? null, report.reporter_email ?? null,
-          report.longitude, report.latitude, report.address_landmark, report.hazard_category,
-          report.urgency_level, report.description, report.photo_url ?? null, report.status
-        ]
-      );
+      await insertReportPg({
+        tracking_code: report.tracking_code,
+        reporter_name: report.reporter_name,
+        reporter_phone: report.reporter_phone ?? null,
+        reporter_email: report.reporter_email ?? null,
+        longitude: report.longitude,
+        latitude: report.latitude,
+        address_landmark: report.address_landmark,
+        hazard_category: report.hazard_category,
+        urgency_level: report.urgency_level,
+        description: report.description,
+        photo_url: report.photo_url ?? null,
+        photo_blob_id: normalizedBlobId,
+        location_source: locationSource,
+        location_accuracy_m: locationAccuracyM,
+      });
     } catch (dbError) {
+      const pgCode = (dbError as { code?: string })?.code;
+      if (pgCode === "23503") {
+        return NextResponse.json(
+          { success: false, error: "Referenced photo was not found. Please upload the photo again." },
+          { status: 400 }
+        );
+      }
       console.error("[reports POST] citizen_reports insert failed", dbError);
       return NextResponse.json({ success: false, error: "Could not save the report. Please try again." }, { status: 500 });
     }

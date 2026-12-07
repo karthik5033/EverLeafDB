@@ -16,6 +16,9 @@ SELECT * FROM vw_species_biodiversity_distribution;
 
 -- Materialized Ward Health Summary
 SELECT * FROM mv_ward_health_summary ORDER BY health_index_pct ASC;
+
+-- Zone Resolution Rollup
+SELECT * FROM vw_resolution_rollup WHERE rollup_level = 'zone' ORDER BY zone;
 `.trim();
 
 export async function GET(_request: NextRequest) {
@@ -34,6 +37,7 @@ export async function GET(_request: NextRequest) {
       health_distribution: data.health_distribution,
       species_biodiversity: data.species_biodiversity,
       ward_summaries: data.ward_summaries,
+      resolution_rollup: [],
       sql_executed: SQL_EXECUTED
     });
   } catch (error: any) {
