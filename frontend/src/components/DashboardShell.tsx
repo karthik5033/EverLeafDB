@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { NewReportAlert } from "@/components/NewReportAlert";
 
 interface NavItem {
   title: string;
@@ -479,6 +480,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </div>
         </div>
       </div>
+      {(sessionUser?.role === "supervisor" || sessionUser?.role === "admin") && (
+        <NewReportAlert role={sessionUser.role} userId={sessionUser.user_id} />
+      )}
     </TooltipProvider>
   );
 }
