@@ -140,8 +140,22 @@ export async function POST(request: NextRequest) {
 
     if (isPostgresEnabled()) {
       try {
+        const plantedDate =
+          typeof body.planted_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.planted_date)
+            ? body.planted_date
+            : undefined;
         const { tree, sql } = await createTree(
-          { species_id: body.species_id, species_common, latitude, longitude, height_m, dbh_cm, condition_score, ward_id },
+          {
+            species_id: body.species_id,
+            species_common,
+            latitude,
+            longitude,
+            height_m,
+            dbh_cm,
+            condition_score,
+            ward_id,
+            planted_date: plantedDate,
+          },
           { userId: auth.userId, role: auth.role, wardId: auth.wardId }
         );
         return NextResponse.json(

@@ -116,6 +116,7 @@ export interface NewTreeInput {
   dbh_cm?: number;
   condition_score?: number;
   ward_id?: string;
+  planted_date?: string;
 }
 
 export class SpatialConstraintError extends Error {
@@ -142,7 +143,7 @@ export async function createTree(input: NewTreeInput, session: AppSessionContext
         1),
       COALESCE($3, (SELECT ward_id FROM fn_detect_ward_for_coordinate($4, $5))),
       ST_SetSRID(ST_Point($4, $5), 4326),
-      CURRENT_DATE, $6, $7, $8, $9)
+      COALESCE($10::date, CURRENT_DATE), $6, $7, $8, $9)
     RETURNING tree_id`;
 
   try {
@@ -159,6 +160,7 @@ export async function createTree(input: NewTreeInput, session: AppSessionContext
         Math.round((input.dbh_cm ?? 40) * Math.PI * 100) / 100,
         status,
         score,
+        input.planted_date ?? null,
       ]);
       return rows[0].tree_id;
     });

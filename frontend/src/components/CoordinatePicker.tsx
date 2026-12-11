@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import type { Ward } from "@/lib/db";
 import { useCatalog } from "@/lib/use-catalog";
-import { stContains, stDistanceMeters, LngLat } from "@/lib/gis";
-import { MapPin, Compass, CheckCircle2, AlertCircle, Crosshair } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { stContains, LngLat } from "@/lib/gis";
+import { CheckCircle2, AlertCircle, Crosshair } from "lucide-react";
 
 interface CoordinatePickerProps {
   initialLat?: number;
@@ -17,21 +16,7 @@ interface CoordinatePickerProps {
   }) => void;
 }
 
-// Bounding envelope for Bangalore Municipal Zone
-const MAP_BBOX = {
-  minLng: 77.560,
-  maxLng: 77.660,
-  minLat: 12.920,
-  maxLat: 13.020
-};
-
-const PRESET_LOCATIONS = [
-  { name: "Cubbon Park", lat: 12.9716, lng: 77.5946, wardId: "ward_03" },
-  { name: "Lalbagh West", lat: 12.9510, lng: 77.5840, wardId: "ward_02" },
-  { name: "CBD Boulevard", lat: 12.9730, lng: 77.6010, wardId: "ward_01" },
-  { name: "Indiranagar 100ft", lat: 12.9780, lng: 77.6410, wardId: "ward_04" },
-  { name: "Koramangala 4th", lat: 12.9340, lng: 77.6210, wardId: "ward_05" }
-];
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 export default function CoordinatePicker({
   initialLat = 12.9716,
@@ -41,13 +26,55 @@ export default function CoordinatePicker({
   const { wards } = useCatalog();
   const [lat, setLat] = useState(initialLat);
   const [lng, setLng] = useState(initialLng);
+  const initializedRef = useRef(false);
+
+  const mapBbox = useMemo(() => {
+    const fallback = { minLng: 77.56, maxLng: 77.66, minLat: 12.92, maxLat: 13.02 };
+    if (wards.length === 0) return fallback;
+
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+
+    for (const w of wards) {
+      for (const [pLng, pLat] of w.polygon) {
+        if (pLng < minLng) minLng = pLng;
+        if (pLng > maxLng) maxLng = pLng;
+        if (pLat < minLat) minLat = pLat;
+        if (pLat > maxLat) maxLat = pLat;
+      }
+    }
+
+    if (!Number.isFinite(minLng) || !Number.isFinite(minLat)) return fallback;
+
+    const lngPad = (maxLng - minLng || 0.01) * 0.05;
+    const latPad = (maxLat - minLat || 0.01) * 0.05;
+    return {
+      minLng: minLng - lngPad,
+      maxLng: maxLng + lngPad,
+      minLat: minLat - latPad,
+      maxLat: maxLat + latPad
+    };
+  }, [wards]);
+
+  // When wards first loads and the current point is outside all of them, snap once to the first ward's centroid
+  useEffect(() => {
+    if (initializedRef.current || wards.length === 0) return;
+    initializedRef.current = true;
+    const point: LngLat = [lng, lat];
+    if (!wards.some((w) => stContains(w.polygon, point)) && wards[0]?.centroid) {
+      setLat(round4(wards[0].centroid[1]));
+      setLng(round4(wards[0].centroid[0]));
+    }
+  }, [wards, lat, lng]);
 
   // Find containing ward via PostGIS ST_Contains
   const detectedWard = useMemo(() => {
     const point: LngLat = [lng, lat];
-    return wards.find((w) => stContains(w.polygon, point)) || wards[0] || null;
+    return wards.find((w) => stContains(w.polygon, point)) ?? null;
   }, [wards, lat, lng]);
-  const isContained = detectedWard ? stContains(detectedWard.polygon, [lng, lat]) : false;
+  const isContained = detectedWard !== null;
 
   useEffect(() => {
     onCoordinatesChange({ latitude: lat, longitude: lng, detectedWard });
@@ -58,17 +85,17 @@ export default function CoordinatePicker({
     const x = (e.clientX - rect.left) / rect.width; // 0 to 1
     const y = (e.clientY - rect.top) / rect.height; // 0 to 1
 
-    const newLng = MAP_BBOX.minLng + x * (MAP_BBOX.maxLng - MAP_BBOX.minLng);
+    const newLng = mapBbox.minLng + x * (mapBbox.maxLng - mapBbox.minLng);
     // Y is inverted in SVG/pixels vs latitude
-    const newLat = MAP_BBOX.maxLat - y * (MAP_BBOX.maxLat - MAP_BBOX.minLat);
+    const newLat = mapBbox.maxLat - y * (mapBbox.maxLat - mapBbox.minLat);
 
-    setLat(Math.round(newLat * 10000) / 10000);
-    setLng(Math.round(newLng * 10000) / 10000);
+    setLat(round4(newLat));
+    setLng(round4(newLng));
   };
 
   // Map coords to pixel percentages
-  const markerX = ((lng - MAP_BBOX.minLng) / (MAP_BBOX.maxLng - MAP_BBOX.minLng)) * 100;
-  const markerY = ((MAP_BBOX.maxLat - lat) / (MAP_BBOX.maxLat - MAP_BBOX.minLat)) * 100;
+  const markerX = ((lng - mapBbox.minLng) / (mapBbox.maxLng - mapBbox.minLng)) * 100;
+  const markerY = ((mapBbox.maxLat - lat) / (mapBbox.maxLat - mapBbox.minLat)) * 100;
 
   return (
     <div className="space-y-4">
@@ -78,23 +105,28 @@ export default function CoordinatePicker({
           <Crosshair className="w-3.5 h-3.5 text-slate-700" />
           Quick Pick:
         </span>
-        {PRESET_LOCATIONS.map((preset) => (
-          <button
-            key={preset.name}
-            type="button"
-            onClick={() => {
-              setLat(preset.lat);
-              setLng(preset.lng);
-            }}
-            className={`min-h-10 sm:min-h-0 text-xs px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full border transition-all ${
-              lat === preset.lat && lng === preset.lng
-                ? "bg-slate-900 text-white border-slate-900 shadow-xs font-bold"
-                : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-            }`}
-          >
-            {preset.name}
-          </button>
-        ))}
+        {wards.map((w) => {
+          const cLng = round4(w.centroid[0]);
+          const cLat = round4(w.centroid[1]);
+          const isActive = lat === cLat && lng === cLng;
+          return (
+            <button
+              key={w.ward_id}
+              type="button"
+              onClick={() => {
+                setLat(cLat);
+                setLng(cLng);
+              }}
+              className={`min-h-10 sm:min-h-0 text-xs px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full border transition-all ${
+                isActive
+                  ? "bg-slate-900 text-white border-slate-900 shadow-xs font-bold"
+                  : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+              }`}
+            >
+              {w.name}
+            </button>
+          );
+        })}
       </div>
 
       {/* Interactive Mini-Map Canvas */}
@@ -107,7 +139,7 @@ export default function CoordinatePicker({
         
         {/* Render Ward Geofence Polygons */}
         <svg
-          viewBox={`${MAP_BBOX.minLng} ${MAP_BBOX.minLat} ${MAP_BBOX.maxLng - MAP_BBOX.minLng} ${MAP_BBOX.maxLat - MAP_BBOX.minLat}`}
+          viewBox={`${mapBbox.minLng} ${mapBbox.minLat} ${mapBbox.maxLng - mapBbox.minLng} ${mapBbox.maxLat - mapBbox.minLat}`}
           className="absolute inset-0 w-full h-full transform scale-y-[-1] pointer-events-none"
         >
           {wards.map((w) => {
@@ -193,12 +225,12 @@ export default function CoordinatePicker({
             ) : (
               <>
                 <AlertCircle className="w-3 h-3 text-amber-700" />
-                <span className="text-amber-800 font-bold">Nearest Fallback</span>
+                <span className="text-amber-800 font-bold">ST_Contains = FALSE</span>
               </>
             )}
           </div>
           <div className="text-xs font-bold truncate mt-0.5">
-            {detectedWard ? `${detectedWard.name} (${detectedWard.ward_id.toUpperCase()})` : "Loading…"}
+            {detectedWard ? `${detectedWard.name} (${detectedWard.ward_id.toUpperCase()})` : "Outside every ward in your scope"}
           </div>
         </div>
       </div>

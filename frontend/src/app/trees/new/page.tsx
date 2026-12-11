@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
 import type { Ward } from "@/lib/db";
 import { useCatalog } from "@/lib/use-catalog";
+import { wardIdFromCode } from "@/lib/pg/ids";
 import CoordinatePicker from "@/components/CoordinatePicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -24,7 +25,7 @@ import {
 
 export default function NewTreeRegistrationPage() {
   const router = useRouter();
-  const { species, wards, loading: catalogLoading } = useCatalog();
+  const { species, loading: catalogLoading } = useCatalog();
   const [speciesId, setSpeciesId] = useState(1);
   const [heightM, setHeightM] = useState(12.5);
   const [dbhCm, setDbhCm] = useState(45.0);
@@ -46,14 +47,8 @@ export default function NewTreeRegistrationPage() {
     }
   }, [species, speciesId]);
 
-  useEffect(() => {
-    if (wards.length > 0 && !coords.detectedWard) {
-      const defaultWard = wards.find((w) => w.ward_id === "ward_03") || wards[2] || wards[0];
-      setCoords((prev) => ({ ...prev, detectedWard: defaultWard }));
-    }
-  }, [wards, coords.detectedWard]);
-
   const selectedSpecies = species.find((s) => s.species_id === speciesId) || species[0];
+  const detectedWardId = wardIdFromCode(coords.detectedWard?.ward_id);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +68,7 @@ export default function NewTreeRegistrationPage() {
           latitude: coords.latitude,
           longitude: coords.longitude,
           ward_id: coords.detectedWard.ward_id,
+          planted_date: plantedDate,
           height_m: heightM,
           dbh_cm: dbhCm,
           health_status: healthStatus,
@@ -136,7 +132,7 @@ export default function NewTreeRegistrationPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">1. Botanical Taxonomy</CardTitle>
-                <CardDescription>Select verified species from 25 cataloged urban taxa</CardDescription>
+                <CardDescription>Select verified species from {species.length} cataloged urban taxa</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
@@ -264,6 +260,12 @@ export default function NewTreeRegistrationPage() {
                 />
               </CardContent>
             </Card>
+            {!catalogLoading && !coords.detectedWard && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>Pick a point inside your ward</span>
+              </div>
+            )}
           </div>
 
           {/* Right Sidebar: SQL Live Preview & Actions */}
@@ -276,20 +278,24 @@ export default function NewTreeRegistrationPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 font-mono text-xs">
-                <div className="p-3 bg-gray-950 text-slate-200 rounded-xl overflow-x-auto text-[11px] leading-relaxed shadow-inner">
-                  <span className="text-purple-400">INSERT INTO</span> trees (<br/>
-                  &nbsp;&nbsp;species_id, ward_id, location_geom,<br/>
-                  &nbsp;&nbsp;height_meters, girth_cm, health_status<br/>
-                  )<br/>
-                  <span className="text-purple-400">VALUES</span> (<br/>
-                  &nbsp;&nbsp;{speciesId}, <span className="text-amber-300">&apos;{coords.detectedWard?.ward_id ?? "..."}&apos;</span>,<br/>
-                  &nbsp;&nbsp;<span className="text-slate-300">ST_SetSRID</span>(<br/>
-                  &nbsp;&nbsp;&nbsp;&nbsp;<span className="text-slate-300">ST_Point</span>({coords.longitude.toFixed(4)}, {coords.latitude.toFixed(4)}),<br/>
-                  &nbsp;&nbsp;&nbsp;&nbsp;4326<br/>
-                  &nbsp;&nbsp;),<br/>
-                  &nbsp;&nbsp;{heightM}, {dbhCm}, <span className="text-amber-300">&apos;{healthStatus.toLowerCase()}&apos;</span><br/>
-                  );
-                </div>
+                <pre className="whitespace-pre p-3 bg-gray-950 text-slate-200 rounded-xl overflow-x-auto text-[11px] leading-relaxed shadow-inner">
+                  <span className="text-purple-400">INSERT INTO</span>
+                  {" trees (\n  species_id, ward_id, location_geom,\n  planted_date, height_meters, girth_cm, health_status\n)\n"}
+                  <span className="text-purple-400">VALUES</span>
+                  {" (\n  "}
+                  {speciesId}
+                  {", "}
+                  {detectedWardId !== null ? detectedWardId : "NULL"}
+                  {",\n  "}
+                  <span className="text-slate-300">ST_SetSRID</span>
+                  {"(\n    "}
+                  <span className="text-slate-300">ST_Point</span>
+                  {`(${coords.longitude.toFixed(4)}, ${coords.latitude.toFixed(4)}),\n    4326\n  ),\n  `}
+                  <span className="text-amber-300">&apos;{plantedDate}&apos;</span>
+                  {`, ${heightM}, ${Math.round(dbhCm * Math.PI * 100) / 100}, `}
+                  <span className="text-amber-300">&apos;{healthStatus.toLowerCase()}&apos;</span>
+                  {"\n);"}
+                </pre>
 
                 <div className="space-y-1.5 pt-2 text-[11px] text-muted-foreground">
                   <div className="flex items-center justify-between">
