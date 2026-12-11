@@ -314,8 +314,7 @@ export default function SimilarityPage() {
             </div>
 
             <div className="text-[11px] text-slate-500 leading-relaxed px-1">
-              Photos and descriptions are embedded with <span className="font-mono">{result?.model ?? "gemini-embedding-2"}</span> (512 dimensions)
-              and ranked in PostgreSQL by pgvector cosine distance (<code>&lt;=&gt;</code>) against inspection photos and a labelled
+              Photos and descriptions are turned into 512-dimension vectors and ranked in PostgreSQL by pgvector cosine distance (<code>&lt;=&gt;</code>) against inspection photos and a labelled
               Wikimedia Commons reference gallery. For photos, the score out of 100 places the raw cosine between a typical
               unrelated photo (0) and a typical photo of the same disease (100); unrelated tree photos already have a cosine near 0.77.
             </div>
