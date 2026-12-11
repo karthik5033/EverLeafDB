@@ -15,6 +15,7 @@ import { AuditLog } from "../types/database";
 export type KanbanColumnId = "PENDING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
 export interface KanbanWorkOrderItem extends WorkOrder {
+  assigned_by_name?: string | null;
   tree_tag: string;
   species_common: string;
   species_scientific: string;

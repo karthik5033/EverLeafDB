@@ -123,8 +123,9 @@ try {
   for (const u of SYSTEM_USERS) {
     const ward = wardIdFromCode(u.assigned_ward_id);
     await client.query(
-      `INSERT INTO users (user_id, username, email, password_hash, role, assigned_ward_id) VALUES ($1, $2, $3, '!disabled', $4, $5)`,
-      [u.user_id, u.username, u.email, u.role, keep.includes(ward) ? ward : null]
+      `INSERT INTO users (user_id, username, email, password_hash, role, assigned_ward_id, full_name, zone)
+       VALUES ($1, $2, $3, '!disabled', $4, $5, $6, $7)`,
+      [u.user_id, u.username, u.email, u.role, keep.includes(ward) ? ward : null, u.name, u.zone ?? null]
     );
     users.push({ user_id: u.user_id, role: u.role, assigned_ward_id: ward });
     count("users (app login accounts)");

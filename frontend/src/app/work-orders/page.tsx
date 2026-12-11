@@ -436,7 +436,10 @@ export default function WorkOrdersKanbanPage() {
                           <div className="flex items-center justify-between text-xs pt-1.5 border-t border-border/40">
                             <span className="flex items-center gap-1.5 truncate flex-1 min-w-0 pr-2">
                               <UserCheck className="h-3.5 w-3.5 text-slate-600 shrink-0" />
-                              <span className="truncate">{item.assigned_crew}</span>
+                              <span className="truncate">
+                                {item.assigned_crew}
+                                {item.assigned_by_name && <span className="text-slate-400"> · by {item.assigned_by_name}</span>}
+                              </span>
                             </span>
 
                             {/* SLA */}

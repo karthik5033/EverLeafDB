@@ -21,9 +21,16 @@ function columnFor(status: string): KanbanColumnId {
 
 const ORDER_SQL = `
 SELECT k.*, wo.assigned_crew, wo.cost_estimate_usd, wo.status::text AS raw_status,
-       COALESCE(tx.name, k.disease_name, 'Unassigned protocol') AS protocol
+       COALESCE(ia.full_name, ia.username) AS assignee_name,
+       COALESCE(ib.full_name, ib.username) AS assigned_by_name,
+       COALESCE(tx.name, k.disease_name,
+                'Citizen report ' || cr.tracking_code || ' · ' || REPLACE(cr.hazard_category::text, '_', ' '),
+                NULLIF(wo.assignment_notes, ''), 'Unassigned protocol') AS protocol
 FROM vw_work_orders_kanban k
 JOIN work_orders wo ON wo.order_id = k.order_id
+LEFT JOIN users ia ON ia.user_id = wo.assigned_to_user_id   -- inspector doing the work
+LEFT JOIN users ib ON ib.user_id = wo.assigned_by_user_id   -- supervisor/admin who assigned it
+LEFT JOIN citizen_reports cr ON cr.report_id = wo.citizen_report_id
 LEFT JOIN LATERAL (
   SELECT t.name FROM treatment_records tr JOIN treatments t ON t.treatment_id = tr.treatment_id
   WHERE tr.diagnosis_id = wo.diagnosis_id ORDER BY tr.start_date DESC NULLS LAST LIMIT 1
@@ -41,7 +48,9 @@ function toItem(r: Record<string, unknown>): KanbanWorkOrderItem {
     priority: String(r.priority) as WorkOrder["priority"],
     status: status as WorkOrder["status"],
     protocol: String(r.protocol),
-    assigned_crew: String(r.assigned_crew ?? "Unassigned"),
+    // Show the assigned inspector first; assigned_crew only exists on older crew-dispatched orders.
+    assigned_crew: String(r.assignee_name ?? r.assigned_crew ?? "Unassigned"),
+    assigned_by_name: r.assigned_by_name ? String(r.assigned_by_name) : null,
     dispatched_at: created,
     closed_at: r.closed_at ? iso(r.closed_at) : null,
     sla_hours: due ? Math.max(0, Math.round((due.getTime() - new Date(created).getTime()) / 3600000)) : 0,
