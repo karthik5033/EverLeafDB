@@ -3,11 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Trees, FilePlus2, Search, LogOut } from "lucide-react";
+import { Trees, FilePlus2, LogOut } from "lucide-react";
 
 const CITIZEN_NAV = [
   { label: "Report a Hazard", href: "/report", icon: FilePlus2 },
-  { label: "Track Report", href: "/report/track", icon: Search },
 ];
 
 export function CitizenShell({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -40,7 +41,12 @@ import {
 } from "@/lib/citizen-reporting";
 import { CitizenShell } from "@/components/CitizenShell";
 import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
-import type { SimilarityAnalysis } from "@/lib/similarity-types";
+
+const LeafletLocationPicker = dynamic(() => import("@/components/LeafletLocationPicker"), {
+  ssr: false,
+  loading: () => <div className="w-full h-72 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-500">Loading street map…</div>,
+});
+import type { SimilarityAnalysis, VisionDiagnosis } from "@/lib/similarity-types";
 import { prepareImageForUpload, appendPreparedUpload } from "@/lib/client-image";
 
 const HAZARD_CATEGORIES: { id: CitizenHazardCategory; label: string; desc: string }[] = [
@@ -82,14 +88,119 @@ export default function CitizenReportingPage() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [similarityAnalysis, setSimilarityAnalysis] = useState<SimilarityAnalysis | null>(null);
   const [symptomCheck, setSymptomCheck] = useState<{ symptomatic: boolean; symptoms: string } | null>(null);
+  const [visionDiagnosis, setVisionDiagnosis] = useState<VisionDiagnosis | null>(null);
   const [visionDescription, setVisionDescription] = useState<string | null>(null);
   const lastAiDescription = useRef("");
+  const coordsRef = useRef<{ lat: number | null; lng: number | null }>({ lat: null, lng: null });
+  coordsRef.current = { lat: latitude, lng: longitude };
+
+  // Keep uploaded photo URL/blob across accidental reloads or dev fast-refreshes until submitted or removed.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("everleaf_report_photo_draft");
+      if (saved && !photoUrl) {
+        const parsed = JSON.parse(saved) as { url?: string; blobId?: string | null; info?: string | null };
+        if (parsed.url) {
+          setPhotoUrl(parsed.url);
+          setPhotoBlobId(parsed.blobId ?? null);
+          if (parsed.info) setUploadInfo(parsed.info);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const acquireAccuratePosition = (): Promise<{ lat: number; lng: number; accuracy: number | null }> =>
+    new Promise((resolve, reject) => {
+      if (!("geolocation" in navigator)) {
+        reject(new Error("Geolocation unsupported"));
+        return;
+      }
+      const finishWithBest = (initial: GeolocationPosition) => {
+        let best = initial;
+        if (best.coords.accuracy <= 35 || typeof navigator.geolocation.watchPosition !== "function") {
+          resolve({
+            lat: Number(best.coords.latitude.toFixed(6)),
+            lng: Number(best.coords.longitude.toFixed(6)),
+            accuracy: Number.isFinite(best.coords.accuracy) ? Math.round(best.coords.accuracy * 10) / 10 : null,
+          });
+          return;
+        }
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          navigator.geolocation.clearWatch(watchId);
+          clearTimeout(timer);
+          resolve({
+            lat: Number(best.coords.latitude.toFixed(6)),
+            lng: Number(best.coords.longitude.toFixed(6)),
+            accuracy: Number.isFinite(best.coords.accuracy) ? Math.round(best.coords.accuracy * 10) / 10 : null,
+          });
+        };
+        const watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (pos.coords.accuracy < best.coords.accuracy) best = pos;
+            if (best.coords.accuracy <= 25) done();
+          },
+          () => done(),
+          { enableHighAccuracy: true, maximumAge: 0 }
+        );
+        const timer = setTimeout(done, 3500);
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        finishWithBest,
+        (err) => {
+          if (err.code === err.PERMISSION_DENIED) {
+            reject(err);
+            return;
+          }
+          // Desktop browsers without GPS hardware often fail high-accuracy; fall back to network/Wi-Fi fix.
+          navigator.geolocation.getCurrentPosition(
+            finishWithBest,
+            (fallbackErr) => reject(fallbackErr),
+            { enableHighAccuracy: false, timeout: 4500, maximumAge: 300000 }
+          );
+        },
+        { enableHighAccuracy: true, timeout: 4500, maximumAge: 30000 }
+      );
+    });
+
+  const applyCoordinates = async (
+    lat: number,
+    lng: number,
+    source: "device" | "exif" | "manual",
+    accuracy: number | null,
+    statusPrefix: string,
+    overwriteAddress = false
+  ) => {
+    setLatitude(lat);
+    setLongitude(lng);
+    setLocationSource(source);
+    setLocationAccuracyM(accuracy);
+    let status = statusPrefix;
+    if (overwriteAddress || !addressLandmark.trim()) {
+      try {
+        const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+        const data = await res.json();
+        if (res.ok && data?.success && data.address) setAddressLandmark(data.address);
+        else status += " · address not found, enter it manually";
+      } catch {
+        status += " · address lookup failed, enter it manually";
+      }
+    }
+    setGeoStatus(status);
+  };
 
   const analyzePhoto = async (url: string) => {
     setIsAnalyzing(true);
     setAiNote(null);
     setSimilarityAnalysis(null);
     setSymptomCheck(null);
+    setVisionDiagnosis(null);
     setVisionDescription(null);
     try {
       const res = await fetch("/api/reports/analyze", {
@@ -97,8 +208,8 @@ export default function CitizenReportingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           photo_url: url,
-          latitude: latitude ?? undefined,
-          longitude: longitude ?? undefined,
+          latitude: coordsRef.current.lat ?? undefined,
+          longitude: coordsRef.current.lng ?? undefined,
         }),
       });
       const data = await res.json();
@@ -119,7 +230,26 @@ export default function CitizenReportingPage() {
       lastAiDescription.current = text;
       setSimilarityAnalysis(data.similarity_analysis ?? null);
       setSymptomCheck(data.symptom_check ?? null);
+      setVisionDiagnosis(data.vision_diagnosis ?? null);
       setVisionDescription(a.description ?? null);
+
+      // If no coordinates are set yet and Gemini read a visible street/landmark clue, predict coordinates from it.
+      if (a.location_clue && (coordsRef.current.lat === null || coordsRef.current.lng === null)) {
+        try {
+          const geoRes = await fetch(`/api/geocode?q=${encodeURIComponent(a.location_clue)}`);
+          const geoData = await geoRes.json();
+          if (geoRes.ok && geoData?.success && Number.isFinite(geoData.lat) && Number.isFinite(geoData.lng)) {
+            setLatitude(geoData.lat);
+            setLongitude(geoData.lng);
+            setLocationSource("manual");
+            setLocationAccuracyM(null);
+            if (!addressLandmark.trim()) setAddressLandmark(geoData.address || a.location_clue);
+            setGeoStatus(`Predicted location from visible photo clue "${a.location_clue}"`);
+          }
+        } catch {
+          // Best-effort landmark geocoding
+        }
+      }
     } catch {
       setAiNote({ tone: "warn", text: "Automatic fill unavailable. Please fill the fields yourself." });
     } finally {
@@ -134,6 +264,7 @@ export default function CitizenReportingPage() {
     try {
       let init: RequestInit;
       let clientExif: { lat: number; lng: number; capturedAt: string | null } | null = null;
+      let deviceFix: { lat: number; lng: number; accuracy: number | null } | null = null;
       if (typeof input === "string") {
         init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: input }) };
       } else {
@@ -141,6 +272,22 @@ export default function CitizenReportingPage() {
         clientExif = prepared.exif;
         const formData = new FormData();
         appendPreparedUpload(formData, prepared);
+        // If browser geolocation permission is already granted, attach live device fix for provenance & fallback.
+        if (!clientExif && "permissions" in navigator) {
+          try {
+            const perm = await navigator.permissions.query({ name: "geolocation" as PermissionName });
+            if (perm.state === "granted") {
+              deviceFix = await acquireAccuratePosition().catch(() => null);
+              if (deviceFix) {
+                formData.append("capture_lat", String(deviceFix.lat));
+                formData.append("capture_lng", String(deviceFix.lng));
+                if (deviceFix.accuracy !== null) formData.append("capture_accuracy_m", String(deviceFix.accuracy));
+              }
+            }
+          } catch {
+            // Ignore permissions API errors
+          }
+        }
         init = { method: "POST", body: formData };
       }
       const res = await fetch("/api/reports/upload", init);
@@ -153,12 +300,32 @@ export default function CitizenReportingPage() {
         setUploadError(data?.error || "Failed to upload image.");
         return null;
       }
+      const resolvedExif = data.exif_gps ?? clientExif ?? null;
+      const infoText = `Stored in PostgreSQL image_blobs · ${data.mime_type} · ${data.size_kb} KB${data.deduplicated ? " · identical image already stored, reused" : ""}`;
       setPhotoUrl(data.url);
       setPhotoBlobId(data.blob_id ?? null);
-      setPhotoExifGps(data.exif_gps ?? clientExif ?? null);
-      setUploadInfo(
-        `Stored in PostgreSQL image_blobs · ${data.mime_type} · ${data.size_kb} KB${data.deduplicated ? " · identical image already stored, reused" : ""}`
-      );
+      setPhotoExifGps(resolvedExif);
+      setUploadInfo(infoText);
+      try {
+        sessionStorage.setItem("everleaf_report_photo_draft", JSON.stringify({ url: data.url, blobId: data.blob_id ?? null, info: infoText }));
+      } catch {
+        // Ignore storage errors
+      }
+      // Automatically populate accurate location from photo EXIF GPS (priority) or granted device GPS when unset.
+      if (resolvedExif && (coordsRef.current.lat === null || coordsRef.current.lng === null || locationSource === "exif")) {
+        const lat = Number(resolvedExif.lat.toFixed(6));
+        const lng = Number(resolvedExif.lng.toFixed(6));
+        await applyCoordinates(lat, lng, "exif", null, `Location auto-detected from photo EXIF GPS (${lat.toFixed(5)}, ${lng.toFixed(5)})`, false);
+      } else if (deviceFix && (coordsRef.current.lat === null || coordsRef.current.lng === null)) {
+        await applyCoordinates(
+          deviceFix.lat,
+          deviceFix.lng,
+          "device",
+          deviceFix.accuracy,
+          `Location auto-detected via device GPS${deviceFix.accuracy ? ` (±${Math.round(deviceFix.accuracy)}m accuracy)` : ""}`,
+          false
+        );
+      }
       if (analyze) void analyzePhoto(data.url);
       return data.url as string;
     } catch {
@@ -170,6 +337,11 @@ export default function CitizenReportingPage() {
   };
 
   const clearEvidence = () => {
+    try {
+      sessionStorage.removeItem("everleaf_report_photo_draft");
+    } catch {
+      // Ignore
+    }
     setPhotoUrl("");
     setPhotoBlobId(null);
     setPhotoExifGps(null);
@@ -180,12 +352,15 @@ export default function CitizenReportingPage() {
     setAiNote(null);
     setSimilarityAnalysis(null);
     setSymptomCheck(null);
+    setVisionDiagnosis(null);
     setVisionDescription(null);
   };
 
   // Geo status
   const [isLocating, setIsLocating] = useState(false);
   const [geoStatus, setGeoStatus] = useState<string | null>(null);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const pickerGeoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [assignedWard, setAssignedWard] = useState<{
     ward_id: number;
     ward_name: string;
@@ -193,6 +368,48 @@ export default function CitizenReportingPage() {
     is_exact_match: boolean;
     distance_km: number;
   } | null>(null);
+
+  // Inline citizen update lookup (status / resolution only)
+  const [showUpdateLookup, setShowUpdateLookup] = useState(false);
+  const [lookupCode, setLookupCode] = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupResult, setLookupResult] = useState<CitizenReport | null>(null);
+
+  const handleLookupReportUpdate = async (codeOverride?: string) => {
+    const code = (codeOverride ?? lookupCode).trim().toUpperCase();
+    if (!code) {
+      setLookupError("Enter your tracking code.");
+      return;
+    }
+    setLookupCode(code);
+    setShowUpdateLookup(true);
+    setLookupLoading(true);
+    setLookupError(null);
+    try {
+      const res = await fetch(`/api/reports?code=${encodeURIComponent(code)}`);
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data.report) {
+        setLookupResult(null);
+        setLookupError(data?.error || `No report found for '${code}'.`);
+      } else {
+        setLookupResult(data.report);
+      }
+    } catch {
+      setLookupResult(null);
+      setLookupError("Could not check report update right now.");
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("code");
+    if (code?.trim()) {
+      void handleLookupReportUpdate(code.trim());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Submission result
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -256,46 +473,38 @@ export default function CitizenReportingPage() {
     }
   }, [activeTab, triageFilterStatus]);
 
-  // Live browser geolocation, then reverse-geocode via /api/geocode for the landmark field
-  const handleDetectLocation = () => {
+  // Live browser geolocation with accuracy refinement, then reverse-geocode via /api/geocode
+  const handleDetectLocation = async () => {
     if (!("geolocation" in navigator)) {
       setGeoStatus("This browser does not support location access. Enter coordinates or use address lookup.");
       return;
     }
     setIsLocating(true);
     setGeoStatus(null);
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        const lat = Number(coords.latitude.toFixed(6));
-        const lng = Number(coords.longitude.toFixed(6));
-        setLatitude(lat);
-        setLongitude(lng);
-        setLocationSource("device");
-        setLocationAccuracyM(Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy * 10) / 10 : null);
-        let status = `GPS locked (±${Math.round(coords.accuracy)}m accuracy)`;
-        try {
-          const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
-          const data = await res.json();
-          if (res.ok && data?.success && data.address) setAddressLandmark(data.address);
-          else status += " · address not found, enter it manually";
-        } catch {
-          status += " · address lookup failed, enter it manually";
-        }
-        setGeoStatus(status);
-        setIsLocating(false);
-      },
-      (err) => {
-        setGeoStatus(
-          err.code === err.PERMISSION_DENIED
-            ? "Location permission denied. Allow it in your browser, or use address lookup."
-            : err.code === err.TIMEOUT
-              ? "Location request timed out. Try again or use address lookup."
-              : "Could not determine your location. Enter coordinates or use address lookup."
-        );
-        setIsLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    try {
+      const fix = await acquireAccuratePosition();
+      await applyCoordinates(
+        fix.lat,
+        fix.lng,
+        "device",
+        fix.accuracy,
+        `GPS locked${fix.accuracy !== null ? ` (±${Math.round(fix.accuracy)}m accuracy)` : ""}`,
+        true
+      );
+    } catch (err: any) {
+      if (err?.code === 2 || err?.code === 3) {
+        setShowMapPicker(true);
+      }
+      setGeoStatus(
+        err?.code === 1
+          ? "Location permission denied. Allow it in your browser, use address lookup, or pick on the map below."
+          : err?.code === 3
+            ? "Browser GPS timed out on this device. Search a Bengaluru address, upload a geotagged photo, or click a spot on the map below."
+            : "Could not determine your location. Search an address or click a spot on the map below."
+      );
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const handleUsePhotoLocation = async () => {
@@ -408,6 +617,11 @@ export default function CitizenReportingPage() {
 
       setSubmittedReport(data.report);
       try {
+        sessionStorage.removeItem("everleaf_report_photo_draft");
+      } catch {
+        // Ignore
+      }
+      try {
         const existing = JSON.parse(localStorage.getItem("everleaf_recent_reports") || "[]");
         const entry = {
           tracking_code: data.report.tracking_code,
@@ -474,15 +688,87 @@ export default function CitizenReportingPage() {
             </p>
           </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <Link href="/report/track" className="w-full sm:w-auto">
-            <Button variant="outline" className="w-full sm:w-auto gap-2 rounded-full">
-              <Search className="w-4 h-4 text-slate-600" />
-              Track Existing Report
-            </Button>
-          </Link>
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowUpdateLookup((v) => !v)}
+            className="w-full sm:w-auto gap-2 rounded-full"
+          >
+            <Search className="w-4 h-4 text-slate-600" />
+            {showUpdateLookup ? "Hide Report Update" : "Check Report Update"}
+          </Button>
         </div>
       </div>
+
+      {showUpdateLookup && (
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base text-slate-900">Check Report Update</CardTitle>
+            <CardDescription className="text-xs text-slate-500">
+              Enter your tracking code to view the current status and resolution update.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleLookupReportUpdate();
+              }}
+              className="flex flex-col sm:flex-row gap-2"
+            >
+              <Input
+                value={lookupCode}
+                onChange={(e) => setLookupCode(e.target.value)}
+                placeholder="e.g., CR-2026-3080"
+                className="font-mono text-sm"
+              />
+              <Button type="submit" disabled={lookupLoading} className="bg-slate-900 hover:bg-slate-800 text-white shrink-0">
+                {lookupLoading ? "Checking..." : "Check Update"}
+              </Button>
+            </form>
+            {lookupError && <p className="text-xs text-red-600">{lookupError}</p>}
+            {lookupResult && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-slate-900">{lookupResult.tracking_code}</span>
+                  <Badge variant="outline" className="bg-white font-mono">
+                    {lookupResult.status.replace(/_/g, " ")}
+                  </Badge>
+                </div>
+                <div className="text-slate-600">
+                  Ward {lookupResult.ward_id} ({lookupResult.ward_name}) · {lookupResult.address_landmark}
+                </div>
+                {(lookupResult.routed_supervisor_name || lookupResult.routed_inspector_name) && (
+                  <div className="text-slate-600">
+                    {lookupResult.routed_supervisor_name ? `Supervisor: ${lookupResult.routed_supervisor_name}` : ""}
+                    {lookupResult.routed_supervisor_name && lookupResult.routed_inspector_name ? " · " : ""}
+                    {lookupResult.routed_inspector_name ? `Inspector: ${lookupResult.routed_inspector_name}` : ""}
+                  </div>
+                )}
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-slate-800">
+                  <span className="font-semibold">Latest Update: </span>
+                  {lookupResult.resolution_summary
+                    ? lookupResult.resolution_summary
+                    : lookupResult.status === "RESOLVED"
+                      ? `Resolved${lookupResult.resolved_at ? ` on ${new Date(lookupResult.resolved_at).toLocaleString()}` : ""}.`
+                      : lookupResult.status === "REJECTED"
+                        ? "Report closed by municipal staff."
+                        : lookupResult.status === "IN_PROGRESS"
+                          ? "Field inspection or crew work is currently in progress."
+                          : lookupResult.status === "ASSIGNED"
+                            ? "Assigned to a field inspector for on-site verification."
+                            : lookupResult.status === "ROUTED"
+                              ? "Routed to the local ward supervisor for review."
+                              : lookupResult.status === "ESCALATED"
+                                ? "Escalated for priority municipal review."
+                                : "Submitted and awaiting ward routing."}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* SUBMISSION TAB */}
       {activeTab === "submit" && (
@@ -539,12 +825,14 @@ export default function CitizenReportingPage() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                  <Link href={`/report/track?code=${submittedReport.tracking_code}`} className="flex-1">
-                    <Button className="w-full bg-slate-900 hover:bg-slate-800 text-white gap-2">
-                      <Search className="w-4 h-4" />
-                      Track This Report Live
-                    </Button>
-                  </Link>
+                  <Button
+                    type="button"
+                    onClick={() => void handleLookupReportUpdate(submittedReport.tracking_code)}
+                    className="flex-1 bg-slate-900 hover:bg-slate-800 text-white gap-2"
+                  >
+                    <Search className="w-4 h-4" />
+                    Check Report Update
+                  </Button>
                   <Button
                     variant="outline"
                     onClick={() => {
@@ -719,6 +1007,7 @@ export default function CitizenReportingPage() {
                     <SimilarityAnalysisCard
                       analysis={similarityAnalysis}
                       symptomCheck={symptomCheck}
+                      visionDiagnosis={visionDiagnosis}
                       fallbackDescription={visionDescription}
                       compact
                     />
@@ -776,15 +1065,55 @@ export default function CitizenReportingPage() {
                           Use photo&apos;s location
                         </Button>
                       )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowMapPicker((v) => !v)}
+                        className="text-xs min-h-10 sm:h-7 gap-1 rounded-full"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        {showMapPicker ? "Hide Bengaluru Map" : "Pick on Bengaluru Map"}
+                      </Button>
                     </div>
                     {geoStatus ? (
                       <p className="text-xs text-slate-500 mt-2">{geoStatus}</p>
                     ) : latitude === null || longitude === null ? (
                       <p className="text-xs text-slate-500 mt-2">
-                        Detect GPS, use the photo&apos;s EXIF location, look up an address, or enter coordinates below.
+                        Detect GPS, use the photo&apos;s EXIF location, look up an address, or pick on the map.
                       </p>
                     ) : null}
                   </div>
+
+                  {showMapPicker && (
+                    <div className="rounded-xl border border-slate-200 p-3 bg-slate-50/70">
+                      <LeafletLocationPicker
+                        latitude={latitude}
+                        longitude={longitude}
+                        onSelect={({ latitude: pLat, longitude: pLng, detectedWard }) => {
+                          setLatitude(pLat);
+                          setLongitude(pLng);
+                          setLocationSource("manual");
+                          setLocationAccuracyM(null);
+                          setGeoStatus(
+                            detectedWard
+                              ? `Pinned in ${detectedWard.name} (${pLat.toFixed(5)}, ${pLng.toFixed(5)})`
+                              : `Pinned (${pLat.toFixed(5)}, ${pLng.toFixed(5)})`
+                          );
+                          if (pickerGeoTimer.current) clearTimeout(pickerGeoTimer.current);
+                          pickerGeoTimer.current = setTimeout(async () => {
+                            try {
+                              const res = await fetch(`/api/geocode?lat=${pLat}&lng=${pLng}`);
+                              const data = await res.json();
+                              if (res.ok && data?.success && data.address) setAddressLandmark(data.address);
+                            } catch {
+                              // Best-effort reverse geocode
+                            }
+                          }, 350);
+                        }}
+                      />
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
@@ -1005,11 +1334,6 @@ export default function CitizenReportingPage() {
 
               {/* Submit Action */}
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2">
-                <Link href="/report/track" className="w-full sm:w-auto">
-                  <Button variant="ghost" type="button" className="w-full sm:w-auto text-slate-600">
-                    Cancel
-                  </Button>
-                </Link>
                 <Button
                   type="submit"
                   disabled={isSubmitting}
@@ -1179,11 +1503,6 @@ export default function CitizenReportingPage() {
                                 Mark Resolved
                               </Button>
                             )}
-                            <Link href={`/report/track?code=${report.tracking_code}`}>
-                              <Button size="sm" variant="ghost" className="h-7 text-xs text-slate-600 gap-1">
-                                View Stepper <ArrowRight className="w-3 h-3" />
-                              </Button>
-                            </Link>
                           </div>
                         </div>
                       </div>

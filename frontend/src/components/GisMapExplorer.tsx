@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import L from "leaflet";
 import type { Tree, Ward } from "@/lib/db";
 import { useCatalog } from "@/lib/use-catalog";
@@ -49,6 +50,7 @@ import {
 interface GisMapExplorerProps {
   initialTreeId?: string;
   initialWardId?: string;
+  initialSearch?: string;
   className?: string;
 }
 
@@ -82,11 +84,47 @@ const BASEMAP_TILES = {
 
 type BasemapKey = keyof typeof BASEMAP_TILES;
 
+const escapeHtml = (value: string | number | null | undefined): string =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const extractBlobId = (url: string | null | undefined): string | null => {
+  if (!url) return null;
+  const m = url.match(/\/api\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+  return m ? m[1] : null;
+};
+
+function buildSimilarityHref(opts: {
+  blobId?: string | null;
+  photoUrl?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  wardId?: string | number | null;
+  species?: string | null;
+}): string | null {
+  const blobId = opts.blobId || extractBlobId(opts.photoUrl);
+  const qs = new URLSearchParams();
+  if (blobId) qs.set("blob_id", blobId);
+  else if (opts.photoUrl) qs.set("photo_url", opts.photoUrl);
+  else return null;
+  if (typeof opts.lat === "number" && Number.isFinite(opts.lat)) qs.set("lat", String(opts.lat));
+  if (typeof opts.lng === "number" && Number.isFinite(opts.lng)) qs.set("lng", String(opts.lng));
+  if (opts.wardId !== undefined && opts.wardId !== null && String(opts.wardId) !== "") qs.set("ward_id", String(opts.wardId));
+  if (opts.species) qs.set("species", opts.species);
+  return `/similarity?${qs.toString()}`;
+}
+
 export default function GisMapExplorer({
   initialTreeId,
   initialWardId = "ward_03",
+  initialSearch = "",
   className = ""
 }: GisMapExplorerProps) {
+  const router = useRouter();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
@@ -154,9 +192,10 @@ export default function GisMapExplorer({
   const [showWards, setShowWards] = useState(true);
   const [showTrees, setShowTrees] = useState(true);
   const [healthFilter, setHealthFilter] = useState<"ALL" | "HEALTHY" | "MONITOR" | "CRITICAL">("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   // Citizen reports (staff-only API); plotted so a tracking code, report ID or photo ID can be found on the map.
   const [reports, setReports] = useState<CitizenReport[]>([]);
+  const [reportFocusIdx, setReportFocusIdx] = useState(0);
   useEffect(() => {
     fetch("/api/reports")
       .then((r) => (r.ok ? r.json() : null))
@@ -167,7 +206,9 @@ export default function GisMapExplorer({
     const q = searchQuery.toLowerCase().trim();
     if (!q) return reports;
     return reports.filter((r) =>
-      [r.tracking_code, r.report_id, r.photo_url ?? ""].some((v) => v.toLowerCase().includes(q))
+      [r.tracking_code, r.report_id, r.photo_url ?? "", r.address_landmark ?? "", r.description ?? ""].some((v) =>
+        v.toLowerCase().includes(q)
+      )
     );
   }, [reports, searchQuery]);
   const [hoveredWard, setHoveredWard] = useState<Ward | null>(null);
@@ -384,15 +425,68 @@ export default function GisMapExplorer({
       renderSingleTreeMarker(tree, group, map);
     });
 
-    // Citizen reports: violet dots, distinct from the tree health colours
+    // Citizen reports: violet dots with interactive popup showing uploaded photo + Similarity Search link
     matchedReports.forEach((r) => {
-      L.circleMarker([r.latitude, r.longitude], {
-        radius: 6, fillColor: "#7c3aed", color: "#ffffff", weight: 2, opacity: 1, fillOpacity: 0.95
-      })
-        .bindTooltip(`Citizen report ${r.tracking_code} · ${r.hazard_category.replace(/_/g, " ")} · ${r.status.replace(/_/g, " ")}`, {
-          direction: "top", offset: [0, -6]
-        })
-        .addTo(group);
+      const reportMarker = L.circleMarker([r.latitude, r.longitude], {
+        radius: 8, fillColor: "#7c3aed", color: "#ffffff", weight: 2.5, opacity: 1, fillOpacity: 0.95
+      });
+
+      reportMarker.bindTooltip(
+        `Citizen report ${r.tracking_code} · ${r.hazard_category.replace(/_/g, " ")} · ${r.status.replace(/_/g, " ")}`,
+        { direction: "top", offset: [0, -6] }
+      );
+
+      const simHref = buildSimilarityHref({
+        blobId: r.photo_blob_id ?? null,
+        photoUrl: r.photo_url ?? null,
+        lat: r.latitude,
+        lng: r.longitude,
+        wardId: r.ward_id,
+      });
+
+      const reportPopupHtml = `
+        <div class="p-1 min-w-[230px] max-w-[260px] font-sans text-slate-800">
+          <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200 gap-1">
+            <span class="font-mono text-xs font-bold text-violet-900 bg-violet-50 px-1.5 py-0.5 rounded border border-violet-200">${escapeHtml(r.tracking_code)}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(r.urgency_level)}</span>
+          </div>
+          ${
+            r.photo_url
+              ? `<div class="mb-2 rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
+                   <img src="${escapeHtml(r.photo_url)}" alt="Uploaded hazard photo" class="w-full h-32 object-cover block" />
+                 </div>`
+              : `<div class="mb-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-2.5 py-3 text-[11px] text-slate-400 text-center">No photo attached to this report</div>`
+          }
+          <div class="font-bold text-xs text-slate-900 leading-tight mb-0.5">${escapeHtml(r.hazard_category.replace(/_/g, " "))}</div>
+          <div class="text-[11px] text-slate-500 mb-1.5 line-clamp-2">${escapeHtml(r.address_landmark)}</div>
+          <div class="text-[10px] font-mono text-slate-500 bg-slate-50 px-2 py-1 rounded border border-slate-100 mb-2">
+            Loc: ${escapeHtml(r.location_source ?? "manual")} · ${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}
+          </div>
+          ${
+            simHref
+              ? `<button id="sim-report-btn-${escapeHtml(r.report_id)}" class="w-full py-1.5 bg-[#1e3a42] hover:bg-[#162d33] text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                   <span>Open in Similarity Search</span> &rarr;
+                 </button>`
+              : ""
+          }
+        </div>
+      `;
+
+      reportMarker.bindPopup(reportPopupHtml, { maxWidth: 280 });
+      reportMarker.on("popupopen", () => {
+        if (!simHref) return;
+        const btn = document.getElementById(`sim-report-btn-${r.report_id}`);
+        if (btn) {
+          btn.onclick = () => router.push(simHref);
+        }
+      });
+      reportMarker.on("click", (e) => {
+        L.DomEvent.stopPropagation(e);
+      });
+      reportMarker.addTo(group);
+      if (searchQuery.trim() && matchedReports.length === 1 && filteredTrees.length === 0) {
+        reportMarker.openPopup();
+      }
     });
   }, [filteredTrees, matchedReports, currentZoom, activeTree, showTrees]);
 
@@ -425,34 +519,59 @@ export default function GisMapExplorer({
       offset: [0, -6]
     });
 
+    const treeSimHref = buildSimilarityHref({
+      blobId: tree.photo_blob_id ?? null,
+      photoUrl: tree.photo_url ?? null,
+      lat: tree.latitude,
+      lng: tree.longitude,
+      wardId: tree.ward_id,
+      species: tree.species_common,
+    });
+
     // Interactive Leaflet Popup
     const popupContent = `
-      <div class="p-1 min-w-[210px] font-sans text-slate-800">
+      <div class="p-1 min-w-[220px] max-w-[260px] font-sans text-slate-800">
         <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200">
-          <span class="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">${tree.tag_number}</span>
+          <span class="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(tree.tag_number)}</span>
           <span class="text-xs font-bold px-1.5 py-0.5 rounded ${
             isCritical
               ? "bg-red-100 text-red-700"
               : isMonitor
               ? "bg-amber-100 text-amber-700"
               : "bg-slate-100 text-slate-700"
-          }">${tree.health_status}</span>
+          }">${escapeHtml(tree.health_status)}</span>
         </div>
-        <div class="font-bold text-sm text-slate-900 leading-tight">${tree.species_common}</div>
-        <div class="text-xs text-slate-500 italic mb-2">${tree.species_scientific}</div>
+        ${
+          tree.photo_url
+            ? `<div class="mb-2 rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
+                 <img src="${escapeHtml(tree.photo_url)}" alt="${escapeHtml(tree.species_common)}" class="w-full h-28 object-cover block" />
+               </div>`
+            : ""
+        }
+        <div class="font-bold text-sm text-slate-900 leading-tight">${escapeHtml(tree.species_common)}</div>
+        <div class="text-xs text-slate-500 italic mb-2">${escapeHtml(tree.species_scientific)}</div>
         <div class="grid grid-cols-2 gap-1.5 text-xs font-mono bg-slate-50 p-2 rounded-lg border border-slate-100 mb-2.5">
-          <div><span class="text-slate-400">Height:</span> <b>${tree.height_m}m</b></div>
-          <div><span class="text-slate-400">DBH:</span> <b>${tree.dbh_cm}cm</b></div>
-          <div><span class="text-slate-400">Condition:</span> <b>${tree.condition_score}/5</b></div>
-          <div><span class="text-slate-400">Ward:</span> <b>${tree.ward_name.split(" ")[0]}</b></div>
+          <div><span class="text-slate-400">Height:</span> <b>${escapeHtml(tree.height_m)}m</b></div>
+          <div><span class="text-slate-400">DBH:</span> <b>${escapeHtml(tree.dbh_cm)}cm</b></div>
+          <div><span class="text-slate-400">Condition:</span> <b>${escapeHtml(tree.condition_score)}/5</b></div>
+          <div><span class="text-slate-400">Ward:</span> <b>${escapeHtml(tree.ward_name.split(" ")[0])}</b></div>
         </div>
-        <button id="inspect-btn-${tree.tree_id}" class="w-full py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
-          <span>Open Specimen Dossier</span> &rarr;
-        </button>
+        <div class="flex flex-col gap-1.5">
+          ${
+            treeSimHref
+              ? `<button id="sim-tree-btn-${escapeHtml(tree.tree_id)}" class="w-full py-1.5 bg-[#1e3a42] hover:bg-[#162d33] text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                   <span>Open in Similarity Search</span> &rarr;
+                 </button>`
+              : ""
+          }
+          <button id="inspect-btn-${escapeHtml(tree.tree_id)}" class="w-full py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+            <span>Open Specimen Dossier</span> &rarr;
+          </button>
+        </div>
       </div>
     `;
 
-    marker.bindPopup(popupContent, { maxWidth: 260 });
+    marker.bindPopup(popupContent, { maxWidth: 280 });
 
     marker.on("popupopen", () => {
       const btn = document.getElementById(`inspect-btn-${tree.tree_id}`);
@@ -461,6 +580,12 @@ export default function GisMapExplorer({
           setActiveTree(tree);
           setIsSheetOpen(true);
         };
+      }
+      if (treeSimHref) {
+        const simBtn = document.getElementById(`sim-tree-btn-${tree.tree_id}`);
+        if (simBtn) {
+          simBtn.onclick = () => router.push(treeSimHref);
+        }
       }
     });
 
@@ -519,6 +644,15 @@ export default function GisMapExplorer({
     if (!mapInstanceRef.current || filteredTrees.length === 0) return;
     const bounds = L.latLngBounds(filteredTrees.map((t) => [t.latitude, t.longitude]));
     mapInstanceRef.current.flyToBounds(bounds, { padding: [60, 60], duration: 1.2 });
+  };
+
+  const handleJumpToNextReport = () => {
+    if (!mapInstanceRef.current || reports.length === 0) return;
+    const withPhoto = reports.filter((r) => Boolean(r.photo_url));
+    const pool = withPhoto.length > 0 ? withPhoto : reports;
+    const target = pool[reportFocusIdx % pool.length];
+    setReportFocusIdx((i) => i + 1);
+    mapInstanceRef.current.flyTo([target.latitude, target.longitude], 17, { duration: 1.0 });
   };
 
   const handleSelectWard = (wardId: string) => {
@@ -580,6 +714,21 @@ export default function GisMapExplorer({
             >
               <Compass className="w-4 h-4 text-slate-700" />
             </Button>
+            {reports.length > 0 && (
+              <>
+                <div className="h-4 w-px bg-slate-200 mx-0.5" />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleJumpToNextReport}
+                  className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 flex items-center gap-1.5"
+                  title="Fly to uploaded citizen report"
+                >
+                  <span className="w-2 h-2 rounded-full bg-violet-600 inline-block" />
+                  <span>Reports ({reports.length})</span>
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Basemap Switcher (Satellite / Dark / Streets) */}
@@ -849,6 +998,16 @@ export default function GisMapExplorer({
                 </SheetDescription>
               </SheetHeader>
 
+              {activeTree.photo_url && (
+                <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                  <img
+                    src={activeTree.photo_url}
+                    alt={`${activeTree.species_common} inspection photo`}
+                    className="w-full h-44 object-cover"
+                  />
+                </div>
+              )}
+
               {/* Dendrometric Measurements */}
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3 font-mono text-xs">
                 <div className="flex items-center justify-between">
@@ -916,6 +1075,25 @@ export default function GisMapExplorer({
 
               {/* Action Buttons */}
               <div className="space-y-2.5 pt-4 border-t border-slate-200">
+                {(() => {
+                  const href = buildSimilarityHref({
+                    blobId: activeTree.photo_blob_id ?? null,
+                    photoUrl: activeTree.photo_url ?? null,
+                    lat: activeTree.latitude,
+                    lng: activeTree.longitude,
+                    wardId: activeTree.ward_id,
+                    species: activeTree.species_common,
+                  });
+                  return href ? (
+                    <Link href={href} className="w-full block">
+                      <Button className="w-full bg-[#1e3a42] hover:bg-[#162d33] text-white font-bold h-10 shadow-xs">
+                        <Search className="w-4 h-4 mr-2" />
+                        Open in Similarity Search
+                      </Button>
+                    </Link>
+                  ) : null;
+                })()}
+
                 <Link href={`/inspections/new?tree_id=${activeTree.tree_id}`} className="w-full block">
                   <Button className="w-full bg-slate-950 hover:bg-slate-800 text-white font-bold h-10 shadow-xs">
                     <Stethoscope className="w-4 h-4 mr-2" />

@@ -31,6 +31,8 @@ export interface Tree {
   planted_at: string;
   last_inspected_at: string;
   active_alerts_count: number;
+  photo_url?: string | null;
+  photo_blob_id?: string | null;
 }
 
 export interface Ward {

@@ -104,20 +104,31 @@ function InspectionForm() {
         resolve(null);
         return;
       }
+      const onSuccess = ({ coords }: GeolocationPosition) => {
+        if (Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
+          resolve({
+            lat: Number(coords.latitude.toFixed(6)),
+            lng: Number(coords.longitude.toFixed(6)),
+            accuracy: Number.isFinite(coords.accuracy) ? coords.accuracy : null,
+          });
+        } else {
+          resolve(null);
+        }
+      };
       navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-          if (Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
-            resolve({
-              lat: coords.latitude,
-              lng: coords.longitude,
-              accuracy: Number.isFinite(coords.accuracy) ? coords.accuracy : null,
-            });
-          } else {
+        onSuccess,
+        (err) => {
+          if (err.code === err.PERMISSION_DENIED) {
             resolve(null);
+            return;
           }
+          navigator.geolocation.getCurrentPosition(
+            onSuccess,
+            () => resolve(null),
+            { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+          );
         },
-        () => resolve(null),
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
       );
     });
 

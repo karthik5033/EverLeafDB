@@ -6,7 +6,7 @@ import { extractTextNotesEmbedding, extractVisualEmbedding, GEMINI_EMBEDDING_MOD
 import { MAX_FILE_SIZE_BYTES, prepareUploadedImage } from "@/lib/storage";
 import { checkSymptoms, type SymptomCheck } from "@/lib/report-vision";
 import { getImageBlob } from "@/lib/pg/images";
-import { findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob, type AnalysisContext } from "@/lib/pg/similarity";
+import { emptyAnalysis, findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob, type AnalysisContext } from "@/lib/pg/similarity";
 
 const ROLES: Parameters<typeof requireStaffAuth>[1] = ["admin", "supervisor", "field_inspector"];
 const parseNum = (v: unknown): number | null => {
@@ -43,24 +43,28 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = requireStaffAuth(request, ROLES);
   if (!auth.ok) return auth.response;
-  if (!isPostgresEnabled()) return fail("The Similarity Lab needs the PostgreSQL database.", 503);
 
   const started = performance.now();
   try {
     let vector: number[] | null = null;
+    let embeddingWarning: string | null = null;
     let excludeBlobId: string | null = null;
     let organ: string | null = null;
     let queryKind: "stored_photo" | "uploaded_photo" | "text";
     let context: AnalysisContext = {};
-    // Photo queries: Gemini first says whether disease signs are visible. Whole-photo embeddings weigh
-    // leaf shape and colour more than small lesions, so a healthy look-alike can outscore a real precedent.
+    // Photo queries: Gemini Vision reads the photo directly to diagnose visible disease/part issues
+    // (both when similar DB precedents exist and when nothing in DB is similar).
     let symptomCheck: Promise<SymptomCheck | null> = Promise.resolve(null);
+    let symptomError: string | null = null;
     const startSymptomCheck = (bytes: Buffer, mime: string) => {
       symptomCheck = checkSymptoms(bytes, mime).catch((e: Error) => {
+        symptomError = e.message;
         console.warn("[similarity] symptom check unavailable:", e.message);
         return null;
       });
     };
+
+    const pgOn = isPostgresEnabled();
 
     if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
       const form = await request.formData();
@@ -77,11 +81,19 @@ export async function POST(request: NextRequest) {
       const img = await prepareUploadedImage(Buffer.from(await file.arrayBuffer()), file.type || "image/jpeg").catch((e: Error) => e);
       if (img instanceof Error) return fail(img.message, 400);
       startSymptomCheck(img.cleanBuffer, img.mimeType);
-      const emb = await extractVisualEmbedding(img.cleanBuffer, file.name);
-      if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the photo.", 503);
-      vector = emb.embedding;
       queryKind = "uploaded_photo";
+      if (pgOn) {
+        const emb = await extractVisualEmbedding(img.cleanBuffer, file.name);
+        if (emb.available && emb.embedding) {
+          vector = emb.embedding;
+        } else {
+          embeddingWarning = emb.reason || "Could not embed the photo for vector matching.";
+        }
+      } else {
+        embeddingWarning = "PostgreSQL vector database is inactive; showing Gemini visual diagnosis only.";
+      }
     } else {
+      if (!pgOn) return fail("The Similarity Lab needs the PostgreSQL database.", 503);
       const body = await request.json().catch(() => null);
       organ = isOrgan(body?.organ) ? body.organ : null;
       context = {
@@ -98,13 +110,16 @@ export async function POST(request: NextRequest) {
         if (!blob) return fail("Photo not found.", 404);
         const bytes = blob.content;
         startSymptomCheck(bytes, blob.mime_type);
+        queryKind = "stored_photo";
         vector = await storedEmbeddingForBlob(excludeBlobId!, sessionCtx);
         if (!vector) {
           const emb = await extractVisualEmbedding(bytes);
-          if (!emb.available || !emb.embedding) return fail(emb.reason || "Could not embed the photo.", 503);
-          vector = emb.embedding;
+          if (emb.available && emb.embedding) {
+            vector = emb.embedding;
+          } else {
+            embeddingWarning = emb.reason || "Could not embed the photo for vector matching.";
+          }
         }
-        queryKind = "stored_photo";
       } else if (typeof body?.text === "string" && body.text.trim()) {
         const text = body.text.trim();
         if (text.length > MAX_TEXT_CHARS) return fail(`Keep the description under ${MAX_TEXT_CHARS} characters.`, 400);
@@ -118,6 +133,32 @@ export async function POST(request: NextRequest) {
     }
 
     const symptom_check = await symptomCheck;
+    const vision_diagnosis = symptom_check?.diagnosis ?? null;
+
+    // If vector embedding wasn't available, still return Gemini Vision's image-processing diagnosis if it succeeded.
+    if (!vector) {
+      if (!vision_diagnosis && !symptom_check) {
+        return fail(embeddingWarning || symptomError || "Could not analyze or embed the photo.", 503);
+      }
+      return NextResponse.json({
+        success: true,
+        query_kind: queryKind,
+        model: vision_diagnosis?.model ?? GEMINI_EMBEDDING_MODEL,
+        organ_filter: organ,
+        elapsed_ms: Math.round(performance.now() - started),
+        query_case: [],
+        recommendation: null,
+        healthy_support: null,
+        symptom_check,
+        vision_diagnosis,
+        symptom_error: symptomError,
+        embedding_warning: embeddingWarning,
+        analysis: emptyAnalysis(symptom_check?.symptomatic ?? null, vision_diagnosis?.recommended_action),
+        matches: [],
+        sql_executed: "-- Vector similarity skipped; Gemini Vision image diagnosis returned.",
+      });
+    }
+
     // Only a positive verdict narrows the search: a missed symptom must never hide a diseased precedent.
     const health = symptom_check?.symptomatic ? "diseased" : null;
     const { matches, recommendation, healthy_support, query_case, analysis, sql } = await findPrecedents(
@@ -131,6 +172,10 @@ export async function POST(request: NextRequest) {
       },
       { userId: auth.userId, role: auth.role, wardId: auth.wardId }
     );
+    const enrichedAnalysis =
+      analysis.verdict === "no relevant images found" && vision_diagnosis?.recommended_action
+        ? { ...analysis, recommended_next_step: vision_diagnosis.recommended_action }
+        : analysis;
     return NextResponse.json({
       success: true,
       query_kind: queryKind,
@@ -141,7 +186,10 @@ export async function POST(request: NextRequest) {
       recommendation,
       healthy_support,
       symptom_check,
-      analysis,
+      vision_diagnosis,
+      symptom_error: symptomError,
+      embedding_warning: embeddingWarning,
+      analysis: enrichedAnalysis,
       matches,
       sql_executed: sql,
     });

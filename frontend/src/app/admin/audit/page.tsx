@@ -42,13 +42,14 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { DashboardShell } from "@/components/DashboardShell";
+import { SYSTEM_USERS } from "@/lib/auth-rbac";
 
 interface AuditEntry {
   log_id: number;
-  user_id: string;
+  user_id: string | null;
   action: "INSERT" | "UPDATE" | "DELETE" | "DISPATCH" | "LOGIN";
   table_name: string;
-  record_id: string;
+  record_id: string | null;
   old_values: Record<string, unknown> | null;
   new_values: Record<string, unknown> | null;
   performed_at: string;
@@ -141,9 +142,9 @@ export default function AdminAuditPage() {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase().trim();
     return (
-      log.record_id.toLowerCase().includes(q) ||
-      log.user_id.toLowerCase().includes(q) ||
-      log.table_name.toLowerCase().includes(q) ||
+      (log.record_id ?? "").toLowerCase().includes(q) ||
+      (log.user_id ?? "").toLowerCase().includes(q) ||
+      (log.table_name ?? "").toLowerCase().includes(q) ||
       JSON.stringify(log.new_values || {}).toLowerCase().includes(q)
     );
   });
@@ -158,11 +159,14 @@ export default function AdminAuditPage() {
   };
 
   // Role Resolver for User IDs
-  const resolveActorName = (userId: string): { label: string; role: string } => {
-    if (userId.endsWith("001")) return { label: "Dr. Elena Rostova", role: "Municipal Admin" };
-    if (userId.endsWith("002")) return { label: "Marcus Vance", role: "Municipal Tree Supervisor" };
-    if (userId.endsWith("003")) return { label: "Sarah Jenkins", role: "Field Inspector" };
-    if (userId.endsWith("004")) return { label: "David Kim", role: "Field Inspector" };
+  const resolveActorName = (userId: string | null | undefined): { label: string; role: string } => {
+    if (!userId) return { label: "System / Public", role: "Anonymous or Trigger" };
+    const known = SYSTEM_USERS.find((u) => u.user_id === userId || u.username === userId);
+    if (known) return { label: known.name, role: known.title };
+    if (userId.endsWith("001")) return { label: "Dr. S. Ramanathan", role: "Municipal Admin" };
+    if (userId.endsWith("002")) return { label: "Zone Supervisor", role: "Municipal Tree Supervisor" };
+    if (userId.endsWith("003")) return { label: "Field Inspector", role: "Field Inspector" };
+    if (userId.endsWith("004")) return { label: "Field Inspector", role: "Field Inspector" };
     if (userId.endsWith("005")) return { label: "Public Citizen", role: "Citizen Reporter" };
     return { label: `User ...${userId.slice(-6)}`, role: "Authorized User" };
   };

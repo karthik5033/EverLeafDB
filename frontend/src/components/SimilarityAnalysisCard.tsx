@@ -3,15 +3,27 @@
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import type { AnalysisVerdict, SimilarityAnalysis } from "@/lib/similarity-types";
+import type { AnalysisVerdict, SimilarityAnalysis, VisionDiagnosis } from "@/lib/similarity-types";
 
 interface SimilarityAnalysisCardProps {
   analysis: SimilarityAnalysis;
   symptomCheck?: { symptomatic: boolean; symptoms: string } | null;
+  visionDiagnosis?: VisionDiagnosis | null;
+  symptomError?: string | null;
   fallbackDescription?: string | null;
   queryImage?: string | null;
   compact?: boolean;
 }
+
+const PART_LABEL: Record<VisionDiagnosis["affected_part"], string> = {
+  leaf: "Leaf / Foliage",
+  bark: "Bark / Cortex",
+  trunk: "Trunk / Stem",
+  root: "Root / Flare",
+  canopy: "Crown Canopy",
+  whole_tree: "Whole Tree",
+  none: "No Visible Issue",
+};
 
 const VERDICT_LABEL: Record<AnalysisVerdict, string> = {
   "strong match": "Strong match",
@@ -28,11 +40,13 @@ const VERDICT_VARIANT: Record<AnalysisVerdict, "default" | "secondary" | "outlin
 export function SimilarityAnalysisCard({
   analysis,
   symptomCheck,
+  visionDiagnosis,
+  symptomError,
   fallbackDescription,
   queryImage,
   compact = false,
 }: SimilarityAnalysisCardProps) {
-  const symptomText = symptomCheck?.symptoms || fallbackDescription || null;
+  const symptomText = visionDiagnosis?.visual_findings || symptomCheck?.symptoms || fallbackDescription || null;
   const noMatches = analysis.verdict === "no relevant images found";
 
   return (
@@ -69,13 +83,38 @@ export function SimilarityAnalysisCard({
                 className="w-20 h-20 rounded-xl object-cover border border-[#dce8eb] shrink-0"
               />
             )}
-            <div className="min-w-0 flex-1 space-y-1">
+            <div className="min-w-0 flex-1 space-y-1.5">
               {noMatches && (
                 <p className="text-sm font-medium text-slate-900">
-                  No relevant images found
+                  No relevant images found in database
                 </p>
               )}
-              {symptomText && (
+              {visionDiagnosis && (
+                <div className="rounded-xl border border-[#dce8eb] bg-[#f4f8f9] p-3 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-900">
+                      Gemini Vision Diagnosis: {visionDiagnosis.likely_disease}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-slate-600">
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#dce8eb]">
+                        {PART_LABEL[visionDiagnosis.affected_part]}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#dce8eb]">
+                        {visionDiagnosis.severity}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#dce8eb]">
+                        {visionDiagnosis.confidence} conf.
+                      </span>
+                    </div>
+                  </div>
+                  {symptomText && (
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      {symptomText}
+                    </p>
+                  )}
+                </div>
+              )}
+              {!visionDiagnosis && symptomText && (
                 <p className="text-xs text-slate-600 leading-relaxed">
                   <span className="font-medium text-slate-800">Visible symptoms: </span>
                   {symptomText}
@@ -89,6 +128,12 @@ export function SimilarityAnalysisCard({
             </div>
           </div>
         ) : null}
+
+        {symptomError && !visionDiagnosis && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            Gemini visual analysis unavailable: {symptomError}
+          </div>
+        )}
 
         {analysis.likely_diseases.length > 0 && (
           <div className="space-y-2">

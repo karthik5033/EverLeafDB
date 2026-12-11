@@ -17,6 +17,24 @@ const STATUS_OPTIONS: Array<"ALL" | CitizenReportStatus> = [
   "ESCALATED"
 ];
 
+const extractBlobId = (url: string | null | undefined): string | null => {
+  if (!url) return null;
+  const m = url.match(/\/api\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+  return m ? m[1] : null;
+};
+
+function similarityHrefForReport(report: CitizenReport): string | null {
+  const blobId = report.photo_blob_id || extractBlobId(report.photo_url);
+  const qs = new URLSearchParams();
+  if (blobId) qs.set("blob_id", blobId);
+  else if (report.photo_url) qs.set("photo_url", report.photo_url);
+  else return null;
+  if (Number.isFinite(report.latitude)) qs.set("lat", String(report.latitude));
+  if (Number.isFinite(report.longitude)) qs.set("lng", String(report.longitude));
+  if (report.ward_id) qs.set("ward_id", String(report.ward_id));
+  return `/similarity?${qs.toString()}`;
+}
+
 export default function AdminReportsHistoryPage() {
   const [reports, setReports] = useState<CitizenReport[]>([]);
   const [statusFilter, setStatusFilter] = useState<"ALL" | CitizenReportStatus>("ALL");
@@ -224,17 +242,33 @@ export default function AdminReportsHistoryPage() {
                   </td>
                 </tr>
               ) : (
-                reports.map((report) => (
+                reports.map((report) => {
+                  const simHref = similarityHrefForReport(report);
+                  const mapHref = `/map?search=${encodeURIComponent(report.tracking_code)}`;
+                  return (
                   <tr key={report.report_id} className="align-top hover:bg-[#f4f8f9]/60">
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <Link
-                        href={`/report/track?code=${encodeURIComponent(report.tracking_code)}`}
-                        className="font-mono font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700"
-                      >
+                      <div className="font-mono font-medium text-slate-900">
                         {report.tracking_code}
-                      </Link>
+                      </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
                         {new Date(report.created_at).toLocaleString()}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <Link
+                          href={mapHref}
+                          className="inline-flex items-center px-2 py-0.5 rounded border border-slate-200 bg-white text-[11px] font-medium text-slate-800 hover:bg-slate-50"
+                        >
+                          Open Map
+                        </Link>
+                        {simHref && (
+                          <Link
+                            href={simHref}
+                            className="inline-flex items-center px-2 py-0.5 rounded bg-[#1e3a42] text-[11px] font-medium text-white hover:bg-[#162d33]"
+                          >
+                            Similarity Search
+                          </Link>
+                        )}
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-slate-700 max-w-[160px]">
@@ -299,7 +333,8 @@ export default function AdminReportsHistoryPage() {
                       </select>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

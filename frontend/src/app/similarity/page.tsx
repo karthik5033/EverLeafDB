@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Badge } from "@/components/ui/badge";
 import { PhotoProvenanceBadge, type PhotoLocationSource } from "@/components/PhotoProvenanceBadge";
 import { SimilarityAnalysisCard } from "@/components/SimilarityAnalysisCard";
-import type { SimilarityAnalysis } from "@/lib/similarity-types";
+import type { SimilarityAnalysis, VisionDiagnosis } from "@/lib/similarity-types";
 import { prepareImageForUpload, appendPreparedUpload } from "@/lib/client-image";
 import {
   Camera,
@@ -44,7 +45,11 @@ interface Recommendation {
 interface SearchResult {
   success: boolean; error?: string; query_kind: "stored_photo" | "uploaded_photo" | "text";
   model: string; elapsed_ms: number; query_case: Diagnosis[];
-  recommendation: Recommendation | null; healthy_support?: number | null; symptom_check?: { symptomatic: boolean; symptoms: string } | null;
+  recommendation: Recommendation | null; healthy_support?: number | null;
+  symptom_check?: { symptomatic: boolean; symptoms: string } | null;
+  vision_diagnosis?: VisionDiagnosis | null;
+  symptom_error?: string | null;
+  embedding_warning?: string | null;
   analysis?: SimilarityAnalysis | null;
   matches: Match[]; sql_executed: string;
 }
@@ -69,7 +74,23 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export default function SimilarityPage() {
-  const [mode, setMode] = useState<Mode>("stored");
+  return (
+    <Suspense fallback={<DashboardShell><div className="p-8 text-sm text-slate-500">Loading Similarity Lab…</div></DashboardShell>}>
+      <SimilarityContent />
+    </Suspense>
+  );
+}
+
+function SimilarityContent() {
+  const searchParams = useSearchParams();
+  const initialBlobId = searchParams.get("blob_id")?.trim() || null;
+  const initialPhotoUrl = searchParams.get("photo_url")?.trim() || null;
+  const contextLat = searchParams.get("lat");
+  const contextLng = searchParams.get("lng");
+  const contextWardId = searchParams.get("ward_id");
+  const contextSpecies = searchParams.get("species");
+
+  const [mode, setMode] = useState<Mode>(initialPhotoUrl && !initialBlobId ? "upload" : "stored");
   const [specimens, setSpecimens] = useState<Specimen[]>([]);
   const [specimensLoaded, setSpecimensLoaded] = useState(false);
   const [selected, setSelected] = useState<Specimen | null>(null);
@@ -114,27 +135,47 @@ export default function SimilarityPage() {
   const json = (body: object): RequestInit => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
   const searchStored = useCallback(
-    (s: Specimen, organFilter = organ) => {
+    (s: Specimen, organFilter = organ, extraContext?: Record<string, string | null>) => {
       setSelected(s);
-      search(json({ blob_id: s.blob_id, organ: organFilter || undefined }));
+      search(
+        json({
+          blob_id: s.blob_id,
+          organ: organFilter || undefined,
+          lat: extraContext?.lat ?? undefined,
+          lng: extraContext?.lng ?? undefined,
+          ward_id: extraContext?.ward_id ?? undefined,
+          species: extraContext?.species ?? undefined,
+        })
+      );
     },
     [organ, search]
   );
 
+  const searchUploadFile = useCallback(
+    async (targetFile: File, organFilter = organ) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const prepared = await prepareImageForUpload(targetFile);
+        const form = new FormData();
+        appendPreparedUpload(form, prepared);
+        if (organFilter) form.append("organ", organFilter);
+        if (contextLat) form.append("lat", contextLat);
+        if (contextLng) form.append("lng", contextLng);
+        if (contextWardId) form.append("ward_id", contextWardId);
+        if (contextSpecies) form.append("species", contextSpecies);
+        await search({ body: form });
+      } catch {
+        setLoading(false);
+        setError("Could not prepare photo for upload.");
+      }
+    },
+    [contextLat, contextLng, contextSpecies, contextWardId, organ, search]
+  );
+
   const searchUpload = async () => {
     if (!file) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const prepared = await prepareImageForUpload(file);
-      const form = new FormData();
-      appendPreparedUpload(form, prepared);
-      if (organ) form.append("organ", organ);
-      await search({ body: form });
-    } catch {
-      setLoading(false);
-      setError("Could not prepare photo for upload.");
-    }
+    await searchUploadFile(file);
   };
 
   const searchText = (q = text) => {
@@ -143,24 +184,59 @@ export default function SimilarityPage() {
     search(json({ text: q.trim(), organ: organ || undefined }));
   };
 
-  // Load the field photos on file and open with the first one.
+  // Load the field photos on file, or automatically inspect a specimen opened from the Spatial Map (?blob_id= / ?photo_url=).
   useEffect(() => {
+    if (initialBlobId) {
+      const targetSpecimen: Specimen = {
+        blob_id: initialBlobId,
+        photo_url: `/api/images/${initialBlobId}`,
+        body_part: "uploaded",
+        cases: 0,
+        diseases: [],
+      };
+      setMode("stored");
+      searchStored(targetSpecimen, "", {
+        lat: contextLat,
+        lng: contextLng,
+        ward_id: contextWardId,
+        species: contextSpecies,
+      });
+    } else if (initialPhotoUrl) {
+      setMode("upload");
+      setFilePreview(initialPhotoUrl);
+      fetch(initialPhotoUrl)
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error("Could not load map photo"))))
+        .then((blob) => {
+          const loaded = new File([blob], "map-specimen.jpg", { type: blob.type || "image/jpeg" });
+          setFile(loaded);
+          void searchUploadFile(loaded, "");
+        })
+        .catch(() => setError("Could not load the selected photo from the map."));
+    }
+
     fetch("/api/similarity")
       .then((r) => r.json())
       .then((data) => {
         if (!data.success) {
-          setError(data.error || "Could not load specimen photos.");
+          if (!initialBlobId && !initialPhotoUrl) setError(data.error || "Could not load specimen photos.");
           return;
         }
         setSpecimens(data.specimens);
         setSpecimensLoaded(true);
-        if (data.specimens[0]) searchStored(data.specimens[0], "");
+        if (initialBlobId) {
+          const match = (data.specimens as Specimen[]).find((s) => s.blob_id === initialBlobId);
+          if (match) setSelected(match);
+        } else if (!initialPhotoUrl && data.specimens[0]) {
+          searchStored(data.specimens[0], "");
+        }
       })
-      .catch(() => setError("Could not load specimen photos."));
+      .catch(() => {
+        if (!initialBlobId && !initialPhotoUrl) setError("Could not load specimen photos.");
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => () => { if (filePreview) URL.revokeObjectURL(filePreview); }, [filePreview]);
+  useEffect(() => () => { if (filePreview && filePreview.startsWith("blob:")) URL.revokeObjectURL(filePreview); }, [filePreview]);
 
   const queryImage = mode === "stored" ? selected?.photo_url : mode === "upload" ? filePreview : null;
   const isOnFile = result?.query_kind === "stored_photo" && result.query_case.length > 0;
@@ -356,10 +432,18 @@ export default function SimilarityPage() {
                   </div>
                 )}
 
+                {result.embedding_warning && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    Vector matching note: {result.embedding_warning}
+                  </div>
+                )}
+
                 {result.analysis && (
                   <SimilarityAnalysisCard
                     analysis={result.analysis}
                     symptomCheck={result.symptom_check}
+                    visionDiagnosis={result.vision_diagnosis}
+                    symptomError={result.symptom_error}
                     queryImage={queryImage}
                   />
                 )}

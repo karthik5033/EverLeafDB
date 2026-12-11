@@ -56,6 +56,18 @@ export interface AnalysisPatterns {
   bullets: string[];
 }
 
+export interface VisionDiagnosis {
+  shows_tree: boolean;
+  symptomatic: boolean;
+  affected_part: "leaf" | "bark" | "trunk" | "root" | "canopy" | "whole_tree" | "none";
+  likely_disease: string;
+  visual_findings: string;
+  severity: "LOW" | "MODERATE" | "HIGH" | "CRITICAL";
+  confidence: "LOW" | "MEDIUM" | "HIGH";
+  recommended_action: string;
+  model?: string;
+}
+
 export interface SimilarityAnalysis {
   verdict: AnalysisVerdict;
   best_score: number | null;

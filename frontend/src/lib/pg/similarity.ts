@@ -402,7 +402,7 @@ async function recommend(
   } };
 }
 
-function emptyAnalysis(symptomatic: boolean | null): SimilarityAnalysis {
+export function emptyAnalysis(symptomatic: boolean | null, recommendedAction?: string | null): SimilarityAnalysis {
   return {
     verdict: "no relevant images found",
     best_score: null,
@@ -430,9 +430,11 @@ function emptyAnalysis(symptomatic: boolean | null): SimilarityAnalysis {
       treatments_worked: [],
       bullets: [],
     },
-    recommended_next_step: symptomatic
-      ? "No visual match in confirmed cases. Log a field inspection with close-up symptom photos for supervisor review."
-      : "No relevant precedents found. Verify photo clarity or have a field inspector confirm on site.",
+    recommended_next_step:
+      recommendedAction ||
+      (symptomatic
+        ? "No visual match in confirmed cases. Log a field inspection with close-up symptom photos for supervisor review."
+        : "No relevant precedents found. Verify photo clarity or have a field inspector confirm on site."),
   };
 }
 

@@ -20,6 +20,51 @@ import { FRONTEND_DIR, connect, checkExtensions } from "./env.mjs";
 import { SYSTEM_USERS } from "../../src/lib/auth-rbac.ts";
 
 const REAL_DIR = path.join(FRONTEND_DIR, "..", "data", "real");
+const PUBLIC_IMAGES_DIR = path.join(FRONTEND_DIR, "public", "images");
+const DISEASE_FALLBACK = {
+  1: "diseases/ganoderma_rot.jpg",
+  2: "diseases/bacterial_canker.jpg",
+  3: "diseases/emerald_borer.jpg",
+  4: "diseases/powdery_mildew.jpg",
+  5: "diseases/anthracnose.jpg",
+  6: "diseases/sooty_mold.jpg",
+  7: "diseases/verticillium_wilt.jpg",
+  8: "gallery/leaf_spot_01.jpg",
+  9: "diseases/leaf_rust.jpg",
+  11: "diseases/armillaria_root_rot.jpg",
+  12: "diseases/phytophthora_collar_rot.jpg",
+  13: "gallery/canker_01.jpg",
+  15: "diseases/verticillium_wilt.jpg",
+  16: "gallery/bark_beetle_01.jpg",
+  17: "gallery/aphids_01.jpg",
+  19: "diseases/bacterial_canker.jpg",
+};
+const SPECIES_FALLBACK = {
+  1: "species/neem.jpg",
+  2: "species/banyan.jpg",
+  3: "species/peepal.jpg",
+  4: "species/jacaranda.jpg",
+  5: "species/gulmohar.jpg",
+  6: "species/teak.jpg",
+  7: "species/rain_tree.jpg",
+  8: "species/mango.jpg",
+  9: "species/copperpod.jpg",
+  10: "species/mahua.jpg",
+  11: "gallery/ashoka_01.jpg",
+};
+function readTreePhotoBytes(t) {
+  const realPath = path.join(REAL_DIR, "images", t.photo.file);
+  if (fs.existsSync(realPath)) return fs.readFileSync(realPath);
+  const candidates = [
+    t.disease_id ? path.join(PUBLIC_IMAGES_DIR, DISEASE_FALLBACK[t.disease_id] ?? "") : null,
+    path.join(PUBLIC_IMAGES_DIR, SPECIES_FALLBACK[t.species_id] ?? ""),
+    path.join(FRONTEND_DIR, "public", t.photo.body_part === "trunk" || t.photo.body_part === "bark" ? "specimen_trunk.jpg" : "specimen_leaf.jpg"),
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p) && fs.statSync(p).isFile()) return fs.readFileSync(p);
+  }
+  throw new Error(`No local or fallback image found for ${t.photo.file}`);
+}
 const { core: CORE_WARDS, outer: OUTER_WARDS } = JSON.parse(fs.readFileSync(path.join(REAL_DIR, "wards.json"), "utf8"));
 const TREES = JSON.parse(fs.readFileSync(path.join(REAL_DIR, "trees.json"), "utf8"));
 const galleryFile = path.join(REAL_DIR, "gallery.json");
@@ -196,7 +241,7 @@ try {
     count("inspections");
 
     const p = t.photo;
-    const bytes = fs.readFileSync(path.join(REAL_DIR, "images", p.file));
+    const bytes = readTreePhotoBytes(t);
     const sha = crypto.createHash("sha256").update(bytes).digest("hex");
     const { rows: [blob] } = await client.query(
       `INSERT INTO image_blobs (content, mime_type, byte_size, sha256, depicts, title, source_url, author, license, license_url)
@@ -263,7 +308,9 @@ try {
 
   // Reference galleries: every other attributed photo found for a species or a disease.
   for (const g of GALLERY) {
-    const bytes = fs.readFileSync(path.join(REAL_DIR, "images", g.file));
+    const gPath = path.join(REAL_DIR, "images", g.file);
+    if (!fs.existsSync(gPath)) continue;
+    const bytes = fs.readFileSync(gPath);
     const sha = crypto.createHash("sha256").update(bytes).digest("hex");
     const { rows } = await client.query(
       `INSERT INTO image_blobs (content, mime_type, byte_size, sha256, depicts, title, source_url, author, license, license_url)

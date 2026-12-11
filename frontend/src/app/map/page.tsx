@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
 import type { Tree } from "@/lib/db";
 import { useCatalog } from "@/lib/use-catalog";
@@ -17,6 +18,16 @@ const GisMapExplorer = dynamic(() => import("@/components/GisMapExplorer"), {
 });
 
 export default function MapPage() {
+  return (
+    <Suspense fallback={<DashboardShell><div className="p-8 text-sm text-slate-500">Loading Spatial Map…</div></DashboardShell>}>
+      <MapPageContent />
+    </Suspense>
+  );
+}
+
+function MapPageContent() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get("search") ?? "";
   const { wards, trees: catalogTrees } = useCatalog();
   const [apiTrees, setApiTrees] = useState<Tree[] | null>(null);
   const trees = apiTrees ?? catalogTrees;
@@ -60,7 +71,7 @@ export default function MapPage() {
 
         {/* Map Explorer Container */}
         <div className="w-full h-[calc(100vh-225px)] min-h-80 md:min-h-[540px] rounded-2xl border border-white/90 overflow-hidden bg-white/80 relative">
-          <GisMapExplorer />
+          <GisMapExplorer initialSearch={initialSearch} />
         </div>
       </div>
     </DashboardShell>

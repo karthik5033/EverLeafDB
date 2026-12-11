@@ -25,10 +25,21 @@ const TREE_SELECT = `
          COALESCE(t.condition_score, 3)             AS condition_score,
          t.planted_date                             AS planted_at,
          t.last_inspected_at,
+         img.photo_url,
+         img.photo_blob_id,
          (SELECT COUNT(*) FROM alerts a WHERE a.tree_id = t.tree_id AND a.status = 'PENDING') AS active_alerts_count
     FROM trees t
     JOIN species s ON s.species_id = t.species_id
-    JOIN wards w   ON w.ward_id   = t.ward_id`;
+    JOIN wards w   ON w.ward_id   = t.ward_id
+    LEFT JOIN LATERAL (
+      SELECT COALESCE('/api/images/' || ii.blob_id::text, ii.file_path) AS photo_url,
+             ii.blob_id::text AS photo_blob_id
+        FROM inspections i
+        JOIN inspection_images ii ON ii.inspection_id = i.inspection_id
+       WHERE i.tree_id = t.tree_id
+       ORDER BY i.inspected_at DESC, ii.captured_at DESC
+       LIMIT 1
+    ) img ON TRUE`;
 
 type TreeRow = Omit<PgTree, "tree_id" | "ward_id"> & { ward_id: number; last_inspected_at: Date | string | null };
 

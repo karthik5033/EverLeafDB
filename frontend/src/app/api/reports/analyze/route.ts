@@ -72,7 +72,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, analysis, symptom_check, similarity_analysis });
+    return NextResponse.json({
+      success: true,
+      analysis,
+      symptom_check,
+      vision_diagnosis: symptom_check?.diagnosis ?? null,
+      similarity_analysis,
+    });
   } catch (error) {
     console.error("[reports analyze]", error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 502 });

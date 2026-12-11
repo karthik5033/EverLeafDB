@@ -9,6 +9,7 @@ import { CheckCircle2, AlertCircle, Crosshair } from "lucide-react";
 interface CoordinatePickerProps {
   initialLat?: number;
   initialLng?: number;
+  emitOnMount?: boolean;
   onCoordinatesChange: (coords: {
     latitude: number;
     longitude: number;
@@ -16,17 +17,19 @@ interface CoordinatePickerProps {
   }) => void;
 }
 
-const round4 = (n: number) => Math.round(n * 10000) / 10000;
+const round6 = (n: number) => Math.round(n * 1_000_000) / 1_000_000;
 
 export default function CoordinatePicker({
   initialLat = 12.9716,
   initialLng = 77.5946,
+  emitOnMount = true,
   onCoordinatesChange
 }: CoordinatePickerProps) {
   const { wards } = useCatalog();
   const [lat, setLat] = useState(initialLat);
   const [lng, setLng] = useState(initialLng);
   const initializedRef = useRef(false);
+  const interactedRef = useRef(emitOnMount);
 
   const mapBbox = useMemo(() => {
     const fallback = { minLng: 77.56, maxLng: 77.66, minLat: 12.92, maxLat: 13.02 };
@@ -64,8 +67,8 @@ export default function CoordinatePicker({
     initializedRef.current = true;
     const point: LngLat = [lng, lat];
     if (!wards.some((w) => stContains(w.polygon, point)) && wards[0]?.centroid) {
-      setLat(round4(wards[0].centroid[1]));
-      setLng(round4(wards[0].centroid[0]));
+      setLat(round6(wards[0].centroid[1]));
+      setLng(round6(wards[0].centroid[0]));
     }
   }, [wards, lat, lng]);
 
@@ -77,6 +80,7 @@ export default function CoordinatePicker({
   const isContained = detectedWard !== null;
 
   useEffect(() => {
+    if (!interactedRef.current) return;
     onCoordinatesChange({ latitude: lat, longitude: lng, detectedWard });
   }, [lat, lng, detectedWard]);
 
@@ -89,8 +93,9 @@ export default function CoordinatePicker({
     // Y is inverted in SVG/pixels vs latitude
     const newLat = mapBbox.maxLat - y * (mapBbox.maxLat - mapBbox.minLat);
 
-    setLat(round4(newLat));
-    setLng(round4(newLng));
+    interactedRef.current = true;
+    setLat(round6(newLat));
+    setLng(round6(newLng));
   };
 
   // Map coords to pixel percentages
@@ -106,14 +111,15 @@ export default function CoordinatePicker({
           Quick Pick:
         </span>
         {wards.map((w) => {
-          const cLng = round4(w.centroid[0]);
-          const cLat = round4(w.centroid[1]);
+          const cLng = round6(w.centroid[0]);
+          const cLat = round6(w.centroid[1]);
           const isActive = lat === cLat && lng === cLng;
           return (
             <button
               key={w.ward_id}
               type="button"
               onClick={() => {
+                interactedRef.current = true;
                 setLat(cLat);
                 setLng(cLng);
               }}
@@ -197,7 +203,10 @@ export default function CoordinatePicker({
             type="number"
             step="0.0001"
             value={lat}
-            onChange={(e) => setLat(parseFloat(e.target.value) || 0)}
+            onChange={(e) => {
+              interactedRef.current = true;
+              setLat(parseFloat(e.target.value) || 0);
+            }}
             className="w-full font-mono text-base sm:text-sm font-bold bg-transparent border-none p-0 focus:outline-hidden text-gray-900"
           />
         </div>
@@ -208,7 +217,10 @@ export default function CoordinatePicker({
             type="number"
             step="0.0001"
             value={lng}
-            onChange={(e) => setLng(parseFloat(e.target.value) || 0)}
+            onChange={(e) => {
+              interactedRef.current = true;
+              setLng(parseFloat(e.target.value) || 0);
+            }}
             className="w-full font-mono text-base sm:text-sm font-bold bg-transparent border-none p-0 focus:outline-hidden text-gray-900"
           />
         </div>

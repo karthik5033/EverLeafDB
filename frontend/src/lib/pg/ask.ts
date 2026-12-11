@@ -78,8 +78,15 @@ export async function questionToSql(question: string): Promise<AskResult> {
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured on the server.");
   const schema = await describeSchema();
   // Overloaded models (429/500/503) are common and short-lived: retry once, then try the fallback model.
-  const models = [...new Set([process.env.GEMINI_MODEL || "gemini-2.5-flash", "gemini-flash-lite-latest"])];
-  const attempts = models.flatMap((m) => [m, m]);
+  const models = [
+    ...new Set([
+      process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "gemini-3-flash-preview",
+      "gemini-3.5-flash",
+    ]),
+  ];
+  const attempts = models;
   let lastError = "unknown error";
   for (let i = 0; i < attempts.length; i++) {
     const model = attempts[i];
@@ -93,8 +100,8 @@ export async function questionToSql(question: string): Promise<AskResult> {
     const data = await res.json().catch(() => null);
     if (res.ok) return parseAnswer(data, model);
     lastError = `Gemini request failed (${res.status}): ${data?.error?.message ?? "unknown error"}`;
-    if (![429, 500, 503].includes(res.status)) break;
-    if (i < attempts.length - 1) await new Promise((r) => setTimeout(r, 800));
+    if (![404, 429, 500, 503].includes(res.status)) break;
+    if (i < attempts.length - 1) await new Promise((r) => setTimeout(r, 300));
   }
   throw new Error(lastError);
 }
