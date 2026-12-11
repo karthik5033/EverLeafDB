@@ -32,7 +32,7 @@ const wardIdFromCode = (code) => {
 };
 const ROLE = { admin: "admin", supervisor: "supervisor", dispatcher: "supervisor", arborist: "field_inspector", inspector: "field_inspector" };
 const HAZARD = { FALLEN_BRANCH: "FALLING_BRANCH", STORM_DAMAGE: "FALLING_BRANCH", DEAD_CANOPY: "DEAD_TREE_HAZARD", ROOT_HEAVE: "ROOT_EXCAVATION_DAMAGE", LEANING_TREE: "OTHER" };
-const REPORT_STATUS = { SUBMITTED: "PENDING_TRIAGE", TRIAGED: "INVESTIGATING", INSPECTED: "INVESTIGATING", WORK_ORDER_DISPATCHED: "ACTIONED" };
+const REPORT_STATUS = { SUBMITTED: "SUBMITTED", TRIAGED: "ROUTED", INSPECTED: "IN_PROGRESS", WORK_ORDER_DISPATCHED: "ASSIGNED" };
 // Canopy cover per core ward (BBMP tree-cover estimates used by the dashboard).
 const CANOPY = { 1: 28.4, 2: 64.2, 3: 71.5, 4: 36.8, 5: 42.1, 6: 48.5, 7: 54.0, 8: 29.5, 9: 61.2, 14: 39.4 };
 // Standard protocol per disease (treatment ids from sql/04).
@@ -278,7 +278,7 @@ try {
        VALUES ($1, $2, $3, ST_SetSRID(ST_Point($4, $5), 4326), $6, $7, $8, $9, $10, $11)`,
       [`EL-${r.report_id.replace(/\D/g, "")}`, r.reporter_name, r.reporter_phone, r.longitude, r.latitude, r.landmark,
        // The dataset's photos are generic stock images that don't show the reported hazard: seed without photo.
-       HAZARD[r.hazard_category] ?? "OTHER", r.description, null, REPORT_STATUS[r.status] ?? "PENDING_TRIAGE", r.submitted_at]
+       HAZARD[r.hazard_category] ?? "OTHER", r.description, null, REPORT_STATUS[r.status] ?? "SUBMITTED", r.submitted_at]
     );
     count("citizen_reports");
   }

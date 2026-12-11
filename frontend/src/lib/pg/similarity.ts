@@ -76,13 +76,14 @@ export async function blobBytes(blobId: string): Promise<Buffer | null> {
 export type MatchStrength = "strong" | "moderate" | "weak";
 export type QueryKind = "stored_photo" | "uploaded_photo" | "text";
 // gemini-embedding-2 photo-to-photo cosine never goes near 0: two unrelated tree photos already
-// score ~0.75. Measured over every pair of distinct stored photos (field + reference gallery):
+// score ~0.75. Measured 2026-12-11 over every pair of distinct stored photos (384 field + 239 disease
+// + species gallery; 370 diseased photos, nearest neighbour shows the same disease 83% of the time):
 const PHOTO_CAL = {
-  unrelated: 0.77, // median score of photos showing different conditions
-  sameDisease: 0.94, // 90th percentile of photos showing the same disease
+  unrelated: 0.76, // median score of photos showing different conditions (0.759)
+  sameDisease: 0.94, // 90th percentile of photos showing the same disease (0.943)
 };
-// Bands: "strong" is where same-disease pairs dominate (sql/27 alerts use the same 0.88),
-// "moderate" is above ~90% of different-condition pairs. Text-to-photo scores run lower (~0.2-0.5).
+// Bands: "strong" (0.88) is the same-disease median and above 99% of different-condition pairs
+// (sql/27 alerts use the same 0.88); "moderate" (0.82) is above ~90% of different-condition pairs (0.815). Text-to-photo scores run lower (~0.2-0.5).
 const BANDS: Record<QueryKind, [number, number]> = { stored_photo: [0.88, 0.82], uploaded_photo: [0.88, 0.82], text: [0.45, 0.35] };
 const strengthOf = (sim: number, kind: QueryKind): MatchStrength =>
   sim >= BANDS[kind][0] ? "strong" : sim >= BANDS[kind][1] ? "moderate" : "weak";

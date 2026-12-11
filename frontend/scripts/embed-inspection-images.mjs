@@ -69,7 +69,8 @@ try {
   );
   const { rows: refs } = await client.query(
     `SELECT r.blob_id, b.mime_type FROM reference_images r JOIN image_blobs b USING (blob_id)
-     WHERE r.image_embedding IS NULL OR r.embedding_model IS DISTINCT FROM $1`, [MODEL]
+     WHERE r.image_embedding IS NULL OR r.embedding_model IS DISTINCT FROM $1
+     ORDER BY r.disease_id IS NULL`, [MODEL] // disease photos first: they carry the labels
   );
   console.log(`${refs.length} reference photos to embed`);
   let failed = 0;

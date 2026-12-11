@@ -1,7 +1,7 @@
 // One-time builder for the real-world demo dataset (needs network). Writes data/real/:
 //   wards.json   10 core wards + 6 outer wards with their real KGIS/BBMP boundaries
-//   trees.json   250 trees at real OpenStreetMap tree positions, each with one attributed photo
-//   images/      the 250 photos (Wikimedia Commons, re-encoded JPEG, metadata stripped)
+//   trees.json   up to 40 trees per ward at real OpenStreetMap tree positions, each with one attributed photo
+//   images/      the tree + gallery photos (Wikimedia Commons, re-encoded JPEG, metadata stripped)
 // and regenerates src/lib/ward-boundaries.ts + src/lib/extended-wards.ts for the client map.
 //
 //   node scripts/db/build-real-data.mjs <dir with bbmp.geojson and osm-trees.json>
@@ -21,7 +21,8 @@ if (!SRC) throw new Error("usage: node scripts/db/build-real-data.mjs <source di
 const OUT = path.join(FRONTEND_DIR, "..", "data", "real");
 const IMG_DIR = path.join(OUT, "images");
 fs.mkdirSync(IMG_DIR, { recursive: true });
-const TREES_PER_WARD = 25;
+const TREES_PER_WARD = 40; // small wards (BTM Layout, Ulsoor) have fewer OSM trees: 25 is the floor
+const MIN_TREES_PER_WARD = 25;
 
 // --- geometry ---------------------------------------------------------------
 const inRing = ([x, y], ring) => {
@@ -137,7 +138,7 @@ for (const w of wards) {
       picked.push(n);
     }
   }
-  if (picked.length < TREES_PER_WARD) throw new Error(`Ward ${w.name} has only ${picked.length} OSM trees`);
+  if (picked.length < MIN_TREES_PER_WARD) throw new Error(`Ward ${w.name} has only ${picked.length} OSM trees`);
   for (const n of picked) {
     const tagged = osmSpecies(n.tags ?? {});
     const num = (v) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : null);
@@ -154,7 +155,7 @@ for (const w of wards) {
 const API = "https://commons.wikimedia.org/w/api.php";
 const HEADERS = { "User-Agent": "EverLeafDB-seed/1.0 (local development)" };
 const OK_LICENSE = /^(cc[ -]by(-sa)?[ -]?\d|cc0|public domain|pd)/i;
-const SKIP_TITLE = /herbar|map\b|distribution|drawing|illustrat|stamp|plate|diagram|logo|icon|\bseeds?\b|specimen|scan|k[oö]hler|chart|selling|market|stall|bonsai|wood ?grain|furniture|lumber|timber|fruit ?bowl|recipe|dish|juice|pickle|slide|microscop|spore|culture|petri|\bsem\b/i;
+const SKIP_TITLE = /herbar|map\b|distribution|drawing|illustrat|stamp|plate|diagram|logo|icon|\bseeds?\b|specimen|scan|k[oö]hler|chart|selling|market|stall|bonsai|wood ?grain|furniture|lumber|timber|fruit ?bowl|recipe|dish|juice|pickle|slide|microscop|spore|culture|petri|\bsem\b|\(1[89]\d\d\) \(\d{6,}\)/i; // last: Internet Archive book-plate scans
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Wikimedia throttles bursts (HTTP 429 + Retry-After): wait as asked and keep a steady, slow pace.
 async function politeFetch(url) {
@@ -207,18 +208,19 @@ const DISEASE_QUERY = {
   2: ["slime flux tree", /slime[ _]flux|wetwood/i],
   4: ["powdery mildew leaf", /powdery[ _]mildew|mehltau|erysiphe|oidium/i],
   5: ["anthracnose leaf", /anthracnose|colletotrichum/i],
-  6: ["sooty mould leaves", /sooty|capnodium/i],
+  6: ["sooty mold", /sooty|capnodium/i],
   8: ["Cercospora leaf spot", /cercospora/i],
-  9: ["Olivea tectonae rust", /olivea|puccinia|rust[ _]fung/i],
+  9: ["Puccinia rust leaf", /olivea|puccinia|rust/i],
   11: ["Armillaria mellea", /armillaria/i],
   12: ["Phytophthora tree", /phytophthora/i],
   13: ["crown gall Agrobacterium", /crown[ _]gall|agrobacterium/i],
   16: ["Batocera rufomaculata", /batocera|stem[ _]borer|cerambyc/i],
   17: ["aphids on leaf", /aphid|scale[ _]insect|coccid/i],
   18: ["whitefly Aleyrodidae", /whitefl|aleyrod|bemisia/i],
-  19: ["Botryosphaeria canker", /dothiorella|botryosphaeria/i],
+  19: ["Botryosphaeria", /dothiorella|botryosphaeria/i],
+  20: ["iron chlorosis leaves", /chlorosis|chlorotic/i],
 };
-const DISEASE_PART = { 1: "trunk", 2: "trunk", 4: "leaf", 5: "leaf", 6: "leaf", 8: "leaf", 9: "leaf", 11: "root", 12: "bark", 13: "root", 16: "bark", 17: "leaf", 18: "leaf", 19: "bark" };
+const DISEASE_PART = { 1: "trunk", 2: "trunk", 4: "leaf", 5: "leaf", 6: "leaf", 8: "leaf", 9: "leaf", 11: "root", 12: "bark", 13: "root", 16: "bark", 17: "leaf", 18: "leaf", 19: "bark", 20: "leaf" };
 const VULN_RATE = { HIGH: 0.45, MODERATE: 0.25, LOW: 0.1 };
 
 console.log("Searching Commons for disease photos…");
