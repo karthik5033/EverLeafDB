@@ -124,10 +124,19 @@ try {
     const ward = wardIdFromCode(u.assigned_ward_id);
     await client.query(
       `INSERT INTO users (user_id, username, email, password_hash, role, assigned_ward_id) VALUES ($1, $2, $3, '!disabled', $4, $5)`,
-      [u.user_id, u.username, u.email, u.role, coreIds.includes(ward) ? ward : null]
+      [u.user_id, u.username, u.email, u.role, keep.includes(ward) ? ward : null]
     );
     users.push({ user_id: u.user_id, role: u.role, assigned_ward_id: ward });
     count("users (app login accounts)");
+  }
+  // TRUNCATE users CASCADE emptied supervisor_wards: rebuild each zone supervisor's scope (as sql/30 does),
+  // or row-level security hides every ward from them.
+  for (const u of SYSTEM_USERS.filter((x) => x.role === "supervisor")) {
+    const { rowCount } = await client.query(
+      "INSERT INTO supervisor_wards (user_id, ward_id) SELECT $1, ward_id FROM wards WHERE zone = $2",
+      [u.user_id, u.zone]
+    );
+    count("supervisor_wards", rowCount);
   }
   const inspectors = users.filter((u) => u.role === "field_inspector");
   const supervisors = users.filter((u) => u.role === "supervisor" || u.role === "admin");

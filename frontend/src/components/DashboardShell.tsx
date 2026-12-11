@@ -233,6 +233,23 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     };
   }, [router, pathname]);
 
+  // The login cookie is shared by every tab: signing in elsewhere silently changes who this tab is.
+  // Re-check on return to the tab and reload under the new identity instead of showing a stale one.
+  useEffect(() => {
+    if (!sessionUser) return;
+    const recheck = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/auth/session")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.session?.user?.user_id !== sessionUser.user_id) window.location.reload();
+        })
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", recheck);
+    return () => document.removeEventListener("visibilitychange", recheck);
+  }, [sessionUser]);
+
   const visibleSections = sessionUser
     ? NAV_SECTIONS.map((s) => ({
         ...s,
