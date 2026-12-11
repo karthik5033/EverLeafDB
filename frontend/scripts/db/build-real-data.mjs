@@ -214,9 +214,9 @@ const DISEASE_QUERY = {
   11: ["Armillaria mellea", /armillaria/i],
   12: ["Phytophthora tree", /phytophthora/i],
   13: ["crown gall Agrobacterium", /crown[ _]gall|agrobacterium/i],
-  16: ["Batocera rufomaculata", /batocera|stem[ _]borer|cerambyc/i],
+  // No borer (16) or whitefly (18) searches: Commons returns photos of the insect itself (beetles on
+  // furniture, amber, wing drawings), not tree damage, and they then win every symptomatic photo search.
   17: ["aphids on leaf", /aphid|scale[ _]insect|coccid/i],
-  18: ["whitefly Aleyrodidae", /whitefl|aleyrod|bemisia/i],
   19: ["Botryosphaeria", /dothiorella|botryosphaeria/i],
   20: ["iron chlorosis leaves", /chlorosis|chlorotic/i],
 };

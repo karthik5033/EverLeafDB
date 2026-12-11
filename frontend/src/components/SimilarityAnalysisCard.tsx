@@ -77,7 +77,7 @@ export function SimilarityAnalysisCard({
               )}
               {symptomText && (
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  <span className="font-medium text-slate-800">Gemini symptom description: </span>
+                  <span className="font-medium text-slate-800">Visible symptoms: </span>
                   {symptomText}
                 </p>
               )}
