@@ -120,7 +120,6 @@ export default function CitizenReportingPage() {
       setSimilarityAnalysis(data.similarity_analysis ?? null);
       setSymptomCheck(data.symptom_check ?? null);
       setVisionDescription(a.description ?? null);
-      setAiNote({ tone: "ok", text: `Filled by Gemini from your photo (${a.confidence.toLowerCase()} confidence). Please check and correct anything that is wrong.` });
     } catch {
       setAiNote({ tone: "warn", text: "Automatic fill unavailable. Please fill the fields yourself." });
     } finally {

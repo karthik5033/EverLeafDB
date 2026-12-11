@@ -66,9 +66,10 @@ export async function analyzeHazardPhoto(bytes: Buffer, mime: string): Promise<P
 
 export interface SymptomCheck { symptomatic: boolean; symptoms: string; model: string }
 
-const SYMPTOM_RULES = `You check a photo of a tree part (leaf, bark, branch, root or fruit) for visible signs of disease or pest damage.
-symptomatic: true if you can see any sign of disease or pests: spots, lesions, blight, discoloured or dead patches, rot, cankers, oozing or gummosis, cracked or peeling diseased bark, mushrooms or bracket fungus, mildew, galls, bore holes, sawdust or frass, or a pest itself (beetles, larvae, caterpillars, scale insects, mites). Normal leaf veins, shadows, dust, glare or ordinary colour variation are not symptoms.
-symptoms: one short sentence naming what you see (e.g. "dark brown spots with yellow halos on the leaf"), or "no visible symptoms".`;
+const SYMPTOM_RULES = `You inspect a photo of a tree or tree part (leaf, bark, trunk, branch, root, canopy, or insect on a tree) for visible signs of disease, decay, or pest damage.
+Look closely at the entire image before deciding:
+- symptomatic: true if you see ANY sign of disease, decay, stress, or pests — including leaf spots, lesions, blight, chlorosis/yellowing, wilting, dieback, discoloured or dead patches, rot, cankers, oozing/sap/gummosis, cracked or peeling diseased bark, mushrooms or bracket fungus, powdery mildew, galls, bore holes, sawdust/frass, or any pest/insect (beetles, borers, larvae, caterpillars, scale insects, aphids, mites). False only when the tree part looks genuinely healthy with normal foliage/bark.
+- symptoms: 1 to 2 concise sentences describing what is actually visible in the photo (naming the tree part, any insect/fungus/lesion/discoloration, or noting that the visible foliage/bark looks healthy). Never reply with just "no visible issues" without describing what is in the photo.`;
 
 const SYMPTOM_SCHEMA = {
   type: "OBJECT",
@@ -78,8 +79,8 @@ const SYMPTOM_SCHEMA = {
 
 /** Decides whether a photo shows disease signs, so similarity search compares it with the right group of precedents. */
 export async function checkSymptoms(bytes: Buffer, mime: string): Promise<SymptomCheck> {
-  const { parsed, model } = await askGemini(bytes, mime, SYMPTOM_RULES, SYMPTOM_SCHEMA, "Does this photo show disease or pest symptoms?");
-  return { symptomatic: Boolean(parsed.symptomatic), symptoms: String(parsed.symptoms ?? "").trim().slice(0, 200), model };
+  const { parsed, model } = await askGemini(bytes, mime, SYMPTOM_RULES, SYMPTOM_SCHEMA, "Inspect this tree photo carefully and describe any visible symptoms, pests, or condition.");
+  return { symptomatic: Boolean(parsed.symptomatic), symptoms: String(parsed.symptoms ?? "").trim().slice(0, 300), model };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -99,7 +100,6 @@ async function askGemini(bytes: Buffer, mime: string, rules: string, schema: obj
         contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data: bytes.toString("base64") } }, { text: prompt }] }],
         generationConfig: {
           temperature: 0,
-          ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
           responseMimeType: "application/json",
           responseSchema: schema,
         },

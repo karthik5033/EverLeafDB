@@ -26,6 +26,25 @@ export default function AdminReportsHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [inspectors, setInspectors] = useState<Array<{ user_id: string; name: string; assigned_ward_id: number | null }>>([]);
+
+  useEffect(() => {
+    fetch("/api/admin/staff")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!data.success) return;
+        setInspectors(
+          (data.staff || [])
+            .filter((u: { role: string }) => u.role === "field_inspector")
+            .map((u: { user_id: string; full_name?: string; username: string; assigned_ward_id: number | null }) => ({
+              user_id: u.user_id,
+              name: u.full_name || u.username,
+              assigned_ward_id: u.assigned_ward_id
+            }))
+        );
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,6 +96,29 @@ export default function AdminReportsHistoryPage() {
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to update report status.");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleAssign = async (reportId: string, inspectorId: string) => {
+    if (!inspectorId) return;
+    setUpdatingId(reportId);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reassign_report", report_id: reportId, assigned_to_user_id: inspectorId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.error || "Failed to assign report.");
+      } else {
+        setRefreshTick((t) => t + 1);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to assign report.");
     } finally {
       setUpdatingId(null);
     }
@@ -164,19 +206,20 @@ export default function AdminReportsHistoryPage() {
                 <th className="px-3 py-2.5 font-medium min-w-[220px]">Landmark &amp; Description</th>
                 <th className="px-3 py-2.5 font-medium whitespace-nowrap">Category &amp; Urgency</th>
                 <th className="px-3 py-2.5 font-medium whitespace-nowrap">Reporter</th>
+                <th className="px-3 py-2.5 font-medium whitespace-nowrap">Assigned Inspector</th>
                 <th className="px-3 py-2.5 font-medium whitespace-nowrap">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eef5f7]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                  <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
                     Loading citizen reports...
                   </td>
                 </tr>
               ) : reports.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                  <td colSpan={7} className="px-3 py-6 text-center text-slate-500">
                     No citizen reports found.
                   </td>
                 </tr>
@@ -218,6 +261,26 @@ export default function AdminReportsHistoryPage() {
                           {report.reporter_phone}
                         </div>
                       )}
+                    </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      <select
+                        aria-label={`Assign inspector for ${report.tracking_code}`}
+                        // reports only carry the inspector's display name, so match the option by name
+                        value={inspectors.find((i) => i.name === report.routed_inspector_name)?.user_id ?? ""}
+                        disabled={updatingId === report.report_id || inspectors.length === 0}
+                        onChange={(e) => handleAssign(report.report_id, e.target.value)}
+                        className="min-h-10 sm:min-h-0 max-w-[200px] rounded-lg border border-[#dce8eb] bg-white px-2 py-1 text-base sm:text-[11px] text-slate-900 disabled:opacity-50"
+                      >
+                        <option value="">Unassigned</option>
+                        {[...inspectors]
+                          .sort((a, b) => Number(b.assigned_ward_id === report.ward_id) - Number(a.assigned_ward_id === report.ward_id))
+                          .map((insp) => (
+                            <option key={insp.user_id} value={insp.user_id}>
+                              {insp.name}
+                              {insp.assigned_ward_id === report.ward_id ? " (this ward)" : ""}
+                            </option>
+                          ))}
+                      </select>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       <select

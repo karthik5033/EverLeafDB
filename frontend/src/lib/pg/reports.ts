@@ -257,11 +257,11 @@ export async function updateReportStatusPg(
 
     const { rows } = await client.query<{ tracking_code: string }>(
       `UPDATE citizen_reports
-          SET status = $2,
+          SET status = $2::text,
               supervisor_notes = COALESCE($3, supervisor_notes),
-              resolved_at = CASE WHEN $2 IN ('RESOLVED', 'REJECTED') THEN COALESCE(resolved_at, now()) ELSE NULL END,
-              resolved_by_user_id = CASE WHEN $2 IN ('RESOLVED', 'REJECTED') THEN $4::uuid ELSE resolved_by_user_id END,
-              resolution_summary = CASE WHEN $2 IN ('RESOLVED', 'REJECTED') THEN COALESCE($3, resolution_summary) ELSE resolution_summary END
+              resolved_at = CASE WHEN $2::text IN ('RESOLVED', 'REJECTED') THEN COALESCE(resolved_at, now()) ELSE NULL END,
+              resolved_by_user_id = CASE WHEN $2::text IN ('RESOLVED', 'REJECTED') THEN $4::uuid ELSE resolved_by_user_id END,
+              resolution_summary = CASE WHEN $2::text IN ('RESOLVED', 'REJECTED') THEN COALESCE($3, resolution_summary) ELSE resolution_summary END
         WHERE report_id = $1
         RETURNING tracking_code`,
       [existing.rows[0].report_id, status, notes ?? null, actor.userId]
