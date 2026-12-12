@@ -55,15 +55,13 @@ function InspectionForm() {
   const initialTreeId = searchParams.get("tree_id") || "tree_1084";
   const workOrderId = searchParams.get("order_id");
   const [selectedTreeId, setSelectedTreeId] = useState(initialTreeId);
-  const [conditionScore, setConditionScore] = useState(1);
+  const [conditionScore, setConditionScore] = useState<number | null>(null);
   const [organ, setOrgan] = useState("leaf");
-  const [fieldNotes, setFieldNotes] = useState(
-    "Severe lower foliage necrosis and canopy chlorosis. Possible mycelium at root collar."
-  );
+  const [fieldNotes, setFieldNotes] = useState("");
 
   // Photo state
-  const [previewUrl, setPreviewUrl] = useState("/specimen_leaf.jpg");
-  const [uploadedFileName, setUploadedFileName] = useState("specimen_leaf.jpg");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [uploadedFileName, setUploadedFileName] = useState("No photo attached");
   const [isUploading, setIsUploading] = useState(false);
   const [vectorEmbedding, setVectorEmbedding] = useState<number[] | null>(null);
   const [vectorSource, setVectorSource] = useState<string>("CLIP ViT-B/32 (Cached Precedent)");
@@ -220,20 +218,20 @@ function InspectionForm() {
       setPreviewUrl("/specimen_leaf.jpg");
       setUploadedFileName("specimen_leaf.jpg");
       setOrgan("leaf");
-      setConditionScore(1);
-      setFieldNotes("Severe lower foliage necrosis and canopy chlorosis. Possible mycelium at root collar.");
     } else {
       setPreviewUrl("/specimen_trunk.jpg");
       setUploadedFileName("specimen_trunk.jpg");
       setOrgan("trunk");
-      setConditionScore(2);
-      setFieldNotes("Dark exuding sap from trunk fissures with rancid odor. Bark delamination active.");
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetTree) return;
+    if (conditionScore === null || !fieldNotes.trim()) {
+      setErrorMsg("Pick a condition score and write your field observations before submitting.");
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     setResultAlert(null);
@@ -244,11 +242,10 @@ function InspectionForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tree_id: targetTree.tree_id,
-          inspector_id: "inspector_04",
           condition_score: conditionScore,
           organ,
-          symptom_notes: fieldNotes,
-          photo_url: previewUrl,
+          symptom_notes: fieldNotes.trim(),
+          photo_url: previewUrl || null,
           image_embedding: vectorEmbedding
         })
       });
@@ -265,7 +262,7 @@ function InspectionForm() {
           body: JSON.stringify({
             order_id: workOrderId,
             action: "complete",
-            notes: fieldNotes,
+            notes: fieldNotes.trim(),
             inspection_id: data.inspection?.inspection_id,
           }),
         });
@@ -446,11 +443,17 @@ function InspectionForm() {
               <CardContent className="space-y-4">
                 {/* Photo Preview Canvas with Laser HUD */}
                 <div className="relative w-full h-64 rounded-xl border border-gray-300 bg-gray-950 overflow-hidden group">
-                  <img
-                    src={previewUrl}
-                    alt="Specimen preview"
-                    className="w-full h-full object-cover"
-                  />
+                  {previewUrl ? (
+                    <img
+                      src={previewUrl}
+                      alt="Specimen preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
+                      Choose or take a photo of the tree
+                    </div>
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
 
                   {/* High-tech targeting reticle overlay */}
@@ -560,7 +563,7 @@ function InspectionForm() {
                 <div>
                   <label className="text-xs font-semibold text-foreground mb-2 flex items-center justify-between">
                     <span>Visual Condition Score</span>
-                    <span className="font-mono text-slate-900 font-bold">{conditionScore} / 5</span>
+                    <span className="font-mono text-slate-900 font-bold">{conditionScore ?? "–"} / 5</span>
                   </label>
                   <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                     {CONDITION_SCORES.map((s) => (
@@ -618,8 +621,8 @@ function InspectionForm() {
                   <div>1 - (img_embed &lt;=&gt; $clip_vec)</div>
                   <div className="pt-1 flex items-center justify-between text-white font-bold">
                     <span>Similarity:</span>
-                    <span className={conditionScore <= 2 ? "text-rose-400" : "text-slate-300"}>
-                      {conditionScore <= 1 ? "0.892 (89.2%)" : conditionScore === 2 ? "0.841 (84.1%)" : conditionScore === 3 ? "0.740 (74.0%)" : "0.420 (42.0%)"}
+                    <span className={conditionScore !== null && conditionScore <= 2 ? "text-rose-400" : "text-slate-300"}>
+                      {conditionScore === null ? "—" : conditionScore <= 1 ? "0.892 (89.2%)" : conditionScore === 2 ? "0.841 (84.1%)" : conditionScore === 3 ? "0.740 (74.0%)" : "0.420 (42.0%)"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-muted-foreground">
@@ -627,7 +630,7 @@ function InspectionForm() {
                     <span>&gt;= 0.820 (82.0%)</span>
                   </div>
                   <div className="pt-2 text-[10px] text-amber-300 border-t border-white/10">
-                    {conditionScore <= 2 ? "ACTION: INSERT INTO alerts (CRITICAL)" : "ACTION: RECORD_ONLY (No alert)"}
+                    {conditionScore === null ? "ACTION: awaiting condition score" : conditionScore <= 2 ? "ACTION: INSERT INTO alerts (CRITICAL)" : "ACTION: RECORD_ONLY (No alert)"}
                   </div>
                 </div>
 

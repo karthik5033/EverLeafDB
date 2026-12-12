@@ -376,6 +376,7 @@ export async function pgInspectorAction(
         [orderId]
       );
     } else if (input.action === "complete") {
+      if (!input.notes?.trim()) throw new WorkOrderError("Completion notes are required: describe what you found and did.", 400);
       nextStatus = "COMPLETED";
       nextReview = "PENDING_REVIEW";
       const inspId = input.inspection_id && UUID_RE.test(input.inspection_id) ? input.inspection_id : null;
