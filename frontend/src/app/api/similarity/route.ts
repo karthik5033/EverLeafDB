@@ -6,7 +6,7 @@ import { extractTextNotesEmbedding, extractVisualEmbedding, GEMINI_EMBEDDING_MOD
 import { MAX_FILE_SIZE_BYTES, prepareUploadedImage } from "@/lib/storage";
 import { checkSymptoms, type SymptomCheck } from "@/lib/report-vision";
 import { getImageBlob } from "@/lib/pg/images";
-import { emptyAnalysis, findPrecedents, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob, type AnalysisContext } from "@/lib/pg/similarity";
+import { emptyAnalysis, findPrecedents, findPrecedentsByVisionDiagnosis, isOrgan, listSpecimenPhotos, storedEmbeddingForBlob, type AnalysisContext } from "@/lib/pg/similarity";
 
 const ROLES: Parameters<typeof requireStaffAuth>[1] = ["admin", "supervisor", "field_inspector"];
 const parseNum = (v: unknown): number | null => {
@@ -139,10 +139,38 @@ export async function POST(request: NextRequest) {
     // (e.g. a pest on a fence) must not be turned into a disease verdict or an urgent action.
     const notATree = vision_diagnosis?.shows_tree === false;
 
-    // If vector embedding wasn't available, still return Gemini Vision's image-processing diagnosis if it succeeded.
+    // If vector embedding wasn't available (e.g. quota reached) or the photo has no tree,
+    // return Gemini Vision's diagnosis (plus taxonomy-matched precedents when a tree is shown).
     if (!vector || notATree) {
       if (!vision_diagnosis && !symptom_check) {
         return fail(embeddingWarning || symptomError || "Could not analyze or embed the photo.", 503);
+      }
+      if (!notATree && pgOn && vision_diagnosis) {
+        const sessionCtx = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
+        const fallback = await findPrecedentsByVisionDiagnosis(
+          vision_diagnosis,
+          { excludeBlobId, organ, context },
+          sessionCtx
+        );
+        return NextResponse.json({
+          success: true,
+          query_kind: queryKind,
+          model: vision_diagnosis.model ?? GEMINI_EMBEDDING_MODEL,
+          organ_filter: organ,
+          elapsed_ms: Math.round(performance.now() - started),
+          query_case: [],
+          recommendation: fallback.recommendation,
+          healthy_support: null,
+          symptom_check,
+          vision_diagnosis,
+          symptom_error: symptomError,
+          embedding_warning: embeddingWarning
+            ? `${embeddingWarning} Showing cases matched via Gemini Vision diagnosis.`
+            : null,
+          analysis: fallback.analysis,
+          matches: fallback.matches,
+          sql_executed: fallback.sql,
+        });
       }
       return NextResponse.json({
         success: true,

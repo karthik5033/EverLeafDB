@@ -333,8 +333,24 @@ export async function pgMortalityDrivers(ctx: AppSessionContext) {
 // ---------- Hybrid Query 4: treatment efficacy ----------
 
 export async function pgTreatmentEfficacy(diseaseId: number | null, ctx: AppSessionContext) {
+  const allDiseasesSql = `WITH base AS (
+  SELECT * FROM fn_query4_treatment_efficacy_ranking(NULL)
+)
+SELECT disease_id, disease_name, severity_level, treatment_id, treatment_name, treatment_type,
+       total_administered, successful_cures, failed_outcomes, success_rate_percent,
+       avg_actual_cost, avg_duration_days, cost_per_cure,
+       DENSE_RANK() OVER (
+         ORDER BY success_rate_percent DESC, cost_per_cure ASC NULLS LAST, avg_actual_cost ASC
+       ) AS roi_rank
+FROM base
+ORDER BY roi_rank ASC, cost_per_cure ASC NULLS LAST, disease_id ASC`;
+  const singleDiseaseSql =
+    "SELECT * FROM fn_query4_treatment_efficacy_ranking($1) ORDER BY roi_rank ASC, cost_per_cure ASC NULLS LAST";
+
   const { result, latency_ms } = await timed(async () => {
-    const recs = await scopedQuery(ctx, "SELECT * FROM fn_query4_treatment_efficacy_ranking($1) ORDER BY disease_id, roi_rank", [diseaseId]);
+    const recs = diseaseId === null
+      ? await scopedQuery(ctx, allDiseasesSql)
+      : await scopedQuery(ctx, singleDiseaseSql, [diseaseId]);
     // Only diseases that actually have treatment outcomes are worth offering as filters.
     const diseases = await scopedQuery(
       ctx,
@@ -399,7 +415,10 @@ export async function pgTreatmentEfficacy(diseaseId: number | null, ctx: AppSess
       lowest_cost_cure: cheapest ? `${cheapest.treatment_name} ($${cheapest.cost_per_cure}/cure)` : "N/A",
     },
     available_diseases: result.diseases.map((d) => ({ disease_id: num(d.disease_id), common_name: String(d.common_name) })),
-    sql_executed: `SELECT * FROM fn_query4_treatment_efficacy_ranking(${diseaseId ?? "NULL"}) ORDER BY disease_id, roi_rank;`,
+    sql_executed:
+      diseaseId === null
+        ? `${allDiseasesSql};`
+        : `SELECT * FROM fn_query4_treatment_efficacy_ranking(${diseaseId}) ORDER BY roi_rank ASC, cost_per_cure ASC NULLS LAST;`,
     execution_stats: { latency_ms, aggregation_indexes: "idx_treatment_records_diagnosis, idx_diagnoses_disease" },
   };
 }
