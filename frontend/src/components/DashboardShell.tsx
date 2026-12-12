@@ -29,7 +29,9 @@ import {
   Clock,
   Megaphone,
   Activity,
-  Users
+  Users,
+  HeartPulse,
+  TrendingUp
 } from "lucide-react";
 import { homePathForRole, isRouteAllowedForRole, type UserRole } from "@/lib/auth-rbac";
 import { Button } from "@/components/ui/button";
@@ -63,6 +65,12 @@ const NAV_SECTIONS: NavSection[] = [
         roles: ["admin"]
       },
       {
+        title: "Treatment Efficacy",
+        href: "/analytics/treatment-efficacy",
+        icon: TrendingUp,
+        roles: ["admin"]
+      },
+      {
         title: "Supervisor Console",
         href: "/supervisor",
         icon: ShieldCheck,
@@ -90,6 +98,12 @@ const NAV_SECTIONS: NavSection[] = [
         title: "Inspections",
         href: "/inspections",
         icon: Stethoscope,
+        roles: ["admin", "supervisor", "field_inspector"]
+      },
+      {
+        title: "Treatments & Diagnoses",
+        href: "/treatments",
+        icon: HeartPulse,
         roles: ["admin", "supervisor", "field_inspector"]
       },
       {

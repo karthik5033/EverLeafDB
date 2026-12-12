@@ -132,23 +132,21 @@ export function executeTreatmentEfficacyRanking(diseaseId?: number): HybridQuery
     };
   });
 
-  // Calculate dense rank per disease based on success rate DESC, cost ASC
-  const groupedByDisease: Record<number, TreatmentEfficacyRecord[]> = {};
-  records.forEach((r) => {
-    if (!groupedByDisease[r.disease_id]) groupedByDisease[r.disease_id] = [];
-    groupedByDisease[r.disease_id].push(r);
-  });
-
-  Object.values(groupedByDisease).forEach((group) => {
-    group.sort((a, b) => {
-      if (b.success_rate_percent !== a.success_rate_percent) {
-        return b.success_rate_percent - a.success_rate_percent;
-      }
-      return a.avg_actual_cost - b.avg_actual_cost;
-    });
-    group.forEach((rec, idx) => {
-      rec.roi_rank = idx + 1;
-    });
+  // Sort and dense-rank displayed treatment protocols by success rate DESC, cost per cure ASC.
+  records.sort((a, b) =>
+    b.success_rate_percent !== a.success_rate_percent
+      ? b.success_rate_percent - a.success_rate_percent
+      : a.cost_per_cure - b.cost_per_cure || a.avg_actual_cost - b.avg_actual_cost
+  );
+  let rank = 0;
+  let prevKey = "";
+  records.forEach((rec) => {
+    const key = `${rec.success_rate_percent}|${rec.cost_per_cure}|${rec.avg_actual_cost}`;
+    if (key !== prevKey) {
+      rank += 1;
+      prevKey = key;
+    }
+    rec.roi_rank = rank;
   });
 
   // Aggregate Category ROI

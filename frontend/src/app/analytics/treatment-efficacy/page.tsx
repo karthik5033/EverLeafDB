@@ -9,6 +9,7 @@ import {
   TreatmentEfficacyRecord,
   TreatmentCategoryROI
 } from "@/lib/treatment-analytics";
+import { formatInrAmountFromUsd, formatInrFromUsd } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@
 import {
   BarChart3,
   TrendingUp,
-  DollarSign,
+  IndianRupee,
   CheckCircle2,
   AlertTriangle,
   Clock,
@@ -100,11 +101,11 @@ export default function TreatmentEfficacyPage() {
             <Card className="p-4">
               <div className="text-xs text-muted-foreground">Total Municipal Spend</div>
               <div className="text-2xl font-extrabold text-foreground mt-1 flex items-center gap-1.5">
-                <DollarSign className="w-5 h-5 text-slate-700" />
-                ${data.kpis.total_municipal_spend.toLocaleString()}
+                <IndianRupee className="w-5 h-5 text-slate-700" />
+                {formatInrAmountFromUsd(data.kpis.total_municipal_spend)}
               </div>
               <div className="text-[10px] text-muted-foreground font-mono mt-1">
-                Audited Clinical Expenditures
+                Audited Clinical Expenditures (INR)
               </div>
             </Card>
 
@@ -121,7 +122,14 @@ export default function TreatmentEfficacyPage() {
             <Card className="p-4">
               <div className="text-xs text-muted-foreground">Lowest Cost / Cure</div>
               <div className="text-xs font-extrabold text-slate-900 mt-2 line-clamp-2">
-                {data.kpis.lowest_cost_cure}
+                {(() => {
+                  const cheapest = [...data.records]
+                    .filter((r) => r.successful_cures > 0)
+                    .sort((a, b) => a.cost_per_cure - b.cost_per_cure)[0];
+                  return cheapest
+                    ? `${cheapest.treatment_name} (${formatInrFromUsd(cheapest.cost_per_cure)}/cure)`
+                    : "N/A";
+                })()}
               </div>
               <div className="text-[10px] text-slate-600 font-mono mt-1 font-bold">
                 Maximum Budget Efficiency
@@ -147,8 +155,8 @@ export default function TreatmentEfficacyPage() {
                   {cat.overall_success_rate}% Cure
                 </div>
                 <div className="flex justify-between text-[11px] font-mono text-muted-foreground">
-                  <span>Avg: ${cat.avg_cost.toFixed(2)}</span>
-                  <span>Total: ${cat.total_spend.toLocaleString()}</span>
+                  <span>Avg: {formatInrFromUsd(cat.avg_cost)}</span>
+                  <span>Total: {formatInrFromUsd(cat.total_spend)}</span>
                 </div>
               </Card>
             ))}
@@ -240,8 +248,8 @@ export default function TreatmentEfficacyPage() {
               <text x="42" y="204" textAnchor="end" fill="#64748b" fontSize="9" fontFamily="monospace">0%</text>
 
               {/* Bars */}
-              {(data?.records || []).slice(0, 8).map((rec, i) => {
-                const totalBars = Math.min(8, data!.records.length);
+              {(data?.records || []).slice(0, 12).map((rec, i) => {
+                const totalBars = Math.min(12, data!.records.length);
                 const colWidth = 680 / totalBars;
                 const barWidth = Math.min(48, colWidth - 20);
                 const x = 70 + i * colWidth + (colWidth - barWidth) / 2;
@@ -260,6 +268,7 @@ export default function TreatmentEfficacyPage() {
 
                 return (
                   <g key={rec.treatment_id + "_" + rec.disease_id + i}>
+                    <title>{`${rec.disease_name} — ${rec.treatment_name} (${rec.success_rate_percent.toFixed(1)}%, avg ${formatInrFromUsd(rec.avg_actual_cost)}, Rank #${rec.roi_rank})`}</title>
                     {/* Background Bar Slot */}
                     <rect
                       x={x}
@@ -301,10 +310,10 @@ export default function TreatmentEfficacyPage() {
                       y="216"
                       textAnchor="middle"
                       fill="#94a3b8"
-                      fontSize="9"
+                      fontSize="8.5"
                       fontFamily="monospace"
                     >
-                      ${rec.avg_actual_cost.toFixed(0)}
+                      {formatInrFromUsd(rec.avg_actual_cost)}
                     </text>
 
                     {/* Rank Badge */}
@@ -329,10 +338,10 @@ export default function TreatmentEfficacyPage() {
           <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground pt-1">
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-slate-700"></span> Chemical
+                <span className="w-3 h-3 rounded bg-blue-500"></span> Chemical
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-slate-500"></span> Biological
+                <span className="w-3 h-3 rounded bg-cyan-500"></span> Biological
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded bg-amber-500"></span> Pruning
@@ -445,7 +454,7 @@ export default function TreatmentEfficacyPage() {
                     </TableCell>
 
                     <TableCell className="text-right font-mono text-xs font-semibold">
-                      ${row.avg_actual_cost.toFixed(2)}
+                      {formatInrFromUsd(row.avg_actual_cost)}
                     </TableCell>
 
                     <TableCell className="text-right font-mono text-xs text-muted-foreground">
@@ -453,7 +462,7 @@ export default function TreatmentEfficacyPage() {
                     </TableCell>
 
                     <TableCell className="text-right font-mono text-xs font-bold text-slate-900">
-                      ${row.cost_per_cure.toFixed(2)}
+                      {formatInrFromUsd(row.cost_per_cure)}
                     </TableCell>
                   </TableRow>
                 ))}
