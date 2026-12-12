@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 // ---- API shapes (src/app/api/similarity/route.ts, src/lib/pg/similarity.ts) ----
-interface Specimen { blob_id: string; photo_url: string; body_part: string; cases: number; diseases: string[] }
+interface Specimen { blob_id: string; photo_url: string; body_part: string; cases: number; diseases: string[]; source?: "field" | "reference"; label?: string | null }
 interface Diagnosis { disease_id: number; disease_name: string; severity: string; category: string; cases: number }
 interface TreatmentStat { treatment_name: string; treatment_type: string; total: number; successful: number; partial: number; failed: number; ongoing: number; avg_cost: number }
 interface Match {
@@ -95,6 +95,8 @@ function SimilarityContent() {
   const [mode, setMode] = useState<Mode>(initialPhotoUrl && !initialBlobId ? "upload" : "stored");
   const [specimens, setSpecimens] = useState<Specimen[]>([]);
   const [specimensLoaded, setSpecimensLoaded] = useState(false);
+  const [specimenFilter, setSpecimenFilter] = useState("");
+  const [visibleSpecimens, setVisibleSpecimens] = useState(48);
   const [selected, setSelected] = useState<Specimen | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
@@ -278,11 +280,33 @@ function SimilarityContent() {
                 ))}
               </div>
 
-              {mode === "stored" && (
-                <div>
-                  <p className="text-xs text-slate-500 mb-2">Field photos from confirmed inspections. Pick one to see its look-alikes.</p>
+              {mode === "stored" && (() => {
+                const q = specimenFilter.trim().toLowerCase();
+                const filteredSpecimens = q
+                  ? specimens.filter((s) =>
+                      [s.label ?? "", s.body_part, ...s.diseases].some((v) => v.toLowerCase().includes(q))
+                    )
+                  : specimens;
+                const shown = filteredSpecimens.slice(0, visibleSpecimens);
+                return (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-slate-500">
+                      {specimens.length} embedded photos (field &amp; disease reference). Pick one to find look-alikes.
+                    </p>
+                  </div>
+                  <input
+                    type="text"
+                    value={specimenFilter}
+                    onChange={(e) => {
+                      setSpecimenFilter(e.target.value);
+                      setVisibleSpecimens(48);
+                    }}
+                    placeholder="Filter by disease or plant (e.g. Scale, Mildew, Banana, Palm)..."
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-base sm:text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-400"
+                  />
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
-                    {specimens.map((s) => (
+                    {shown.map((s) => (
                       <button
                         key={s.blob_id}
                         onClick={() => searchStored(s)}
@@ -291,21 +315,36 @@ function SimilarityContent() {
                           selected?.blob_id === s.blob_id ? "border-slate-900 ring-2 ring-slate-900/10" : "border-slate-200 hover:border-slate-400"
                         }`}
                       >
-                        <img src={s.photo_url} alt={s.diseases.join(", ") || "Field photo"} className="w-full h-20 object-cover" loading="lazy" />
+                        <img src={s.photo_url} alt={s.diseases.join(", ") || s.label || "Specimen photo"} className="w-full h-20 object-cover" loading="lazy" />
                         <div className="p-1.5 bg-white">
-                          <div className="text-[11px] font-medium text-slate-900 leading-tight line-clamp-2">{s.diseases.join(" / ") || "Undiagnosed"}</div>
-                          <div className="text-[10px] font-mono text-slate-500 mt-0.5 capitalize">{s.body_part} · {s.cases} cases</div>
+                          <div className="text-[11px] font-medium text-slate-900 leading-tight line-clamp-2">
+                            {s.diseases.join(" / ") || s.label || "Undiagnosed"}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 mt-0.5 capitalize">
+                            {s.source === "reference" ? "ref" : s.body_part}
+                            {s.cases > 0 ? ` · ${s.cases} ${s.cases === 1 ? "case" : "cases"}` : ""}
+                          </div>
                         </div>
                       </button>
                     ))}
-                    {specimens.length === 0 && !error && (
+                    {filteredSpecimens.length === 0 && !error && (
                       <p className="col-span-full text-xs text-slate-400">
-                        {specimensLoaded ? "No embedded field photos yet. Run scripts/embed-inspection-images.mjs." : "Loading photos…"}
+                        {specimensLoaded ? "No matching embedded photos found." : "Loading photos…"}
                       </p>
                     )}
                   </div>
+                  {filteredSpecimens.length > shown.length && (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleSpecimens((v) => v + 48)}
+                      className="w-full py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Show more ({filteredSpecimens.length - shown.length} remaining)
+                    </button>
+                  )}
                 </div>
-              )}
+                );
+              })()}
 
               {mode === "upload" && (
                 <div className="space-y-3">

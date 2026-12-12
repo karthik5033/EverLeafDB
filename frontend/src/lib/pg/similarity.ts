@@ -16,6 +16,7 @@ import type {
   SimilarityAnalysis,
   SpeciesAgreement,
   TreatmentOutcomeSummary,
+  VisionDiagnosis,
 } from "../similarity-types";
 
 export type {
@@ -37,33 +38,72 @@ export interface SpecimenPhoto {
   body_part: string;
   cases: number;
   diseases: string[];
+  source?: "field" | "reference";
+  label?: string | null;
 }
 
-/** Every distinct field photo that has a model embedding, with what it was diagnosed as. */
+/** Every distinct field & reference photo that has a model embedding, with what it shows / was diagnosed as. */
 export async function listSpecimenPhotos(ctx: AppSessionContext): Promise<SpecimenPhoto[]> {
-  const { rows } = await scopedQuery<{ blob_id: string; body_part: string; cases: number; diseases: string[] }>(
+  const { rows } = await scopedQuery<{
+    blob_id: string;
+    body_part: string;
+    cases: number;
+    diseases: string[];
+    source: "field" | "reference";
+    label: string | null;
+  }>(
     ctx,
-    `SELECT ii.blob_id, MODE() WITHIN GROUP (ORDER BY ii.body_part::text) AS body_part,
-            COUNT(DISTINCT ii.inspection_id)::int AS cases,
-            ARRAY_REMOVE(ARRAY_AGG(DISTINCT dz.name), NULL) AS diseases
-     FROM inspection_images ii
-     LEFT JOIN diagnoses d ON d.inspection_id = ii.inspection_id
-     LEFT JOIN diseases dz ON dz.disease_id = d.disease_id
-     WHERE ii.blob_id IS NOT NULL AND ii.embedding_model = $1
-       AND NOT EXISTS (SELECT 1 FROM image_blobs b WHERE b.blob_id = ii.blob_id AND b.shows_tree = FALSE)
-     GROUP BY ii.blob_id
-     ORDER BY body_part, cases DESC`,
+    `WITH field AS (
+       SELECT ii.blob_id,
+              MODE() WITHIN GROUP (ORDER BY ii.body_part::text) AS body_part,
+              COUNT(DISTINCT ii.inspection_id)::int AS cases,
+              ARRAY_REMOVE(ARRAY_AGG(DISTINCT dz.name), NULL) AS diseases,
+              'field'::text AS source,
+              MAX(b.depicts) AS label,
+              1 AS ord
+       FROM inspection_images ii
+       LEFT JOIN image_blobs b ON b.blob_id = ii.blob_id
+       LEFT JOIN diagnoses d ON d.inspection_id = ii.inspection_id
+       LEFT JOIN diseases dz ON dz.disease_id = d.disease_id
+       WHERE ii.blob_id IS NOT NULL AND ii.embedding_model = $1 AND ii.image_embedding IS NOT NULL
+         AND COALESCE(b.shows_tree, TRUE)
+       GROUP BY ii.blob_id
+     ),
+     refs AS (
+       SELECT r.blob_id,
+              'reference'::text AS body_part,
+              CASE WHEN r.disease_id IS NOT NULL THEN 1 ELSE 0 END AS cases,
+              CASE WHEN dz.name IS NOT NULL THEN ARRAY[dz.name] ELSE ARRAY[]::text[] END AS diseases,
+              'reference'::text AS source,
+              COALESCE(dz.name, b.depicts, s.common_name, r.title) AS label,
+              CASE WHEN r.disease_id IS NOT NULL THEN 2 ELSE 3 END AS ord
+       FROM reference_images r
+       JOIN image_blobs b ON b.blob_id = r.blob_id
+       LEFT JOIN diseases dz ON dz.disease_id = r.disease_id
+       LEFT JOIN species s ON s.species_id = r.species_id
+       WHERE r.embedding_model = $1 AND r.image_embedding IS NOT NULL
+         AND COALESCE(b.shows_tree, TRUE)
+         AND NOT EXISTS (SELECT 1 FROM field f WHERE f.blob_id = r.blob_id)
+     )
+     SELECT blob_id, body_part, cases, diseases, source, label
+     FROM (SELECT * FROM field UNION ALL SELECT * FROM refs) all_photos
+     ORDER BY ord ASC, cases DESC, label ASC NULLS LAST`,
     [GEMINI_EMBEDDING_MODEL]
   );
   return rows.map((r) => ({ ...r, photo_url: `/api/images/${r.blob_id}` }));
 }
 
-/** Stored embedding of a photo already on file, if it has one from the current model. */
+/** Stored embedding of a photo already on file (inspection or reference gallery), if it has one from the current model. */
 export async function storedEmbeddingForBlob(blobId: string, ctx: AppSessionContext): Promise<number[] | null> {
   const { rows } = await scopedQuery<{ v: string }>(
     ctx,
-    `SELECT image_embedding::text AS v FROM inspection_images
-     WHERE blob_id = $1 AND embedding_model = $2 AND image_embedding IS NOT NULL LIMIT 1`,
+    `SELECT v FROM (
+       SELECT image_embedding::text AS v FROM inspection_images
+       WHERE blob_id = $1 AND embedding_model = $2 AND image_embedding IS NOT NULL
+       UNION ALL
+       SELECT image_embedding::text AS v FROM reference_images
+       WHERE blob_id = $1 AND embedding_model = $2 AND image_embedding IS NOT NULL
+     ) q LIMIT 1`,
     [blobId, GEMINI_EMBEDDING_MODEL]
   );
   return rows[0] ? (JSON.parse(rows[0].v) as number[]) : null;
@@ -261,7 +301,7 @@ LIMIT $5`;
        LEFT JOIN diseases dz ON dz.disease_id = r.disease_id
        LEFT JOIN species s ON s.species_id = r.species_id
        WHERE r.blob_id = ANY($1::uuid[])`,
-      [blobIds]
+      [diagBlobIds]
     ),
     run<{
       blob_id: string;
@@ -334,9 +374,18 @@ LIMIT $5`;
   });
 
   const refSpeciesByBlobId = new Map<string, string | null>(refs.rows.map((r) => [r.blob_id, r.species]));
-  const query_case = params.excludeBlobId
+  const fieldQueryCase = params.excludeBlobId
     ? diag.rows.filter((d) => d.blob_id === params.excludeBlobId).map(({ blob_id: _b, ...d }) => d)
     : [];
+  const refQueryRow = params.excludeBlobId && fieldQueryCase.length === 0
+    ? refs.rows.find((r) => r.blob_id === params.excludeBlobId && r.disease_id)
+    : undefined;
+  const query_case =
+    fieldQueryCase.length > 0
+      ? fieldQueryCase
+      : refQueryRow?.disease_id
+        ? [{ disease_id: refQueryRow.disease_id, disease_name: refQueryRow.disease_name!, severity: refQueryRow.severity!, category: refQueryRow.category!, cases: 1 }]
+        : [];
   const { recommendation, healthy_support } = await recommend(matches, query_case, ctx);
   const analysis = await buildAnalysis({
     matches,
@@ -936,5 +985,154 @@ async function buildAnalysis(args: {
     species_agreement,
     patterns,
     recommended_next_step,
+  };
+}
+
+const VISION_DISEASE_RULES: Array<{ re: RegExp; diseaseIds: number[] }> = [
+  { re: /\b(scale|mealybug|aphid|coccid|cottony)\b/i, diseaseIds: [17] },
+  { re: /\b(sooty\s*mold|sooty\s*mould|capnodium|black\s*coating)\b/i, diseaseIds: [6] },
+  { re: /\b(powdery\s*mildew|mildew|oidium|white\s*powder)\b/i, diseaseIds: [4] },
+  { re: /\b(whitefly|spiraling|leaf\s*curl)\b/i, diseaseIds: [18] },
+  { re: /\b(chloros|iron\s*deficien|yellowing|interveinal)\b/i, diseaseIds: [20] },
+  { re: /\b(anthracnose|colletotrichum)\b/i, diseaseIds: [5] },
+  { re: /\b(cercospora|leaf\s*spot|sigatoka|septoria)\b/i, diseaseIds: [8] },
+  { re: /\b(rust|puccinia|orange\s*pustule)\b/i, diseaseIds: [9] },
+  { re: /\b(scorch|xylella|leaf\s*blight)\b/i, diseaseIds: [14, 5] },
+  { re: /\b(wilt|verticillium|fusarium)\b/i, diseaseIds: [15, 7] },
+  { re: /\b(canker|gummosis|wetwood|oozing|sap|bleeding)\b/i, diseaseIds: [19, 2] },
+  { re: /\b(crown\s*gall|gall)\b/i, diseaseIds: [13] },
+];
+
+/** Fallback lookup using Gemini Vision's diagnosis & findings when vector embeddings hit daily quota. */
+export async function findPrecedentsByVisionDiagnosis(
+  diagnosis: VisionDiagnosis,
+  opts: { excludeBlobId?: string | null; organ?: string | null; limit?: number; context?: AnalysisContext },
+  ctx?: AppSessionContext
+): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; analysis: SimilarityAnalysis; sql: string }> {
+  const run = async <T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<{ rows: T[]; latencyMs: number }> => {
+    const res = ctx ? await scopedQuery<T>(ctx, text, values) : await query<T>(text, values);
+    return { rows: res.rows, latencyMs: res.latencyMs };
+  };
+
+  const combinedText = `${diagnosis.likely_disease} ${diagnosis.visual_findings} ${opts.context?.species ?? ""}`;
+  const matchedDiseaseIds = new Set<number>();
+  for (const rule of VISION_DISEASE_RULES) {
+    if (rule.re.test(combinedText)) {
+      for (const id of rule.diseaseIds) matchedDiseaseIds.add(id);
+    }
+  }
+
+  const limit = Math.min(Math.max(opts.limit ?? 6, 1), 12);
+  const diseaseArr = [...matchedDiseaseIds];
+  const speciesHint = combinedText.match(/\b(banana|musa|palm|areca|dypsis|cocos|jackfruit|artocarpus|neem|azadirachta|mango|mangifera|banyan|peepal|ficus|gulmohar|rain\s*tree)\b/i)?.[1] ?? null;
+
+  let candidateRows: Array<{ blob_id: string; body_part: string | null; source: "field" | "reference"; disease_id: number | null }> = [];
+  const fallbackSql = `
+    SELECT blob_id, body_part, source, disease_id FROM (
+      SELECT DISTINCT ON (r.blob_id) r.blob_id, NULL::text AS body_part, 'reference'::text AS source, r.disease_id, r.is_primary
+      FROM reference_images r
+      JOIN image_blobs b USING (blob_id)
+      WHERE r.blob_id IS DISTINCT FROM $1::uuid
+        AND COALESCE(b.shows_tree, TRUE)
+        AND ($5::boolean IS TRUE OR r.disease_id IS NULL)
+        AND (
+          ($5::boolean IS TRUE AND cardinality($2::int[]) > 0 AND r.disease_id = ANY($2::int[]))
+          OR ($3::text IS NOT NULL AND (b.depicts ILIKE '%' || $3 || '%' OR r.title ILIKE '%' || $3 || '%'))
+        )
+      ORDER BY r.blob_id, (r.disease_id = ANY($2::int[])) DESC NULLS LAST, r.is_primary DESC
+    ) s
+    ORDER BY (s.disease_id = ANY($2::int[])) DESC NULLS LAST, s.is_primary DESC, s.blob_id
+    LIMIT $4`;
+
+  if ((diagnosis.symptomatic && diseaseArr.length > 0) || speciesHint) {
+    const res = await run<{ blob_id: string; body_part: string | null; source: "field" | "reference"; disease_id: number | null }>(
+      fallbackSql,
+      [opts.excludeBlobId ?? null, diseaseArr, speciesHint, limit, diagnosis.symptomatic]
+    );
+    candidateRows = res.rows;
+  }
+
+  if (candidateRows.length === 0) {
+    return {
+      matches: [],
+      recommendation: null,
+      analysis: emptyAnalysis(diagnosis.symptomatic, diagnosis.recommended_action),
+      sql: fallbackSql.trim(),
+    };
+  }
+
+  const blobIds = candidateRows.map((r) => r.blob_id);
+  const [refs, provenance] = await Promise.all([
+    run<{ blob_id: string; disease_id: number | null; disease_name: string | null; severity: string | null; category: string | null;
+            species: string | null; depicts: string | null; title: string; author: string | null; license: string; source_url: string }>(
+      `SELECT r.blob_id, dz.disease_id, dz.name AS disease_name, dz.severity_level::text AS severity, dz.category,
+              s.common_name AS species, b.depicts, r.title, r.author, r.license, r.source_url
+       FROM reference_images r
+       JOIN image_blobs b USING (blob_id)
+       LEFT JOIN diseases dz ON dz.disease_id = r.disease_id
+       LEFT JOIN species s ON s.species_id = r.species_id
+       WHERE r.blob_id = ANY($1::uuid[])`,
+      [blobIds]
+    ),
+    run<{ blob_id: string; location_source: "exif" | "device" | "commons" | "none" }>(
+      `SELECT blob_id, location_source FROM image_blobs WHERE blob_id = ANY($1::uuid[])`,
+      [blobIds]
+    ),
+  ]);
+
+  const provMap = new Map(provenance.rows.map((p) => [p.blob_id, p.location_source]));
+  const matches: PrecedentMatch[] = candidateRows.map((row) => {
+    const ref = refs.rows.find((x) => x.blob_id === row.blob_id);
+    const diagnoses = ref?.disease_id
+      ? [{ disease_id: ref.disease_id, disease_name: ref.disease_name!, severity: ref.severity!, category: ref.category!, cases: 1 }]
+      : [];
+    return {
+      blob_id: row.blob_id,
+      photo_url: `/api/images/${row.blob_id}`,
+      body_part: row.body_part ?? "reference",
+      similarity: 0.85,
+      score: 70,
+      strength: "moderate",
+      source: "reference",
+      location_source: provMap.get(row.blob_id) ?? "commons",
+      capture_lat: null,
+      capture_lng: null,
+      metres_from_tree: null,
+      on_site_verified: false,
+      distance_m: null,
+      reference: ref
+        ? { shows: ref.disease_name ?? ref.depicts ?? `Healthy ${ref.species ?? "Specimen"}`, title: ref.title, author: ref.author, license: ref.license, source_url: ref.source_url }
+        : null,
+      credit: null,
+      cases: diagnoses.length,
+      diagnoses,
+      treatments: [],
+      trees: [],
+    };
+  });
+
+  const refSpeciesByBlobId = new Map<string, string | null>(refs.rows.map((r) => [r.blob_id, r.species]));
+  const { recommendation } = await recommend(matches, [], ctx);
+  const analysis = await buildAnalysis({
+    matches,
+    recommendation,
+    refSpeciesByBlobId,
+    vectorLiteral: `[${new Array(512).fill(0).join(",")}]`,
+    kind: "uploaded_photo",
+    excludeBlobId: opts.excludeBlobId ?? null,
+    organ: opts.organ ?? null,
+    health: diagnosis.symptomatic ? "diseased" : null,
+    context: { ...opts.context, symptomatic: diagnosis.symptomatic },
+    sessionCtx: ctx,
+  });
+
+  return {
+    matches,
+    recommendation,
+    analysis: {
+      ...analysis,
+      recommended_next_step: diagnosis.recommended_action || analysis.recommended_next_step,
+    },
+    sql: fallbackSql.trim(),
   };
 }
