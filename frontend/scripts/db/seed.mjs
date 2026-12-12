@@ -83,7 +83,6 @@ const CANOPY = { 1: 28.4, 2: 64.2, 3: 71.5, 4: 36.8, 5: 42.1, 6: 48.5, 7: 54.0, 
 // Standard protocol per disease (treatment ids from sql/04).
 const TREATMENT_FOR = { 1: 1, 2: 2, 4: 4, 5: 5, 6: 6, 8: 5, 9: 11, 11: 7, 12: 10, 13: 8, 16: 3, 17: 6, 18: 6, 19: 8 };
 const SCORE = { healthy: 5, monitor: 3, diseased: 2, critical: 1 };
-const CREWS = ["Crew A (Arboriculture)", "Crew B (Plant Health)", "Crew C (Hazard Response)"];
 
 // Deterministic per-record variation so every run produces the same database.
 const rand = (key) => crypto.createHash("sha1").update(String(key)).digest().readUInt32BE(0) / 2 ** 32;
@@ -293,12 +292,12 @@ try {
         const priority = t.health === "critical" ? "EMERGENCY" : "HIGH";
         const status = done ? "COMPLETED" : ageDays > 14 ? "IN_PROGRESS" : "DISPATCHED";
         await client.query(
-          `INSERT INTO work_orders (tree_id, diagnosis_id, assigned_to_user_id, priority, status, due_date, assigned_crew,
+          `INSERT INTO work_orders (tree_id, diagnosis_id, assigned_to_user_id, priority, status, due_date,
                                     cost_estimate_usd, closed_at, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10)`,
-          [tree.tree_id, diag.diagnosis_id, staffFor(supervisors, t.ward_id, `${t.osm_id}:wo`), priority, status,
+           VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9)`,
+          [tree.tree_id, diag.diagnosis_id, staffFor(inspectors, t.ward_id, `${t.osm_id}:wo`), priority, status,
            new Date(diagnosedAt.getTime() + (priority === "EMERGENCY" ? 2 : 7) * 86_400_000).toISOString().slice(0, 10),
-           CREWS[Math.floor(r("crew") * CREWS.length)], tr.standard_cost, done ? new Date(diagnosedAt.getTime() + tr.typical_duration_days * 86_400_000) : null, diagnosedAt]
+           tr.standard_cost, done ? new Date(diagnosedAt.getTime() + tr.typical_duration_days * 86_400_000) : null, diagnosedAt]
         );
         count("work_orders");
       }
@@ -339,6 +338,19 @@ try {
     );
     count("citizen_reports");
   }
+
+  // Work orders follow the ward chain (as sql/34): the ward inspector does the work, the zone
+  // supervisor assigns it and has reviewed the ones already completed.
+  await client.query(`
+    UPDATE work_orders wo
+       SET assigned_to_user_id = COALESCE(fc.inspector_user_id, wo.assigned_to_user_id),
+           assigned_by_user_id = fc.supervisor_user_id
+      FROM trees t CROSS JOIN LATERAL fn_ward_chain(t.ward_id) fc
+     WHERE t.tree_id = wo.tree_id`);
+  await client.query(`
+    UPDATE work_orders
+       SET review_status = 'APPROVED', reviewed_by_user_id = assigned_by_user_id, reviewed_at = closed_at
+     WHERE status = 'COMPLETED' AND review_status = 'NONE'`);
 
   // Inspection/diagnosis triggers adjust tree status (e.g. score 1 -> under_treatment); restore the dataset's state.
   for (const t of finalState) {

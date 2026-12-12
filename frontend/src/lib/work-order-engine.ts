@@ -16,6 +16,8 @@ export type KanbanColumnId = "PENDING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLE
 
 export interface KanbanWorkOrderItem extends WorkOrder {
   assigned_by_name?: string | null;
+  review_status?: string | null;
+  report_summary?: string | null;
   tree_tag: string;
   species_common: string;
   species_scientific: string;

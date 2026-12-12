@@ -21,6 +21,9 @@ function columnFor(status: string): KanbanColumnId {
 
 const ORDER_SQL = `
 SELECT k.*, wo.assigned_crew, wo.cost_estimate_usd, wo.status::text AS raw_status,
+       wo.review_status::text AS review_status,
+       CASE WHEN wo.citizen_report_id IS NOT NULL
+            THEN COALESCE(NULLIF(wo.assignment_notes, ''), cr.description) END AS report_summary,
        COALESCE(ia.full_name, ia.username) AS assignee_name,
        COALESCE(ib.full_name, ib.username) AS assigned_by_name,
        COALESCE(tx.name, k.disease_name,
@@ -51,6 +54,8 @@ function toItem(r: Record<string, unknown>): KanbanWorkOrderItem {
     // Show the assigned inspector first; assigned_crew only exists on older crew-dispatched orders.
     assigned_crew: String(r.assignee_name ?? r.assigned_crew ?? "Unassigned"),
     assigned_by_name: r.assigned_by_name ? String(r.assigned_by_name) : null,
+    review_status: r.review_status ? String(r.review_status) : null,
+    report_summary: r.report_summary ? String(r.report_summary) : null,
     dispatched_at: created,
     closed_at: r.closed_at ? iso(r.closed_at) : null,
     sla_hours: due ? Math.max(0, Math.round((due.getTime() - new Date(created).getTime()) / 3600000)) : 0,
@@ -62,7 +67,7 @@ function toItem(r: Record<string, unknown>): KanbanWorkOrderItem {
     ward_name: String(r.ward_name ?? ""),
     latitude: num(r.latitude),
     longitude: num(r.longitude),
-    disease_name: String(r.disease_name ?? "Undiagnosed"),
+    disease_name: r.disease_name ? String(r.disease_name) : "",
     sla_remaining_hours: closed ? 0 : Math.max(0, num(r.sla_hours_remaining)),
     is_overdue: !closed && Boolean(r.is_overdue),
     column_id,
@@ -159,33 +164,43 @@ export async function pgTransitionWorkOrder(orderId: string, newStatus: string, 
   if (!UUID_RE.test(orderId)) throw new WorkOrderError(`Work Order "${orderId}" not found in registry.`, 404);
   if (!STATUSES.has(newStatus)) throw new WorkOrderError(`Invalid status '${newStatus}'.`, 400);
 
-  const existing = await scopedQuery<{ assigned_to_user_id: string }>(
+  // Chain of command: the inspector does the work, the zone supervisor dispatches,
+  // cancels and reviews, and the city admin only monitors. Completion goes through
+  // the inspection form and reopening through the supervisor's Send Back.
+  if (session.role === "admin") {
+    throw new WorkOrderError("The city admin monitors work orders; the zone supervisor manages them.", 403);
+  }
+  const existing = await scopedQuery<{ assigned_to_user_id: string; status: string }>(
     session,
-    "SELECT assigned_to_user_id FROM work_orders WHERE order_id = $1",
+    "SELECT assigned_to_user_id, status::text AS status FROM work_orders WHERE order_id = $1",
     [orderId]
   );
   if (existing.rowCount === 0) throw new WorkOrderError(`Work Order "${orderId}" not found in registry.`, 404);
+  const from = existing.rows[0].status;
+  const open = from === "PENDING" || from === "DISPATCHED" || from === "IN_PROGRESS";
 
   if (session.role === "field_inspector") {
     if (existing.rows[0].assigned_to_user_id !== session.userId) {
       throw new WorkOrderError("Inspectors can only update work orders assigned to them.", 403);
     }
-    if (newStatus === "CANCELLED") {
-      throw new WorkOrderError("Inspectors cannot cancel work orders.", 403);
+    if (newStatus !== "IN_PROGRESS" || (from !== "PENDING" && from !== "DISPATCHED")) {
+      throw new WorkOrderError("Start the order here; complete it by submitting the inspection from your console.", 403);
     }
+  } else if (session.role === "supervisor") {
+    const allowed = (open && newStatus === "CANCELLED") || (from === "CANCELLED" && newStatus === "DISPATCHED");
+    if (!allowed) {
+      throw new WorkOrderError("Supervisors can cancel an open order or reactivate a cancelled one; review handles completed orders.", 403);
+    }
+  } else {
+    throw new WorkOrderError("Not allowed.", 403);
   }
 
   const r = await withAppSession(session, async (client) => {
+    if (session.role === "supervisor") await assertSupervisorWard(client, orderId, session);
     const { rows } = await client.query(
       "SELECT * FROM fn_transition_work_order_status($1, $2::work_order_status, $3, $4)",
       [orderId, newStatus, session.userId ?? null, notes ?? null]
     );
-    if (newStatus === "COMPLETED") {
-      await client.query(
-        "UPDATE work_orders SET review_status = 'PENDING_REVIEW', completion_notes = COALESCE($2, completion_notes) WHERE order_id = $1",
-        [orderId, notes ?? null]
-      );
-    }
     return rows[0];
   });
   return {

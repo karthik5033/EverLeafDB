@@ -49,8 +49,13 @@ import {
   KanbanWorkOrderItem,
   KanbanBoardData,
   KanbanColumnId,
-  MUNICIPAL_CREWS
 } from "@/lib/work-order-engine";
+
+const REVIEW_LABEL: Record<string, string> = {
+  APPROVED: "APPROVED",
+  PENDING_REVIEW: "AWAITING REVIEW",
+  CHANGES_REQUESTED: "SENT BACK",
+};
 import { DashboardShell } from "@/components/DashboardShell";
 
 export default function WorkOrdersKanbanPage() {
@@ -59,10 +64,19 @@ export default function WorkOrdersKanbanPage() {
   const [actionLoading, setActionLoading] = useState(false);
 
   // Filters State
-  const [selectedCrew, setSelectedCrew] = useState("ALL");
+  const [role, setRole] = useState<string | null>(null);
   const [selectedWard, setSelectedWard] = useState("ALL");
   const [selectedPriority, setSelectedPriority] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    fetch("/api/auth/session")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setRole(j?.session?.user?.role ?? null))
+      .catch(() => {});
+  }, []);
+  const isSupervisor = role === "supervisor";
+  const isInspector = role === "field_inspector";
 
   // Detailed Modal State
   const [activeItem, setActiveItem] = useState<KanbanWorkOrderItem | null>(null);
@@ -73,7 +87,6 @@ export default function WorkOrdersKanbanPage() {
     try {
       setLoading(true);
       const params = new URLSearchParams();
-      if (selectedCrew !== "ALL") params.append("assigned_crew", selectedCrew);
       if (selectedWard !== "ALL") params.append("ward_id", selectedWard);
       if (selectedPriority !== "ALL") params.append("priority", selectedPriority);
       if (searchQuery.trim() !== "") params.append("search_query", searchQuery);
@@ -92,7 +105,7 @@ export default function WorkOrdersKanbanPage() {
 
   useEffect(() => {
     fetchBoardData();
-  }, [selectedCrew, selectedWard, selectedPriority, searchQuery]);
+  }, [selectedWard, selectedPriority, searchQuery]);
 
   // Handle Status Transition
   const handleTransition = async (orderId: string, newStatus: string) => {
@@ -104,7 +117,7 @@ export default function WorkOrdersKanbanPage() {
         body: JSON.stringify({
           order_id: orderId,
           new_status: newStatus,
-          notes: `Moved to ${newStatus} via municipal crew dispatch Kanban board.`
+          notes: newStatus === "CANCELLED" ? "Cancelled by zone supervisor." : undefined
         })
       });
       const data = await res.json();
@@ -118,29 +131,6 @@ export default function WorkOrdersKanbanPage() {
       }
     } catch (err) {
       console.error("Transition failed:", err);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // Handle Crew Reassignment
-  const handleReassignCrew = async (orderId: string, newCrew: string) => {
-    try {
-      setActionLoading(true);
-      const res = await fetch("/api/work-orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          order_id: orderId,
-          new_crew: newCrew
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchBoardData();
-      }
-    } catch (err) {
-      console.error("Reassign failed:", err);
     } finally {
       setActionLoading(false);
     }
@@ -243,7 +233,7 @@ export default function WorkOrdersKanbanPage() {
               <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
                 {boardData.kpis.total_orders} Orders
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">Field crews in scope</div>
+              <div className="text-xs text-slate-400 mt-0.5">In your scope</div>
             </div>
 
             <div className="md:px-5">
@@ -263,11 +253,11 @@ export default function WorkOrdersKanbanPage() {
             </div>
 
             <div className="md:pl-5">
-              <div className="text-xs text-slate-500">Completed Cures</div>
+              <div className="text-xs text-slate-500">Completed</div>
               <div className="text-xl font-semibold text-slate-950 mt-1 tabular-nums">
-                {boardData.kpis.completed_count} Cured
+                {boardData.kpis.completed_count} Orders
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">${boardData.kpis.total_cost_allocated} USD</div>
+              <div className="text-xs text-slate-400 mt-0.5">Closed after field work</div>
             </div>
           </div>
         )}
@@ -275,24 +265,6 @@ export default function WorkOrdersKanbanPage() {
         {/* Filter and Search Bar */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white/80 backdrop-blur-sm p-3 rounded-2xl border border-white/90">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            {/* Crew Filter */}
-            <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto">
-              <span className="text-muted-foreground font-medium shrink-0">Crew:</span>
-              <Select value={selectedCrew} onValueChange={setSelectedCrew}>
-                <SelectTrigger className="w-full sm:w-[180px] h-10 sm:h-8 text-base sm:text-xs bg-background">
-                  <SelectValue placeholder="All Crews" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Field Crews</SelectItem>
-                  {boardData?.all_crews.map((crew) => (
-                    <SelectItem key={crew} value={crew} className="text-xs">
-                      {crew}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
             {/* Ward Filter */}
             <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto">
               <span className="text-muted-foreground font-medium shrink-0">Ward:</span>
@@ -416,9 +388,11 @@ export default function WorkOrdersKanbanPage() {
                           <span className="font-medium text-slate-900 block line-clamp-2 leading-snug">
                             {item.protocol}
                           </span>
-                          <span className="text-slate-500 text-xs block">
-                            Target: {item.disease_name}
-                          </span>
+                          {item.disease_name ? (
+                            <span className="text-slate-500 text-xs block">Target: {item.disease_name}</span>
+                          ) : item.report_summary ? (
+                            <span className="text-slate-500 text-xs block line-clamp-2">{item.report_summary}</span>
+                          ) : null}
                         </div>
 
                         {/* Location & Crew */}
@@ -428,9 +402,11 @@ export default function WorkOrdersKanbanPage() {
                               <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                               <span className="truncate">{item.ward_name}</span>
                             </span>
-                            <span className="font-mono text-xs font-bold text-foreground shrink-0">
-                              ${item.cost_estimate_usd}
-                            </span>
+                            {item.cost_estimate_usd > 0 && (
+                              <span className="font-mono text-xs font-bold text-foreground shrink-0" title="Standard cost of the prescribed treatment">
+                                est. ${item.cost_estimate_usd}
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center justify-between text-xs pt-1.5 border-t border-border/40">
@@ -452,76 +428,52 @@ export default function WorkOrdersKanbanPage() {
                             )}
                             {col.id === "COMPLETED" && (
                               <span className="text-slate-700 font-mono text-xs font-medium shrink-0">
-                                CURED
+                                {REVIEW_LABEL[item.review_status ?? ""] ?? "COMPLETED"}
                               </span>
                             )}
                           </div>
                         </div>
 
-                        {/* Status Transition Action Buttons */}
-                        <div className="pt-2.5 border-t border-[#eef5f7] flex items-center justify-between gap-2">
-                          {col.id === "PENDING" && (
-                            <Button
-                              size="sm"
-                              disabled={actionLoading}
-                              onClick={() => handleTransition(item.order_id, "IN_PROGRESS")}
-                              className="w-full h-10 sm:h-8 text-xs font-medium bg-[#1e3a42] hover:bg-[#162d33] text-white rounded-full gap-1.5"
-                            >
-                              <Play className="h-3.5 w-3.5" />
-                              Start Work
-                            </Button>
-                          )}
-
-                          {col.id === "IN_PROGRESS" && (
-                            <>
+                        {/* Actions follow the chain of command; see pgTransitionWorkOrder */}
+                        {((isInspector && col.id === "PENDING") ||
+                          (isSupervisor && (col.id === "PENDING" || col.id === "IN_PROGRESS" || col.id === "CANCELLED"))) && (
+                          <div className="pt-2.5 border-t border-[#eef5f7] flex items-center justify-between gap-2">
+                            {isInspector && col.id === "PENDING" && (
+                              <Button
+                                size="sm"
+                                disabled={actionLoading}
+                                onClick={() => handleTransition(item.order_id, "IN_PROGRESS")}
+                                className="w-full h-10 sm:h-8 text-xs font-medium bg-[#1e3a42] hover:bg-[#162d33] text-white rounded-full gap-1.5"
+                              >
+                                <Play className="h-3.5 w-3.5" />
+                                Start Work
+                              </Button>
+                            )}
+                            {isSupervisor && col.id !== "CANCELLED" && (
                               <Button
                                 size="sm"
                                 variant="outline"
                                 disabled={actionLoading}
-                                onClick={() => handleTransition(item.order_id, "PENDING")}
-                                className="h-10 sm:h-8 text-xs font-medium px-2.5 text-muted-foreground hover:text-foreground"
+                                onClick={() => handleTransition(item.order_id, "CANCELLED")}
+                                className="w-full h-10 sm:h-8 text-xs font-medium text-red-600 border-red-500/30"
                               >
-                                <RotateCcw className="h-3 w-3 mr-1" />
-                                Hold
+                                Cancel Order
                               </Button>
+                            )}
+                            {isSupervisor && col.id === "CANCELLED" && (
                               <Button
                                 size="sm"
+                                variant="outline"
                                 disabled={actionLoading}
-                                onClick={() => handleTransition(item.order_id, "COMPLETED")}
-                                className="flex-1 h-10 sm:h-8 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white gap-1"
+                                onClick={() => handleTransition(item.order_id, "DISPATCHED")}
+                                className="w-full h-10 sm:h-8 text-xs font-medium border-border/60 hover:bg-muted text-muted-foreground gap-1.5"
                               >
-                                <Check className="h-3.5 w-3.5" />
-                                Complete
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Reactivate Order
                               </Button>
-                            </>
-                          )}
-
-                          {col.id === "COMPLETED" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={actionLoading}
-                              onClick={() => handleTransition(item.order_id, "IN_PROGRESS")}
-                              className="w-full h-10 sm:h-8 text-xs font-medium border-border/60 hover:bg-muted text-muted-foreground gap-1.5"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Reopen Case
-                            </Button>
-                          )}
-
-                          {col.id === "CANCELLED" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={actionLoading}
-                              onClick={() => handleTransition(item.order_id, "PENDING")}
-                              className="w-full h-10 sm:h-8 text-xs font-medium border-border/60 hover:bg-muted text-muted-foreground gap-1.5"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Reactivate Order
-                            </Button>
-                          )}
-                        </div>
+                            )}
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   ))
@@ -571,39 +523,27 @@ export default function WorkOrdersKanbanPage() {
                   </div>
                   <div>
                     <span className="text-muted-foreground block">Target Disease:</span>
-                    <span className="font-semibold text-amber-500">{activeItem.disease_name}</span>
+                    <span className="font-semibold text-amber-500">{activeItem.disease_name || "Not diagnosed yet"}</span>
                   </div>
                 </div>
 
                 {/* Treatment Protocol */}
                 <div className="space-y-1">
-                  <span className="text-muted-foreground font-semibold">Prescribed Protocol:</span>
+                  <span className="text-muted-foreground font-semibold">{activeItem.disease_name ? "Prescribed Protocol:" : "Work Order:"}</span>
                   <div className="bg-slate-100 border border-slate-200 p-2.5 rounded-lg text-slate-800 font-medium">
                     {activeItem.protocol}
+                    {activeItem.report_summary && (
+                      <p className="mt-1 font-normal text-slate-600">{activeItem.report_summary}</p>
+                    )}
                   </div>
                 </div>
 
-                {/* Reassign Crew Selector */}
-                <div className="space-y-1.5">
-                  <span className="text-muted-foreground font-semibold">Assigned Response Crew:</span>
-                  <Select
-                    value={activeItem.assigned_crew}
-                    onValueChange={(val) => {
-                      handleReassignCrew(activeItem.order_id, val);
-                      setActiveItem({ ...activeItem, assigned_crew: val });
-                    }}
-                  >
-                    <SelectTrigger className="text-xs bg-background">
-                      <SelectValue placeholder="Select Response Crew" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MUNICIPAL_CREWS.map((c) => (
-                        <SelectItem key={c} value={c} className="text-xs">
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="space-y-1">
+                  <span className="text-muted-foreground font-semibold">Assigned Inspector:</span>
+                  <div className="text-foreground">
+                    {activeItem.assigned_crew}
+                    {activeItem.assigned_by_name && <span className="text-muted-foreground"> · assigned by {activeItem.assigned_by_name}</span>}
+                  </div>
                 </div>
 
                 {/* Timeline Metrics */}
@@ -618,29 +558,33 @@ export default function WorkOrdersKanbanPage() {
                   </div>
                   {activeItem.closed_at && (
                     <div className="flex justify-between text-slate-800 font-semibold">
-                      <span>Closed / Cured At:</span>
+                      <span>Closed At:</span>
                       <span>{new Date(activeItem.closed_at).toLocaleString()}</span>
                     </div>
                   )}
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Standard Remediation Cost:</span>
-                    <span>${activeItem.cost_estimate_usd} USD</span>
-                  </div>
+                  {activeItem.cost_estimate_usd > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Treatment Standard Cost:</span>
+                      <span>${activeItem.cost_estimate_usd} USD</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <DialogFooter className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between sm:justify-between gap-2 w-full">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    handleTransition(activeItem.order_id, "CANCELLED");
-                    setModalOpen(false);
-                  }}
-                  className="text-xs text-red-500 hover:text-red-600 border-red-500/30"
-                >
-                  Cancel Order
-                </Button>
+                {isSupervisor && activeItem.column_id !== "COMPLETED" && activeItem.column_id !== "CANCELLED" ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      handleTransition(activeItem.order_id, "CANCELLED");
+                      setModalOpen(false);
+                    }}
+                    className="text-xs text-red-500 hover:text-red-600 border-red-500/30"
+                  >
+                    Cancel Order
+                  </Button>
+                ) : <span />}
 
                 <Button
                   size="sm"
