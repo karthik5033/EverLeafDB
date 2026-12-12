@@ -35,7 +35,9 @@ interface Match {
   on_site_verified?: boolean;
   reference: { shows: string; title: string; author: string | null; license: string; source_url: string } | null;
   diagnoses: Diagnosis[]; treatments: TreatmentStat[];
-  trees: { tag_number: string; species: string; ward: string; inspected_at: string; notes: string | null }[];
+  trees: { tag_number: string; species: string; ward: string; inspected_at: string; notes: string | null; lat: number | null; lng: number | null }[];
+  credit?: { author: string | null; license: string; source_url: string } | null;
+  distance_m?: number | null;
 }
 interface Recommendation {
   disease_name: string; severity: string; symptoms: string | null; support: number;
@@ -390,8 +392,8 @@ function SimilarityContent() {
             </div>
 
             <div className="text-[11px] text-slate-500 leading-relaxed px-1">
-              Photos and descriptions are turned into 512-dimension vectors and ranked in PostgreSQL by pgvector cosine distance (<code>&lt;=&gt;</code>) against inspection photos and a labelled
-              Wikimedia Commons reference gallery. For photos, the score out of 100 places the raw cosine between a typical
+              Photos and descriptions are turned into 512-dimension vectors and ranked in PostgreSQL by pgvector cosine distance (<code>&lt;=&gt;</code>) against inspection photos
+              of trees across the city's wards, each tied to its tree's location and diagnosis. For photos, the score out of 100 places the raw cosine between a typical
               unrelated photo (0) and a typical photo of the same disease (100); unrelated tree photos already have a cosine near 0.77.
             </div>
           </div>
@@ -483,9 +485,13 @@ function SimilarityContent() {
                             capture_lng={m.capture_lng}
                             metres_from_tree={m.metres_from_tree}
                             on_site_verified={m.on_site_verified}
+                            tree_tag={m.trees[0]?.tag_number}
+                            tree_lat={m.trees[0]?.lat}
+                            tree_lng={m.trees[0]?.lng}
                           />
                           <span className="text-[11px] font-mono text-slate-500 capitalize">
-                            {m.reference ? "Wikimedia Commons" : `${m.body_part} photo · ${m.cases} confirmed cases`}
+                            {m.reference ? "Reference photo" : `${m.body_part} photo · ${m.cases} confirmed cases`}
+                            {m.distance_m != null && ` · ${m.distance_m < 1000 ? `${m.distance_m} m` : `${(m.distance_m / 1000).toFixed(1)} km`} away`}
                           </span>
                         </div>
 
@@ -519,6 +525,11 @@ function SimilarityContent() {
                           </ul>
                         )}
 
+                        {m.credit && !m.reference && (
+                          <a href={m.credit.source_url} target="_blank" rel="noreferrer" className="block text-[10px] text-slate-400 hover:text-slate-600 truncate">
+                            Photo: {m.credit.author ?? "unknown author"} · {m.credit.license}
+                          </a>
+                        )}
                         {m.trees.length > 0 && (
                           <div className="pt-2 border-t border-slate-100 space-y-1">
                             {m.trees.map((t) => (

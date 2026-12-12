@@ -114,6 +114,11 @@ try {
      WHERE e.v IS NOT NULL AND e.embedding_model IS NOT NULL`
   )).rows.map((r) => [r.sha256, r]));
 
+  // Keep photo screening (sql/35) across reseeds too, keyed by the photo bytes.
+  const savedScreens = (await client.query(
+    "SELECT sha256, shows_tree, screen_note, depicted_part FROM image_blobs WHERE shows_tree IS NOT NULL"
+  ).catch(() => ({ rows: [] }))).rows;
+
   await client.query("BEGIN");
   await client.query(`TRUNCATE audit_log, alerts, work_orders, treatment_records, diagnoses, inspection_images,
                       reference_images, image_blobs, inspections, citizen_reports, trees, users RESTART IDENTITY CASCADE`);
@@ -352,6 +357,13 @@ try {
        SET review_status = 'APPROVED', reviewed_by_user_id = assigned_by_user_id, reviewed_at = closed_at
      WHERE status = 'COMPLETED' AND review_status = 'NONE'`);
 
+  await client.query(
+    `UPDATE image_blobs b SET shows_tree = s.shows_tree, screen_note = s.screen_note, depicted_part = s.depicted_part::organ_body_part
+     FROM jsonb_to_recordset($1::jsonb) AS s(sha256 text, shows_tree boolean, screen_note text, depicted_part text)
+     WHERE b.sha256 = s.sha256`,
+    [JSON.stringify(savedScreens)]
+  );
+
   // Inspection/diagnosis triggers adjust tree status (e.g. score 1 -> under_treatment); restore the dataset's state.
   for (const t of finalState) {
     await client.query("UPDATE trees SET health_status = $2, condition_score = $3, last_inspected_at = $4 WHERE tree_id = $1", [t.id, t.status, t.score, t.at]);
@@ -378,6 +390,10 @@ try {
     [JSON.stringify([...savedEmbeddings.values()])]
   );
   count("reference embeddings reused", refRestored.rowCount);
+  // Screened reference photos become back-dated inspections of real trees (see the SQL file).
+  await client.query(fs.readFileSync(path.join(FRONTEND_DIR, "scripts/db/attach-reference-photos.sql"), "utf8"));
+  count("reference photos attached as inspections",
+    Number((await client.query("SELECT count(*) FROM inspection_images ii JOIN reference_images r USING (blob_id)")).rows[0].count));
   count("alerts (raised by risk trigger)", Number((await client.query("SELECT count(*) FROM alerts")).rows[0].count));
   await client.query("TRUNCATE audit_log RESTART IDENTITY");
   await client.query("REFRESH MATERIALIZED VIEW mv_ward_health_summary");

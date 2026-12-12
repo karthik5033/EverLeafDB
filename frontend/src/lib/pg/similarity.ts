@@ -50,6 +50,7 @@ export async function listSpecimenPhotos(ctx: AppSessionContext): Promise<Specim
      LEFT JOIN diagnoses d ON d.inspection_id = ii.inspection_id
      LEFT JOIN diseases dz ON dz.disease_id = d.disease_id
      WHERE ii.blob_id IS NOT NULL AND ii.embedding_model = $1
+       AND NOT EXISTS (SELECT 1 FROM image_blobs b WHERE b.blob_id = ii.blob_id AND b.shows_tree = FALSE)
      GROUP BY ii.blob_id
      ORDER BY body_part, cases DESC`,
     [GEMINI_EMBEDDING_MODEL]
@@ -106,11 +107,15 @@ export interface PrecedentMatch {
   capture_lng: number | null;
   metres_from_tree: number | null;
   on_site_verified: boolean;
+  /** Metres from the query location (map report) to this photo's tree; null without a location. */
+  distance_m: number | null;
   reference: { shows: string; title: string; author: string | null; license: string; source_url: string } | null;
+  /** Photo licence credit (CC licences require attribution wherever the photo is shown). */
+  credit: { author: string | null; license: string; source_url: string } | null;
   cases: number;
   diagnoses: { disease_id: number; disease_name: string; severity: string; category: string; cases: number }[];
   treatments: { treatment_name: string; treatment_type: string; total: number; successful: number; partial: number; failed: number; ongoing: number; avg_cost: number }[];
-  trees: { tag_number: string; species: string; ward: string; inspected_at: string; notes: string | null }[];
+  trees: { tag_number: string; species: string; ward: string; inspected_at: string; notes: string | null; lat: number | null; lng: number | null }[];
 }
 
 export interface Recommendation {
@@ -150,35 +155,46 @@ export async function findPrecedents(
   };
   const limit = Math.min(Math.max(params.limit ?? 6, 1), 12);
   const v = toVectorLiteral(params.vector);
+  const lat = params.context?.lat, lng = params.context?.lng;
+  const hasPoint = typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng);
+  // With a location (e.g. a report opened from the map), strong then moderate look-alikes each come nearest
+  // first, so a nearby case wins within its strength band but never beats a clearly better match.
 
   const topSql = `
 WITH q AS (SELECT $1::vector AS v),
 field AS (                                   -- inspection photos of city trees
-  SELECT DISTINCT ON (ii.blob_id) ii.blob_id, ii.body_part::text AS body_part, 'field' AS source, ii.image_embedding <=> q.v AS dist
-  FROM inspection_images ii, q
+  SELECT DISTINCT ON (ii.blob_id) ii.blob_id, ii.body_part::text AS body_part, 'field' AS source, ii.image_embedding <=> q.v AS dist,
+         CASE WHEN $7::float8 IS NOT NULL
+              THEN ST_Distance(t.location_geom::geography, ST_SetSRID(ST_MakePoint($7::float8, $8::float8), 4326)::geography) END AS near_m
+  FROM inspection_images ii
+  JOIN inspections i ON i.inspection_id = ii.inspection_id
+  JOIN trees t ON t.tree_id = i.tree_id, q
   WHERE ii.embedding_model = $2 AND ii.image_embedding IS NOT NULL
     AND ii.blob_id IS DISTINCT FROM $3::uuid
     AND ($4::organ_body_part IS NULL OR ii.body_part = $4::organ_body_part)
     AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM diagnoses d WHERE d.inspection_id = ii.inspection_id))
+    AND NOT EXISTS (SELECT 1 FROM image_blobs b WHERE b.blob_id = ii.blob_id AND b.shows_tree = FALSE)  -- sql/35
   ORDER BY ii.blob_id, dist
 ),
 ref AS (                                     -- labelled reference gallery (no organ label, so skipped by the organ filter)
-  SELECT r.blob_id, NULL::text AS body_part, 'reference' AS source, r.image_embedding <=> q.v AS dist
+  SELECT r.blob_id, NULL::text AS body_part, 'reference' AS source, r.image_embedding <=> q.v AS dist, NULL::float8 AS near_m
   FROM reference_images r, q
   WHERE r.embedding_model = $2 AND r.image_embedding IS NOT NULL
     AND r.blob_id IS DISTINCT FROM $3::uuid
     AND $4::organ_body_part IS NULL
     AND ($6::text IS NULL OR r.disease_id IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM inspection_images ii WHERE ii.blob_id = r.blob_id)
+    AND NOT EXISTS (SELECT 1 FROM image_blobs b WHERE b.blob_id = r.blob_id AND b.shows_tree = FALSE)
   ORDER BY dist
   LIMIT $5
 )
-SELECT p.blob_id, p.body_part, p.source, 1 - p.dist AS similarity
+SELECT p.blob_id, p.body_part, p.source, 1 - p.dist AS similarity, p.near_m
 FROM (SELECT * FROM field UNION ALL SELECT * FROM ref) p
-ORDER BY p.dist
+ORDER BY CASE WHEN 1 - p.dist >= $9 THEN 0 WHEN 1 - p.dist >= $10 THEN 1 ELSE 2 END, CASE WHEN 1 - p.dist >= $10 THEN p.near_m END, p.dist
 LIMIT $5`;
-  const top = await run<{ blob_id: string; body_part: string | null; source: "field" | "reference"; similarity: number }>(topSql, [
+  const top = await run<{ blob_id: string; body_part: string | null; source: "field" | "reference"; similarity: number; near_m: number | null }>(topSql, [
     v, GEMINI_EMBEDDING_MODEL, params.excludeBlobId ?? null, params.organ ?? null, limit, params.health ?? null,
+    hasPoint ? lng : null, hasPoint ? lat : null, ...BANDS[params.kind],
   ]);
   if (top.rows.length === 0) {
     return {
@@ -223,9 +239,10 @@ LIMIT $5`;
        ORDER BY successful DESC, total DESC`,
       [blobIds]
     ),
-    run<{ blob_id: string; tag_number: string; species: string; ward: string; inspected_at: Date; notes: string | null }>(
+    run<{ blob_id: string; tag_number: string; species: string; ward: string; inspected_at: Date; notes: string | null; lat: number | null; lng: number | null }>(
       `SELECT * FROM (
          SELECT ii.blob_id, t.tag_number, s.common_name AS species, w.name AS ward, i.inspected_at, i.field_notes AS notes,
+                ST_Y(t.location_geom) AS lat, ST_X(t.location_geom) AS lng,
                 ROW_NUMBER() OVER (PARTITION BY ii.blob_id ORDER BY i.inspected_at DESC) AS rn
          FROM inspection_images ii
          JOIN inspections i ON i.inspection_id = ii.inspection_id
@@ -253,9 +270,12 @@ LIMIT $5`;
       capture_lng: number | null;
       metres_from_tree: number | null;
       on_site_verified: boolean;
+      author: string | null;
+      license: string | null;
+      source_url: string | null;
     }>(
       `SELECT b.blob_id,
-              b.location_source,
+              b.location_source, b.author, b.license, b.source_url,
               ST_Y(b.capture_geom) AS capture_lat,
               ST_X(b.capture_geom) AS capture_lng,
               p.metres_from_tree,
@@ -297,15 +317,18 @@ LIMIT $5`;
       capture_lng: prov?.capture_lng !== null && prov?.capture_lng !== undefined ? Number(prov.capture_lng) : null,
       metres_from_tree: prov?.metres_from_tree !== null && prov?.metres_from_tree !== undefined ? Number(prov.metres_from_tree) : null,
       on_site_verified: Boolean(prov?.on_site_verified),
+      distance_m: r.near_m == null ? null : Math.round(Number(r.near_m)),
       reference: ref
         ? { shows: ref.disease_name ?? `Healthy ${ref.species}`, title: ref.title, author: ref.author, license: ref.license, source_url: ref.source_url }
         : null,
+      credit: prov?.license && prov.source_url ? { author: prov.author, license: prov.license, source_url: prov.source_url } : null,
       cases: diagnoses.reduce((s, d) => s + d.cases, 0),
       diagnoses,
       treatments: treat.rows.filter((t) => t.blob_id === r.blob_id).map(({ blob_id: _b, avg_cost, ...t }) => ({ ...t, avg_cost: Number(avg_cost) })),
       trees: trees.rows.filter((t) => t.blob_id === r.blob_id).map((t) => ({
         tag_number: t.tag_number, species: t.species, ward: t.ward,
         inspected_at: new Date(t.inspected_at).toISOString(), notes: t.notes,
+        lat: t.lat == null ? null : Number(t.lat), lng: t.lng == null ? null : Number(t.lng),
       })),
     };
   });

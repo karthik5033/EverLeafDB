@@ -28,6 +28,8 @@ type InspectionWithProvenance = Inspection & {
   capture_lng?: number | null;
   metres_from_tree?: number | null;
   on_site_verified?: boolean | null;
+  tree_lat?: number | null;
+  tree_lng?: number | null;
 };
 
 export default function InspectionsDirectoryPage() {
@@ -195,6 +197,8 @@ export default function InspectionsDirectoryPage() {
                                 capture_lng={insp.capture_lng}
                                 metres_from_tree={insp.metres_from_tree}
                                 on_site_verified={insp.on_site_verified}
+                                tree_lat={insp.tree_lat}
+                                tree_lng={insp.tree_lng}
                               />
                             )}
                           </div>

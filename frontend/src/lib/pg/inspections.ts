@@ -23,6 +23,8 @@ export interface PgInspection extends Inspection {
   capture_lng?: number | null;
   metres_from_tree?: number | null;
   on_site_verified?: boolean | null;
+  tree_lat?: number | null;
+  tree_lng?: number | null;
 }
 
 // One row per inspection: its first photo, its latest diagnosis, and whether it raised an alert.
@@ -31,6 +33,7 @@ const INSPECTION_SELECT = `
          i.condition_score, i.field_notes, i.inspected_at,
          img.file_path, img.body_part, img.has_embedding,
          img.location_source, img.capture_lat, img.capture_lng, img.metres_from_tree, img.on_site_verified,
+         ST_Y(t.location_geom) AS tree_lat, ST_X(t.location_geom) AS tree_lng,
          dx.disease_name, dx.similarity_score,
          EXISTS (SELECT 1 FROM alerts a WHERE a.inspection_id = i.inspection_id) AS escalated
     FROM inspections i
@@ -67,6 +70,8 @@ interface InspectionRow {
   capture_lng: number | null;
   metres_from_tree: number | null;
   on_site_verified: boolean | null;
+  tree_lat: number | null;
+  tree_lng: number | null;
   disease_name: string | null;
   similarity_score: number | null;
   escalated: boolean;
@@ -93,6 +98,8 @@ function toInspection(r: InspectionRow): PgInspection {
     capture_lng: r.capture_lng != null ? Number(r.capture_lng) : null,
     metres_from_tree: r.metres_from_tree != null ? Number(r.metres_from_tree) : null,
     on_site_verified: r.on_site_verified ?? null,
+    tree_lat: r.tree_lat != null ? Number(r.tree_lat) : null,
+    tree_lng: r.tree_lng != null ? Number(r.tree_lng) : null,
   };
 }
 

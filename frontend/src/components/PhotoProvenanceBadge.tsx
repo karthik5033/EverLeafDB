@@ -9,6 +9,10 @@ export interface PhotoProvenanceProps {
   capture_lng?: number | null;
   metres_from_tree?: number | null;
   on_site_verified?: boolean | null;
+  /** The inspected tree's position: where the inspection record was made. */
+  tree_tag?: string | null;
+  tree_lat?: number | null;
+  tree_lng?: number | null;
   className?: string;
 }
 
@@ -18,7 +22,14 @@ export function formatPhotoProvenance({
   capture_lng,
   metres_from_tree,
   on_site_verified,
+  tree_tag,
+  tree_lat,
+  tree_lng,
 }: PhotoProvenanceProps): string {
+  const atTree =
+    typeof tree_lat === "number" && Number.isFinite(tree_lat) && typeof tree_lng === "number" && Number.isFinite(tree_lng)
+      ? `Inspected at ${tree_tag ? `${tree_tag} ` : ""}(${tree_lat.toFixed(4)}, ${tree_lng.toFixed(4)})`
+      : null;
   const src = location_source ?? "none";
   const hasCoords =
     typeof capture_lat === "number" &&
@@ -41,15 +52,10 @@ export function formatPhotoProvenance({
     if (hasCoords) {
       return `Taken at (${capture_lat.toFixed(4)}, ${capture_lng.toFixed(4)})`;
     }
-    return "Location unknown — illustrative photo";
   }
 
-  if (src === "commons") {
-    const coords = hasCoords ? `, ${capture_lat.toFixed(4)}, ${capture_lng.toFixed(4)}` : "";
-    return `Reference photo — taken elsewhere (Wikimedia Commons${coords})`;
-  }
-
-  return "Location unknown — illustrative photo";
+  // No usable photo GPS: the inspection record still places the photo at its tree.
+  return atTree ?? "Location not recorded";
 }
 
 export function PhotoProvenanceBadge({ className, ...props }: PhotoProvenanceProps) {

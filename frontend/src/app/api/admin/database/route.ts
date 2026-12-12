@@ -109,21 +109,24 @@ async function listDbImages(ctx: AppSessionContext): Promise<ImageAsset[]> {
     `SELECT b.blob_id, b.byte_size,
             CASE WHEN cr.tracking_code IS NOT NULL THEN 'citizen (db)'
                  WHEN ii.image_id IS NOT NULL THEN 'inspection (db)'
-                 ${hasRefs ? "WHEN rf.species_name IS NOT NULL THEN 'species reference (db)'" : ""}
+                 ${hasRefs ? "WHEN rf.disease_name IS NOT NULL THEN 'disease reference (db)' WHEN rf.blob_id IS NOT NULL THEN 'species reference (db)'" : ""}
                  ELSE 'unlinked (db)' END AS category,
-            COALESCE(cr.tracking_code::text, ii.body_part::text ${hasRefs ? ", rf.species_name" : ""}) AS label,
-            concat_ws(' ', cr.tracking_code, ii.body_part::text, ii.tree_tag ${hasRefs ? ", rf.species_name, rf.scientific_name, rf.title, rf.author" : ""}) AS details
+            concat_ws(' · ', COALESCE(cr.tracking_code::text, ii.body_part::text ${hasRefs ? ", rf.disease_name, rf.species_name" : ""}),
+                      CASE WHEN b.shows_tree = FALSE THEN 'no tree: hidden from Similarity' END) AS label,
+            concat_ws(' ', cr.tracking_code, ii.body_part::text, ii.tree_tag ${hasRefs ? ", rf.disease_name, rf.species_name, rf.scientific_name, rf.title, rf.author" : ""}, b.screen_note) AS details
      FROM image_blobs b
      LEFT JOIN LATERAL (SELECT tracking_code FROM citizen_reports
-                        WHERE photo_url = '/api/images/' || b.blob_id::text LIMIT 1) cr ON true
+                        WHERE photo_blob_id = b.blob_id OR photo_url = '/api/images/' || b.blob_id::text LIMIT 1) cr ON true
      LEFT JOIN LATERAL (SELECT i.image_id, i.body_part, t.tag_number AS tree_tag
                         FROM inspection_images i
                         LEFT JOIN inspections ins ON ins.inspection_id = i.inspection_id
                         LEFT JOIN trees t ON t.tree_id = ins.tree_id
                         WHERE i.blob_id = b.blob_id LIMIT 1) ii ON true
-     ${hasRefs ? `LEFT JOIN LATERAL (SELECT s.common_name AS species_name, s.scientific_name, r.title, r.author
-                                     FROM reference_images r JOIN species s ON s.species_id = r.species_id
-                                     WHERE r.blob_id = b.blob_id) rf ON true` : ""}
+     ${hasRefs ? `LEFT JOIN LATERAL (SELECT r.blob_id, dz.name AS disease_name, s.common_name AS species_name, s.scientific_name, r.title, r.author
+                                     FROM reference_images r
+                                     LEFT JOIN species s ON s.species_id = r.species_id
+                                     LEFT JOIN diseases dz ON dz.disease_id = r.disease_id
+                                     WHERE r.blob_id = b.blob_id LIMIT 1) rf ON true` : ""}
      ORDER BY b.created_at DESC`
   );
   return rows.map((r) => ({
