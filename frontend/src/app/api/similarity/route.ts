@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
 
     // Only a positive verdict narrows the search: a missed symptom must never hide a diseased precedent.
     const health = symptom_check?.symptomatic ? "diseased" : null;
-    const { matches, recommendation, healthy_support, query_case, analysis, sql } = await findPrecedents(
+    const { matches, recommendation, healthy_support, query_case, analysis, sql, plan, knn_ms } = await findPrecedents(
       {
         vector,
         kind: queryKind,
@@ -228,6 +228,8 @@ export async function POST(request: NextRequest) {
       analysis: enrichedAnalysis,
       matches,
       sql_executed: sql,
+      query_plan: plan,
+      knn_ms,
     });
   } catch (error) {
     console.error("[similarity POST]", error);

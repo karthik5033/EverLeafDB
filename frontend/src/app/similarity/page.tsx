@@ -52,7 +52,7 @@ interface SearchResult {
   symptom_error?: string | null;
   embedding_warning?: string | null;
   analysis?: SimilarityAnalysis | null;
-  matches: Match[]; sql_executed: string;
+  matches: Match[]; sql_executed: string; query_plan?: string | null; knn_ms?: number | null;
 }
 
 type Mode = "stored" | "upload" | "text";
@@ -578,10 +578,21 @@ function SimilarityContent() {
                 ))}
 
                 <button onClick={() => setShowSql((v) => !v)} className="self-start flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 px-1">
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showSql ? "rotate-180" : ""}`} /> SQL executed
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showSql ? "rotate-180" : ""}`} /> {result.query_plan ? "HNSW query executed" : "SQL executed"}
                 </button>
                 {showSql && (
-                  <pre className="text-[11px] font-mono bg-[#f4f8f9] border border-[#e5eef0] rounded-xl p-3 overflow-x-auto text-slate-700">{result.sql_executed}</pre>
+                  <div className="space-y-2">
+                    <pre className="text-[11px] font-mono bg-[#f4f8f9] border border-[#e5eef0] rounded-xl p-3 overflow-x-auto text-slate-700">{result.sql_executed}</pre>
+                    {result.query_plan && (
+                      <>
+                        <div className="text-[11px] text-slate-500 px-1">
+                          Query plan from PostgreSQL (EXPLAIN of the statement above){result.knn_ms != null && ` · ran in ${result.knn_ms} ms`}
+                          {/hnsw/i.test(result.query_plan) ? " · uses the HNSW index" : " · HNSW index not used for this query"}
+                        </div>
+                        <pre className="text-[11px] font-mono bg-[#f4f8f9] border border-[#e5eef0] rounded-xl p-3 overflow-x-auto text-slate-700">{result.query_plan}</pre>
+                      </>
+                    )}
+                  </div>
                 )}
               </>
             )}

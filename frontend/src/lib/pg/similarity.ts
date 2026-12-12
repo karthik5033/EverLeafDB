@@ -2,8 +2,8 @@
 // A query (stored photo, uploaded photo or symptom text) is embedded with gemini-embedding-2,
 // compared by pgvector cosine distance (<=>) to inspection photos embedded with the same model,
 // and each matching photo is returned with what it was diagnosed as and how treatment went.
-import type { QueryResultRow } from "pg";
-import { query, scopedQuery, toVectorLiteral, type AppSessionContext } from "./pool";
+import type { PoolClient, QueryResultRow } from "pg";
+import { query, scopedQuery, toVectorLiteral, withAppSession, withTransaction, type AppSessionContext } from "./pool";
 import { GEMINI_EMBEDDING_MODEL } from "../embedding";
 import { wardIdFromCode } from "./ids";
 import { contagionClusters } from "./hybrid";
@@ -133,6 +133,21 @@ const matchScore = (sim: number, kind: QueryKind): number | null =>
   kind === "text" ? null
     : Math.round(Math.min(Math.max((sim - PHOTO_CAL.unrelated) / (PHOTO_CAL.sameDisease - PHOTO_CAL.unrelated), 0), 1) * 100);
 
+/** Candidates fetched per HNSW scan before re-ranking; also the ef_search used for the scan. */
+const HNSW_POOL = 100;
+
+/** The SQL as executed, with each $n replaced by its bound value (the query vector abbreviated). */
+function inlineParams(sql: string, values: unknown[], dims: number): string {
+  return sql.replace(/\$(\d+)/g, (_, n: string) => {
+    const val = values[Number(n) - 1];
+    if (val === null || val === undefined) return "NULL";
+    if (typeof val === "number") return String(val);
+    const str = String(val);
+    if (Number(n) === 1) return `'${str.slice(0, 40)}… (${dims} dims)'`;
+    return `'${str.replace(/'/g, "''")}'`;
+  });
+}
+
 export interface PrecedentMatch {
   blob_id: string;
   photo_url: string;
@@ -188,7 +203,7 @@ export async function findPrecedents(
     context?: AnalysisContext;
   },
   ctx?: AppSessionContext
-): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; analysis: SimilarityAnalysis; sql: string }> {
+): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; analysis: SimilarityAnalysis; sql: string; plan: string | null; knn_ms: number | null }> {
   const run = async <T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<{ rows: T[]; latencyMs: number }> => {
     const res = ctx ? await scopedQuery<T>(ctx, text, values) : await query<T>(text, values);
     return { rows: res.rows, latencyMs: res.latencyMs };
@@ -201,41 +216,59 @@ export async function findPrecedents(
   // first, so a nearby case wins within its strength band but never beats a clearly better match.
 
   const topSql = `
-WITH q AS (SELECT $1::vector AS v),
-field AS (                                   -- inspection photos of city trees
-  SELECT DISTINCT ON (ii.blob_id) ii.blob_id, ii.body_part::text AS body_part, 'field' AS source, ii.image_embedding <=> q.v AS dist,
-         CASE WHEN $7::float8 IS NOT NULL
-              THEN ST_Distance(t.location_geom::geography, ST_SetSRID(ST_MakePoint($7::float8, $8::float8), 4326)::geography) END AS near_m
+WITH field_knn AS MATERIALIZED (             -- HNSW k-NN over inspection photos (idx_inspection_images_vector_hnsw)
+  SELECT ii.blob_id, ii.inspection_id, ii.body_part::text AS body_part, ii.image_embedding <=> $1::vector AS dist
   FROM inspection_images ii
-  JOIN inspections i ON i.inspection_id = ii.inspection_id
-  JOIN trees t ON t.tree_id = i.tree_id, q
-  WHERE ii.embedding_model = $2 AND ii.image_embedding IS NOT NULL
+  WHERE ii.embedding_model = $2
     AND ii.blob_id IS DISTINCT FROM $3::uuid
     AND ($4::organ_body_part IS NULL OR ii.body_part = $4::organ_body_part)
     AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM diagnoses d WHERE d.inspection_id = ii.inspection_id))
     AND NOT EXISTS (SELECT 1 FROM image_blobs b WHERE b.blob_id = ii.blob_id AND b.shows_tree = FALSE)  -- sql/35
-  ORDER BY ii.blob_id, dist
+  ORDER BY ii.image_embedding <=> $1::vector
+  LIMIT $11
 ),
-ref AS (                                     -- labelled reference gallery (no organ label, so skipped by the organ filter)
-  SELECT r.blob_id, NULL::text AS body_part, 'reference' AS source, r.image_embedding <=> q.v AS dist, NULL::float8 AS near_m
-  FROM reference_images r, q
-  WHERE r.embedding_model = $2 AND r.image_embedding IS NOT NULL
+field AS (                                   -- one row per photo, with its tree's distance from the query point
+  SELECT DISTINCT ON (k.blob_id) k.blob_id, k.body_part, 'field' AS source, k.dist,
+         CASE WHEN $7::float8 IS NOT NULL
+              THEN ST_Distance(t.location_geom::geography, ST_SetSRID(ST_MakePoint($7::float8, $8::float8), 4326)::geography) END AS near_m
+  FROM field_knn k
+  JOIN inspections i ON i.inspection_id = k.inspection_id
+  JOIN trees t ON t.tree_id = i.tree_id
+  ORDER BY k.blob_id, k.dist
+),
+ref AS (                                     -- HNSW k-NN over the reference gallery (idx_reference_images_embedding_hnsw)
+  SELECT r.blob_id, NULL::text AS body_part, 'reference' AS source, r.image_embedding <=> $1::vector AS dist, NULL::float8 AS near_m
+  FROM reference_images r
+  WHERE r.embedding_model = $2
     AND r.blob_id IS DISTINCT FROM $3::uuid
     AND $4::organ_body_part IS NULL
     AND ($6::text IS NULL OR r.disease_id IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM inspection_images ii WHERE ii.blob_id = r.blob_id)
     AND NOT EXISTS (SELECT 1 FROM image_blobs b WHERE b.blob_id = r.blob_id AND b.shows_tree = FALSE)
-  ORDER BY dist
+  ORDER BY r.image_embedding <=> $1::vector
   LIMIT $5
 )
 SELECT p.blob_id, p.body_part, p.source, 1 - p.dist AS similarity, p.near_m
 FROM (SELECT * FROM field UNION ALL SELECT * FROM ref) p
 ORDER BY CASE WHEN 1 - p.dist >= $9 THEN 0 WHEN 1 - p.dist >= $10 THEN 1 ELSE 2 END, CASE WHEN 1 - p.dist >= $10 THEN p.near_m END, p.dist
 LIMIT $5`;
-  const top = await run<{ blob_id: string; body_part: string | null; source: "field" | "reference"; similarity: number; near_m: number | null }>(topSql, [
+  const topParams = [
     v, GEMINI_EMBEDDING_MODEL, params.excludeBlobId ?? null, params.organ ?? null, limit, params.health ?? null,
-    hasPoint ? lng : null, hasPoint ? lat : null, ...BANDS[params.kind],
-  ]);
+    hasPoint ? lng : null, hasPoint ? lat : null, ...BANDS[params.kind], HNSW_POOL,
+  ];
+  const knn = async (c: PoolClient) => {
+    // relaxed_order (pgvector 0.8): keep walking the graph until LIMIT rows pass the WHERE filters.
+    await c.query("SELECT set_config('hnsw.ef_search', $1, true), set_config('hnsw.iterative_scan', 'relaxed_order', true)", [String(HNSW_POOL)]);
+    const started = performance.now();
+    const res = await c.query<{ blob_id: string; body_part: string | null; source: "field" | "reference"; similarity: number; near_m: number | null }>(topSql, topParams);
+    const ms = Math.round((performance.now() - started) * 10) / 10;
+    // Plan of this exact statement and parameters, so the page shows whether Postgres really used the HNSW index.
+    const plan = (await c.query<{ "QUERY PLAN": string }>(`EXPLAIN ${topSql}`, topParams)).rows.map((r) => r["QUERY PLAN"]).join("\n")
+      .replace(/'\[[^\]]{80,}\]'/g, (m) => `${m.slice(0, 40)}… (${params.vector.length} dims)'`);
+    return { rows: res.rows, ms, plan };
+  };
+  const top = ctx ? await withAppSession(ctx, knn) : await withTransaction(knn);
+  const shownSql = `SET LOCAL hnsw.ef_search = ${HNSW_POOL};\nSET LOCAL hnsw.iterative_scan = relaxed_order;\n${inlineParams(topSql.trim(), topParams, params.vector.length)}`;
   if (top.rows.length === 0) {
     return {
       matches: [],
@@ -243,7 +276,9 @@ LIMIT $5`;
       healthy_support: null,
       query_case: [],
       analysis: emptyAnalysis(params.context?.symptomatic ?? null),
-      sql: topSql.trim(),
+      sql: shownSql,
+      plan: top.plan,
+      knn_ms: top.ms,
     };
   }
   const blobIds = top.rows.map((r) => r.blob_id);
@@ -399,7 +434,7 @@ LIMIT $5`;
     context: params.context,
     sessionCtx: ctx,
   });
-  return { matches, recommendation, healthy_support, query_case, analysis, sql: topSql.trim() };
+  return { matches, recommendation, healthy_support, query_case, analysis, sql: shownSql, plan: top.plan, knn_ms: top.ms };
 }
 
 // Likely diagnosis. A photo already on file answers with its own confirmed diagnoses (its
