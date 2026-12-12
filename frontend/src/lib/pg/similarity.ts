@@ -136,14 +136,14 @@ const matchScore = (sim: number, kind: QueryKind): number | null =>
 /** Candidates fetched per HNSW scan before re-ranking; also the ef_search used for the scan. */
 const HNSW_POOL = 100;
 
-/** The SQL as executed, with each $n replaced by its bound value (the query vector abbreviated). */
-function inlineParams(sql: string, values: unknown[], dims: number): string {
+/** The SQL as executed, with each $n replaced by its bound value (the query vector abbreviated unless full). */
+function inlineParams(sql: string, values: unknown[], dims: number, full = false): string {
   return sql.replace(/\$(\d+)/g, (_, n: string) => {
     const val = values[Number(n) - 1];
     if (val === null || val === undefined) return "NULL";
     if (typeof val === "number") return String(val);
     const str = String(val);
-    if (Number(n) === 1) return `'${str.slice(0, 40)}… (${dims} dims)'`;
+    if (Number(n) === 1 && !full) return `'${str.slice(0, 40)}… (${dims} dims)'`;
     return `'${str.replace(/'/g, "''")}'`;
   });
 }
@@ -203,7 +203,7 @@ export async function findPrecedents(
     context?: AnalysisContext;
   },
   ctx?: AppSessionContext
-): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; analysis: SimilarityAnalysis; sql: string; plan: string | null; knn_ms: number | null }> {
+): Promise<{ matches: PrecedentMatch[]; recommendation: Recommendation | null; healthy_support: number | null; query_case: PrecedentMatch["diagnoses"]; analysis: SimilarityAnalysis; sql: string; sql_runnable: string | null; plan: string | null; knn_ms: number | null }> {
   const run = async <T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<{ rows: T[]; latencyMs: number }> => {
     const res = ctx ? await scopedQuery<T>(ctx, text, values) : await query<T>(text, values);
     return { rows: res.rows, latencyMs: res.latencyMs };
@@ -268,7 +268,12 @@ LIMIT $5`;
     return { rows: res.rows, ms, plan };
   };
   const top = ctx ? await withAppSession(ctx, knn) : await withTransaction(knn);
-  const shownSql = `SET LOCAL hnsw.ef_search = ${HNSW_POOL};\nSET LOCAL hnsw.iterative_scan = relaxed_order;\n${inlineParams(topSql.trim(), topParams, params.vector.length)}`;
+  const settings = `SET LOCAL hnsw.ef_search = ${HNSW_POOL};\nSET LOCAL hnsw.iterative_scan = relaxed_order;\n`;
+  const shownSql = settings + inlineParams(topSql.trim(), topParams, params.vector.length);
+  // Same statement with the whole vector, wrapped in a transaction so SET LOCAL holds when pasted into pgAdmin.
+  // As table owner in pgAdmin (no row-level security), a ~2k-row table is cheaper to scan and sort, so the
+  // planner skips HNSW there; the two planner switches make it take the index path the app's query used.
+  const runnableSql = `BEGIN;\n${settings}SET LOCAL enable_seqscan = off;  -- small table: show the HNSW path (remove to see the planner's own choice)\nSET LOCAL enable_sort = off;\n${inlineParams(topSql.trim(), topParams, params.vector.length, true)};\nCOMMIT;`;
   if (top.rows.length === 0) {
     return {
       matches: [],
@@ -277,6 +282,7 @@ LIMIT $5`;
       query_case: [],
       analysis: emptyAnalysis(params.context?.symptomatic ?? null),
       sql: shownSql,
+      sql_runnable: runnableSql,
       plan: top.plan,
       knn_ms: top.ms,
     };
@@ -434,7 +440,7 @@ LIMIT $5`;
     context: params.context,
     sessionCtx: ctx,
   });
-  return { matches, recommendation, healthy_support, query_case, analysis, sql: shownSql, plan: top.plan, knn_ms: top.ms };
+  return { matches, recommendation, healthy_support, query_case, analysis, sql: shownSql, sql_runnable: runnableSql, plan: top.plan, knn_ms: top.ms };
 }
 
 // Likely diagnosis. A photo already on file answers with its own confirmed diagnoses (its

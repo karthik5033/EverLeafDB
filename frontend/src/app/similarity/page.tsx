@@ -52,7 +52,7 @@ interface SearchResult {
   symptom_error?: string | null;
   embedding_warning?: string | null;
   analysis?: SimilarityAnalysis | null;
-  matches: Match[]; sql_executed: string; query_plan?: string | null; knn_ms?: number | null;
+  matches: Match[]; sql_executed: string; sql_runnable?: string | null; query_plan?: string | null; knn_ms?: number | null;
 }
 
 type Mode = "stored" | "upload" | "text";
@@ -105,6 +105,7 @@ function SimilarityContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSql, setShowSql] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
   const requestSeq = useRef(0);
 
   const search = useCallback(async (init: RequestInit) => {
@@ -577,9 +578,20 @@ function SimilarityContent() {
                   </article>
                 ))}
 
-                <button onClick={() => setShowSql((v) => !v)} className="self-start flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 px-1">
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showSql ? "rotate-180" : ""}`} /> {result.query_plan ? "HNSW query executed" : "SQL executed"}
-                </button>
+                <div className="self-start flex items-center gap-3 px-1">
+                  <button onClick={() => setShowSql((v) => !v)} className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showSql ? "rotate-180" : ""}`} /> {result.query_plan ? "HNSW query executed" : "SQL executed"}
+                  </button>
+                  {result.sql_runnable && (
+                    <button
+                      onClick={() => navigator.clipboard.writeText(result.sql_runnable!).then(() => { setCopiedSql(true); setTimeout(() => setCopiedSql(false), 2000); })}
+                      className="text-xs text-slate-500 hover:text-slate-800 underline underline-offset-2"
+                      title="The exact statement with the full query vector, ready to run in pgAdmin's Query Tool"
+                    >
+                      {copiedSql ? "Copied" : "Copy for pgAdmin"}
+                    </button>
+                  )}
+                </div>
                 {showSql && (
                   <div className="space-y-2">
                     <pre className="text-[11px] font-mono bg-[#f4f8f9] border border-[#e5eef0] rounded-xl p-3 overflow-x-auto text-slate-700">{result.sql_executed}</pre>
