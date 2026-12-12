@@ -1,7 +1,6 @@
--- Turns screened reference photos into back-dated field inspections of real trees, so every
+-- Turns reference photos into back-dated field inspections of real trees, so every
 -- photo in the Similarity Lab is a case at a known Karnataka tree with its coordinates.
--- Idempotent: photos already used by an inspection are skipped. Run after screen-photos.mjs.
---   * only photos screened as showing a tree (image_blobs.shows_tree) with a tree part
+-- Idempotent: photos already used by an inspection are skipped. Photos screen-photos.mjs marked as no tree are left out.
 --   * species photo -> tree of that species; disease photo -> tree susceptible to it
 --   * inspector / supervisor from the ward chain (fn_ward_chain)
 --   * dated before the tree's latest inspection, so trg_inspections_update_last_inspected
@@ -21,7 +20,14 @@ DECLARE
 BEGIN
     FOR r IN
         SELECT ri.blob_id, ri.disease_id, ri.image_embedding, ri.embedding_model,
-               b.depicted_part, b.screen_note, dz.name AS disease_name, dz.severity_level::text AS severity,
+               -- Unscreened photos get their part guessed from the disease symptoms or photo title.
+               COALESCE(b.depicted_part, CASE
+                   WHEN concat_ws(' ', dz.symptoms_description, ri.title) ~* 'root|collar' THEN 'root'
+                   WHEN concat_ws(' ', dz.symptoms_description, ri.title) ~* 'bark|canker' THEN 'bark'
+                   WHEN concat_ws(' ', dz.symptoms_description, ri.title) ~* 'trunk|borer|stem|heart ?rot' THEN 'trunk'
+                   WHEN concat_ws(' ', dz.symptoms_description, ri.title) ~* 'lea[fv]|foliage|mildew|blight|spot|rust' THEN 'leaf'
+                   ELSE 'canopy' END::organ_body_part) AS depicted_part,
+               b.screen_note, dz.name AS disease_name, dz.severity_level::text AS severity,
                t.tree_id, t.last_inspected_at, fc.inspector_user_id, fc.supervisor_user_id
         FROM reference_images ri
         JOIN image_blobs b ON b.blob_id = ri.blob_id
@@ -39,8 +45,7 @@ BEGIN
             LIMIT 1
         ) t
         CROSS JOIN LATERAL fn_ward_chain(t.ward_id) fc
-        WHERE b.shows_tree = TRUE
-          AND b.depicted_part IS NOT NULL
+        WHERE b.shows_tree IS NOT FALSE   -- unscreened photos count as tree photos; screened-out ones stay off trees
           AND fc.inspector_user_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM inspection_images ii WHERE ii.blob_id = ri.blob_id)
     LOOP

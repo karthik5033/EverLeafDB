@@ -82,11 +82,15 @@ restore("data");
 step("copying photos (re-encoded)");
 const { rows: [{ n }] } = await src.query("SELECT count(*)::int AS n FROM image_blobs");
 let done = 0, before = 0, after = 0;
-for (let offset = 0; offset < n; offset += 50) {
+// Keyset paging: a photo deleted locally mid-copy must not shift the window and skip others.
+for (let last = "00000000-0000-0000-0000-000000000000"; ; ) {
   const { rows } = await src.query(
     `SELECT blob_id, content, mime_type, uploaded_by, created_at, depicts, title, source_url, author, license, license_url,
-            ST_AsEWKB(capture_geom) AS geom, location_source, location_accuracy_m, capture_time
-       FROM image_blobs ORDER BY blob_id LIMIT 50 OFFSET $1`, [offset]);
+            ST_AsEWKB(capture_geom) AS geom, location_source, location_accuracy_m, capture_time,
+            shows_tree, screen_note, depicted_part::text
+       FROM image_blobs WHERE blob_id > $1 ORDER BY blob_id LIMIT 50`, [last]);
+  if (rows.length === 0) break;
+  last = rows[rows.length - 1].blob_id;
   for (const r of rows) {
     let content = r.content;
     let mime = r.mime_type;
@@ -98,11 +102,12 @@ for (let offset = 0; offset < n; offset += 50) {
     before += r.content.length; after += content.length;
     await dst.query(
       `INSERT INTO image_blobs (blob_id, content, mime_type, byte_size, sha256, uploaded_by, created_at, depicts, title, source_url,
-                                author, license, license_url, capture_geom, location_source, location_accuracy_m, capture_time)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,ST_GeomFromEWKB($14),$15,$16,$17)`,
+                                author, license, license_url, capture_geom, location_source, location_accuracy_m, capture_time,
+                                shows_tree, screen_note, depicted_part)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,ST_GeomFromEWKB($14),$15,$16,$17,$18,$19,$20::organ_body_part)`,
       [r.blob_id, content, mime, content.length, crypto.createHash("sha256").update(content).digest("hex"), r.uploaded_by,
        r.created_at, r.depicts, r.title, r.source_url, r.author, r.license, r.license_url, r.geom, r.location_source,
-       r.location_accuracy_m, r.capture_time]);
+       r.location_accuracy_m, r.capture_time, r.shows_tree, r.screen_note, r.depicted_part]);
   }
   done += rows.length;
   process.stdout.write(`\r  ${done}/${n} photos, ${(before / 2 ** 20).toFixed(0)} MB -> ${(after / 2 ** 20).toFixed(0)} MB`);
