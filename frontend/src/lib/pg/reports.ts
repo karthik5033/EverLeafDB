@@ -242,8 +242,9 @@ export async function updateReportStatusPg(
   if (!VALID_STATUSES.has(status)) throw new Error(`Invalid status '${rawStatus}'.`);
 
   const code = await withAppSession({ userId: actor.userId, role: actor.role, wardId: actor.wardId ?? null }, async (client) => {
-    const existing = await client.query<{ report_id: string; ward_id: number | null; in_scope: boolean }>(
+    const existing = await client.query<{ report_id: string; ward_id: number | null; in_scope: boolean; escalated: boolean }>(
       `SELECT cr.report_id, cr.ward_id,
+              (cr.escalation_level > 0 OR cr.status = 'ESCALATED') AS escalated,
               EXISTS (SELECT 1 FROM supervisor_wards sw WHERE sw.user_id = $2 AND sw.ward_id = cr.ward_id) AS in_scope
          FROM citizen_reports cr
         WHERE cr.report_id::text = $1 OR upper(cr.tracking_code) = upper($1)
@@ -253,6 +254,10 @@ export async function updateReportStatusPg(
     if (!existing.rows[0]) throw new ReportScopeError(`Citizen report not found: ${id}`, 404);
     if (actor.role === "supervisor" && !existing.rows[0].in_scope) {
       throw new ReportScopeError("Forbidden: this report is outside your assigned zone wards.", 403);
+    }
+    // The city admin only steps in once the zone supervisor has missed the SLA.
+    if (actor.role === "admin" && !existing.rows[0].escalated) {
+      throw new ReportScopeError("This report is with the zone supervisor; the admin can act only after it is escalated.", 403);
     }
 
     const { rows } = await client.query<{ tracking_code: string }>(

@@ -245,6 +245,9 @@ export default function AdminReportsHistoryPage() {
                 reports.map((report) => {
                   const simHref = similarityHrefForReport(report);
                   const mapHref = `/map?search=${encodeURIComponent(report.tracking_code)}`;
+                  // Zone supervisors own reports; the admin steps in only after escalation.
+                  const adminLocked = report.status !== "ESCALATED" && !(report.escalation_level ?? 0);
+                  const lockTitle = adminLocked ? "Handled by the zone supervisor until escalated" : undefined;
                   return (
                   <tr key={report.report_id} className="align-top hover:bg-[#f4f8f9]/60">
                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -301,7 +304,8 @@ export default function AdminReportsHistoryPage() {
                         aria-label={`Assign inspector for ${report.tracking_code}`}
                         // reports only carry the inspector's display name, so match the option by name
                         value={inspectors.find((i) => i.name === report.routed_inspector_name)?.user_id ?? ""}
-                        disabled={updatingId === report.report_id || inspectors.length === 0}
+                        disabled={adminLocked || updatingId === report.report_id || inspectors.length === 0}
+                        title={lockTitle}
                         onChange={(e) => handleAssign(report.report_id, e.target.value)}
                         className="min-h-10 sm:min-h-0 max-w-[200px] rounded-lg border border-[#dce8eb] bg-white px-2 py-1 text-base sm:text-[11px] text-slate-900 disabled:opacity-50"
                       >
@@ -319,7 +323,8 @@ export default function AdminReportsHistoryPage() {
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       <select
                         value={report.status}
-                        disabled={updatingId === report.report_id}
+                        disabled={adminLocked || updatingId === report.report_id}
+                        title={lockTitle}
                         onChange={(e) =>
                           handleStatusChange(report.report_id, e.target.value as CitizenReportStatus)
                         }

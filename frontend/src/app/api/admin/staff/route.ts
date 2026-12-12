@@ -188,7 +188,7 @@ export async function PATCH(request: NextRequest) {
         }
 
         const repRes = await client.query<{ report_id: string; ward_id: number | null; urgency_level: string; description: string }>(
-          "SELECT report_id, ward_id, urgency_level, description FROM citizen_reports WHERE report_id = $1 FOR UPDATE",
+          "SELECT report_id, ward_id, urgency_level, description FROM citizen_reports WHERE report_id = $1 AND (escalation_level > 0 OR status = 'ESCALATED') FOR UPDATE",
           [reportId]
         );
         if (!repRes.rows[0]) return { error: "Escalated report not found.", status: 404 as const };
@@ -275,7 +275,7 @@ export async function PATCH(request: NextRequest) {
       const session = { userId: auth.userId, role: auth.role, wardId: auth.wardId };
       const res = await withAppSession(session, async (client) => {
         const repRes = await client.query<{ report_id: string }>(
-          "SELECT report_id FROM citizen_reports WHERE report_id = $1 FOR UPDATE",
+          "SELECT report_id FROM citizen_reports WHERE report_id = $1 AND (escalation_level > 0 OR status = 'ESCALATED') FOR UPDATE",
           [reportId]
         );
         if (!repRes.rows[0]) return { error: "Escalated report not found.", status: 404 as const };
