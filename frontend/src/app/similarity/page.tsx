@@ -36,7 +36,6 @@ interface Match {
   reference: { shows: string; title: string; author: string | null; license: string; source_url: string } | null;
   diagnoses: Diagnosis[]; treatments: TreatmentStat[];
   trees: { tag_number: string; species: string; ward: string; inspected_at: string; notes: string | null; lat: number | null; lng: number | null }[];
-  credit?: { author: string | null; license: string; source_url: string } | null;
   distance_m?: number | null;
 }
 interface Recommendation {
@@ -498,9 +497,6 @@ function SimilarityContent() {
                         {m.reference && (
                           <div className="space-y-1">
                             <div className="text-sm font-medium text-slate-950">{m.reference.shows}</div>
-                            <a href={m.reference.source_url} target="_blank" rel="noreferrer" className="block text-[11px] text-slate-500 hover:text-slate-800 truncate">
-                              {m.reference.title} · {m.reference.author ?? "unknown author"} · {m.reference.license}
-                            </a>
                           </div>
                         )}
                         <div className={`flex flex-wrap gap-1.5 ${m.reference ? "hidden" : ""}`}>
@@ -525,11 +521,6 @@ function SimilarityContent() {
                           </ul>
                         )}
 
-                        {m.credit && !m.reference && (
-                          <a href={m.credit.source_url} target="_blank" rel="noreferrer" className="block text-[10px] text-slate-400 hover:text-slate-600 truncate">
-                            Photo: {m.credit.author ?? "unknown author"} · {m.credit.license}
-                          </a>
-                        )}
                         {m.trees.length > 0 && (
                           <div className="pt-2 border-t border-slate-100 space-y-1">
                             {m.trees.map((t) => (
