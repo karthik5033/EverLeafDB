@@ -135,8 +135,12 @@ export async function POST(request: NextRequest) {
     const symptom_check = await symptomCheck;
     const vision_diagnosis = symptom_check?.diagnosis ?? null;
 
+    // A photo the vision check says shows no tree has nothing to diagnose: look-alike photos
+    // (e.g. a pest on a fence) must not be turned into a disease verdict or an urgent action.
+    const notATree = vision_diagnosis?.shows_tree === false;
+
     // If vector embedding wasn't available, still return Gemini Vision's image-processing diagnosis if it succeeded.
-    if (!vector) {
+    if (!vector || notATree) {
       if (!vision_diagnosis && !symptom_check) {
         return fail(embeddingWarning || symptomError || "Could not analyze or embed the photo.", 503);
       }
@@ -152,10 +156,14 @@ export async function POST(request: NextRequest) {
         symptom_check,
         vision_diagnosis,
         symptom_error: symptomError,
-        embedding_warning: embeddingWarning,
-        analysis: emptyAnalysis(symptom_check?.symptomatic ?? null, vision_diagnosis?.recommended_action),
+        embedding_warning: notATree ? "This photo does not show a tree, so it was not compared with tree cases." : embeddingWarning,
+        analysis: notATree
+          ? emptyAnalysis(false, "Take a photo of the affected tree part (bark, leaves, trunk or roots) and search again.")
+          : emptyAnalysis(symptom_check?.symptomatic ?? null, vision_diagnosis?.recommended_action),
         matches: [],
-        sql_executed: "-- Vector similarity skipped; Gemini Vision image diagnosis returned.",
+        sql_executed: notATree
+          ? "-- Vector similarity skipped: Gemini Vision found no tree in the photo."
+          : "-- Vector similarity skipped; Gemini Vision image diagnosis returned.",
       });
     }
 
